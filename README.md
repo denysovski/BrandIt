@@ -100,4 +100,13 @@ python3 -m http.server 8000
 
 ## Licence
 
-Code under the [MIT licence](LICENSE). All fonts are free under the SIL Open Font License, and their licence files are in [`fonts/`](fonts/).
+BrandIt is my own original project. It is inspired by many designers and artists, but it does not copy any specific style or author.
+
+It is in a **development phase**. The full version will be released later as a monthly subscription. Until then it is shared under the [BrandIt Personal Use License](LICENSE):
+
+- **Allowed:** personal, non-commercial use, to learn, experiment and create designs of your own.
+- **Not allowed:** commercial use (client work, paid services, business advertising), reselling or redistributing the project, its templates or services built on it, or publishing it as your own product.
+
+For commercial use or partnerships, ask for written permission first.
+
+The fonts are not covered by this licence. They are free under the SIL Open Font License, and their licence files are in [`fonts/`](fonts/).

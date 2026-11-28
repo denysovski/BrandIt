@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=36';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=37';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -88,15 +88,25 @@ const baseFonts = (id) => {
 };
 const styleFor = (id) => { const st = state.styles[id] || {}; return st.fd || st.ft || st.fm ? st : { ...baseFonts(id), ...st }; };
 
-function save() {
+// Saving writes the whole account to localStorage, which is slow with photos and fonts in it,
+// so changes are written once the person pauses (and always before the page goes away).
+let saveTimer = 0;
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = 0;
   if (!user) return;
   const users = load(LS.users, {});
   if (!users[user]) return;
   users[user].data = state;
   const ok = store(LS.users, users); if (!ok) status('Storage is full: remove a big logo or font so changes keep saving.');
-  histTrack();
   return ok;
 }
+function save() {
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
+  histTrack();
+  return true;
+}
+addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) saveNow(); });
 const brand = () => state.brands.find((b) => b.id === state.brand) || state.brands[0];
 const brandForRender = () => { const b = brand(); return { ...b, logo: b.useLogo ? b.logo || DEFAULT_MARK : '' }; };
 
@@ -148,7 +158,7 @@ function drawTop() {
     if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR' }); state.brands.push(b); state.brand = b.id; save(); location.hash = '/brands'; drawTop(); show(); return; }
     state.brand = v; save(); click('ok'); drawTop(); show(true);
   });
-  dd('user', [{ value: 'profile', label: 'My profile' }, { value: 'projects', label: 'My projects' }, { value: 'settings', label: 'Settings' }, { value: 'backup', label: 'Download backup' }, { value: 'out', label: 'Sign out' }], null, (v) => {
+  dd('user', [{ value: 'profile', label: 'My profile' }, { value: 'projects', label: 'My projects' }, { value: 'settings', label: 'Settings' }, { value: 'out', label: 'Sign out' }], null, (v) => {
     if (v === 'projects') location.hash = '/projects';
     if (v === 'profile') location.hash = '/profile';
     if (v === 'settings') openSettings();
@@ -185,7 +195,7 @@ function drawLibrary(animate, skeleton) {
   $('[data-sc-clear]').hidden = !ownPool;
   const grid = $('[data-lib-grid]');
   const paint = () => {
-    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><b>More coming soon</b><span>New templates are in development</span></div></li>`;
+    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in"><span class="soon-eye"><i class="soon-dot"></i>In the studio</span><b>More is<br><em>on the way.</em></b><span class="soon-sub">New templates are in development. They land here first.</span></div></div></li>`;
   };
   if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
   if (skeleton) {
@@ -254,7 +264,9 @@ function drawEditor() {
   $('[data-one-photo] .file-btn').hidden = !!slots.length;
   $$('[data-st]').forEach((r) => { const k = r.dataset.st; r.value = st[k] ?? { ix: 50, iy: 50, iz: 1, ov: 0.6, ls: 1 }[k]; });
   $('[data-ed-grads]').hidden = !hasPhoto(tpl); $('[data-ed-grads-l]').hidden = !hasPhoto(tpl);
-  $('[data-ed-grads]').innerHTML = [['', 'None'], ...Object.entries(gradients).map(([k, v]) => [k, v.label])].map(([k, l]) => `<button type="button" class="chip" data-grad="${k}" aria-pressed="${(st.grad || '') === k}">${esc(l)}</button>`).join('');
+  $('[data-ed-grads]').innerHTML = [['', 'None'], ...Object.entries(gradients).map(([k, v]) => [k, v.label]), ...(state.myGrads || []).map((g) => ['my:' + g.id, g.label])].map(([k, l]) => `<button type="button" class="chip" data-grad="${k}" aria-pressed="${(k.startsWith('my:') ? st.grad === 'custom' && st.gradFrom === k : (st.grad || '') === k)}">${esc(l)}</button>`).join('')
+    + `<button type="button" class="chip chip--edit" data-grad="custom" aria-pressed="${st.grad === 'custom' && !st.gradFrom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg>Make your own</button>`;
+  drawGradEditor();
   // text fields, each with its own font, size and colour
   const values = { ...tpl.fields, ...(state.fields[tpl.id] || {}) };
   const map = fieldMap(tpl.id);
@@ -277,9 +289,8 @@ function drawEditor() {
   $('[data-pager-pos]').innerHTML = [['tl', 'Top left'], ['tc', 'Top'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['bc', 'Bottom'], ['br', 'Bottom right']].map(([k, l]) => `<button type="button" class="chip" data-pp="${k}" aria-pressed="${(pg.pos || 'tr') === k}">${l}</button>`).join('');
   $('[data-pager-cbtn] i').style.background = pg.c || '#ffffff';
   // projects
-  if (!state.projects.length) state.projects.push({ id: uid(), name: 'My first series', posts: [] });
-  state.project ||= state.projects[0].id;
-  dd('project', [...state.projects.map((p) => ({ value: p.id, label: p.name, note: String(p.posts.length) })), { value: '+', label: '+ New project' }], state.project, (v) => { if (v === '+') { const pr = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(pr); v = pr.id; } state.project = v; save(); drawEditor(); });
+  if (state.projects.length) state.project = projectOf(state.project)?.id || state.projects[0].id; else state.project = '';
+  dd('project', [...(state.projects.length ? state.projects.map((p) => ({ value: p.id, label: p.name, note: String(p.posts.length) })) : [{ value: '', label: 'My first series', note: 'new' }]), { value: '+', label: '+ New project' }], state.project, (v) => { if (v === '+') { const pr = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(pr); v = pr.id; } state.project = v; save(); drawEditor(); });
   const ed = state.editing && projectOf(state.editing.pid)?.posts.find((x) => x.id === state.editing.postId);
   $('[data-editing]').hidden = !ed;
   if (ed) { const pr = projectOf(state.editing.pid); $('[data-editing]').innerHTML = `Editing post ${pr.posts.indexOf(ed) + 1} of “${esc(pr.name)}”. <button type="button" class="link" data-stop-edit>Stop editing</button>`; }
@@ -315,22 +326,47 @@ function rulerHtml(axis, len, total) {
   for (let v = 0; v <= total; v += st / 5) { const major = Math.abs(v / st - Math.round(v / st)) < 1e-6; out.push(`<i class="${major ? 'mj' : ''}" style="${axis === 'x' ? 'left' : 'top'}:${(v * k).toFixed(1)}px"></i>${major ? `<b style="${axis === 'x' ? 'left' : 'top'}:${(v * k).toFixed(1)}px">${Math.round(v)}</b>` : ''}`); }
   return out.join('');
 }
-function drawCanvas() {
+function drawCanvas(light) {
   const f = fmt(state.format), canvas = $('[data-canvas]'), R = state.rulers !== false ? 22 : 0;
   const avail = Math.max(200, canvas.clientWidth - 24 - 44), maxH = Math.max(260, innerHeight * (innerWidth < 1100 ? (innerWidth >= 600 ? .62 : .5) : .8) - 130);
   const base = Math.min(avail, 720 * Math.min(1.7, f.w / f.h), maxH * (f.w / f.h)); const H1 = Math.round(base * f.h / f.w);
   const W = Math.round(base * zoom), H = Math.round(W * f.h / f.w);
   const g = state.guides || { v: [], h: [] };
-  
+  // While dragging a slider only the ad itself changes: swap that and keep the toolbar, rulers and guides.
+  const gr = state.grid || null, gx = gr ? W / f.w * gr.x : 0, gy = gr ? H / f.h * gr.y : 0;
+  const shape = [W, H, H1, R, zoom, g.v.join(), g.h.join(), hist.undo.length, hist.redo.length, state.mirror, gr ? gr.x + 'x' + gr.y : '', gridOpen].join('|');
+  const art = canvas.querySelector('.cv-art > .ad');
+  if (light && art && canvas.dataset.shape === shape) {
+    art.outerHTML = ad(state.tpl, { format: state.format, full: true });
+    afterCanvas();
+    return;
+  }
+  canvas.dataset.shape = shape;
   canvas.innerHTML = `<div class="cv-tools">
-      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear"><span>Clear guides</span></button>' : ''}` : ''}</div>
+      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="Grid presets and custom spacing"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? `Grid ${gr.x}×${gr.y}` : 'Grid'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear"><span>Clear guides</span></button>' : ''}` : ''}</div>
       <div class="cv-r"><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button></div></div>
     <div class="cv-scroll" style="height:${H1 + 44 + 8}px"><div class="cv-wrap" style="--R:22px">
       ${R ? `<div class="ruler x" data-ruler="h" style="width:${W}px">${rulerHtml('x', W, f.w)}</div><div class="ruler y" data-ruler="v" style="height:${H}px">${rulerHtml('y', H, f.h)}</div><i class="ruler-c"></i>` : ''}
       <div class="cv-art" style="width:${W}px;height:${H}px">${ad(state.tpl, { format: state.format, full: true })}
+        ${gr ? `<div class="cv-grid" style="background-size:${gx}px ${gy}px"></div>` : ''}
         ${R ? `<div class="guides">${g.v.map((x, i) => `<i class="gl v" data-g="v,${i}" style="left:${x}%"></i>`).join('')}${g.h.map((y, i) => `<i class="gl h" data-g="h,${i}" style="top:${y}%"></i>`).join('')}<i class="gl c v" style="left:50%"></i><i class="gl c h" style="top:50%"></i></div>` : ''}
       </div></div></div>`;
   placeWrap();
+  afterCanvas();
+  if (!light) drawSide();
+}
+let gridOpen = false;
+const GRID_PRESETS = [[0, 0, 'None'], [10, 10], [20, 20], [50, 50], [100, 100], [8, 8, '8 pt']];
+function gridPop(f, gr) {
+  return `<div class="cv-pop" role="dialog" aria-label="Grid"><p class="cv-pop-t">Grid presets</p>
+    <div class="cv-pop-grid">${GRID_PRESETS.map(([x, y, l]) => `<button type="button" class="chip" data-gridp="${x}x${y}" aria-pressed="${gr ? gr.x === x && gr.y === y : !x}">${l || `${x}×${y}`}</button>`).join('')}</div>
+    <p class="cv-pop-t">Your own spacing <span>(px of the ${f.w}×${f.h} canvas)</span></p>
+    <div class="cv-pop-row"><label>Across <input type="number" min="2" max="${f.w}" value="${gr?.x || 24}" data-grid-x inputmode="numeric"></label><label>Down <input type="number" min="2" max="${f.h}" value="${gr?.y || 24}" data-grid-y inputmode="numeric"></label><button type="button" class="btn" data-grid-apply>Apply</button></div>
+    ${gr ? '<button type="button" class="btn btn--line cv-pop-guides" data-grid-guides>Turn the grid into guides</button>' : ''}</div>`;
+}
+document.addEventListener('pointerdown', (e) => { if (gridOpen && !e.target.closest('.cv-gridw')) { gridOpen = false; drawCanvas(); } });
+document.addEventListener('keydown', (e) => { if (gridOpen && e.key === 'Escape') { gridOpen = false; drawCanvas(); } if (gridOpen && e.key === 'Enter' && e.target.matches?.('[data-grid-x],[data-grid-y]')) $('[data-grid-apply]')?.click(); });
+function afterCanvas() {
   if (picked != null) $(`[data-canvas] [data-n="${picked}"]`)?.classList.add('is-picked');
   if (layerSel?.startsWith('x:')) $(`[data-canvas] [data-x="${layerSel.slice(2)}"]`)?.classList.add('is-picked');
   markPhoto();
@@ -338,6 +374,12 @@ function drawCanvas() {
   $('[data-picked]').textContent = picked != null ? `Text ${+picked + 1} selected. Drag it in the preview, use the pad or the arrow keys.` : 'Press Select under a field to move it.';
   { const fm = fieldMap(state.tpl); $$('[data-select]').forEach((b) => { const on = picked != null && (fm[b.dataset.select] || []).map(String).includes(String(picked)); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Selected' : 'Select'; }); }
   drawPhotoSel();
+}
+// The previews on the right (every format, gradients, palettes) are the heaviest part of a redraw:
+// while something is being dragged they wait until the movement stops.
+function drawSide() {
+  clearTimeout(sideTimer); sideTimer = 0;
+  if (!state?.tpl || $('#editor').hidden) return;
   $('[data-v-formats]').innerHTML = formatItems().slice(0, 5).map((x) => `<button type="button" data-format="${x.value}">${ad(state.tpl, { format: x.value })}${esc(x.label)}</button>`).join('');
   const tplNow = getTemplate(state.tpl), gsec = $('[data-v-grads]');
   gsec.hidden = !hasPhoto(tplNow); $('[data-v-grads-l]').hidden = !hasPhoto(tplNow);
@@ -409,15 +451,26 @@ $('[data-canvas]').addEventListener('pointerdown', (e) => {
   addEventListener('pointermove', move); addEventListener('pointerup', () => { removeEventListener('pointermove', move); sc.classList.remove('panning'); }, { once: true });
 });
 $('[data-canvas]').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-cv]'); if (!b) return;
-  const k = b.dataset.cv;
+  const b = e.target.closest('[data-cv]');
+  const k = b?.dataset.cv;
   if (k === 'in') setZoom(zoom * 1.25); if (k === 'out') setZoom(zoom / 1.25); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
   if (k === 'rulers') { state.rulers = state.rulers === false; save(); drawCanvas(); }
+  if (k === 'grid') { gridOpen = !gridOpen; drawCanvas(); }
+  const gp = e.target.closest('[data-gridp]'); if (gp) { const [x, y] = gp.dataset.gridp.split('x').map(Number); state.grid = x ? { x, y } : null; gridOpen = false; save(); click('tap'); drawCanvas(); }
+  if (e.target.closest('[data-grid-apply]')) { const x = Math.round(+$('[data-grid-x]').value), y = Math.round(+$('[data-grid-y]').value); if (x >= 2 && y >= 2) { state.grid = { x, y }; gridOpen = false; save(); click('ok'); drawCanvas(); } else toast('Use a spacing of at least 2 px.'); }
+  if (e.target.closest('[data-grid-guides]') && state.grid) { // turn the grid into real guides that can be dragged and removed one by one
+    const f = fmt(state.format), v = [], h = [];
+    for (let x = state.grid.x; x < f.w; x += state.grid.x) v.push(+(x / f.w * 100).toFixed(3));
+    for (let y = state.grid.y; y < f.h; y += state.grid.y) h.push(+(y / f.h * 100).toFixed(3));
+    if (v.length + h.length > 120) { toast('That makes too many guides. Pick a wider spacing.'); return; }
+    state.guides = { v, h }; state.grid = null; state.rulers = true; gridOpen = false; save(); click('ok'); drawCanvas();
+  }
   if (k === 'mirror') { state.mirror = state.mirror === false; save(); drawCanvas(); }
   if (k === 'clear') ask('Remove all guides?', 'The rulers stay, only the guide lines go.').then((ok) => { if (ok) { state.guides = { v: [], h: [] }; save(); drawCanvas(); } });
 });
 new ResizeObserver(() => { if (!$('#editor').hidden) soon(); }).observe($('[data-canvas]'));
-let redraw = 0; const soon = () => { cancelAnimationFrame(redraw); redraw = requestAnimationFrame(drawCanvas); };
+let redraw = 0, sideTimer = 0;
+const soon = () => { cancelAnimationFrame(redraw); redraw = requestAnimationFrame(() => drawCanvas(true)); clearTimeout(sideTimer); sideTimer = setTimeout(drawSide, 380); };
 $('#editor').addEventListener('click', (e) => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { $$('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t === tab))); $$('[data-pane]').forEach((pn) => { pn.hidden = pn.dataset.pane !== tab.dataset.tab; }); }
@@ -438,7 +491,13 @@ $('#editor').addEventListener('click', (e) => {
     save(); click('tap'); drawEditor();
   }
   if (m && picked != null) { if (m.dataset.move === 'center') centreX(); else { const [dx, dy] = m.dataset.move.split(',').map(Number); const k = state.snap !== false ? 2 : 1; nudgeBy(dx * k, dy * k); } }
-  const gb = e.target.closest('[data-grad]'); if (gb) { const st = styleOf(state.tpl); if (gb.dataset.grad) st.grad = gb.dataset.grad; else delete st.grad; save(); drawEditor(); }
+  const gb = e.target.closest('[data-grad]'); if (gb) {
+    const st = styleOf(state.tpl), k = gb.dataset.grad;
+    if (k === 'custom') { st.gradC ||= gradStart(st.grad); st.grad = 'custom'; delete st.gradFrom; }
+    else if (k.startsWith('my:')) { const g = (state.myGrads || []).find((x) => 'my:' + x.id === k); if (g) { st.gradC = JSON.parse(JSON.stringify(g.g)); st.grad = 'custom'; st.gradFrom = k; } }
+    else if (k) { st.grad = k; delete st.gradFrom; } else { delete st.grad; delete st.gradFrom; }
+    save(); click('tap'); drawEditor();
+  }
   const sel = e.target.closest('[data-select]'); if (sel) { const ns = fieldMap(state.tpl)[sel.dataset.select] || []; if (ns.length) { const on = ns.map(String).includes(String(picked)); picked = on ? null : ns[0]; layerSel = on ? null : 't' + ns[0]; photoSel = null; click('tap'); drawCanvas(); drawLayers(); const c = $('[data-canvas]'); if (c.getBoundingClientRect().bottom < 0 || c.getBoundingClientRect().top > innerHeight) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
   const fz = e.target.closest('[data-fz]'); if (fz) { const [k, d] = fz.dataset.fz.split(','); (fieldMap(state.tpl)[k] || []).forEach((n) => { const el = elOf(n); el.z = Math.max(.4, Math.min(3, +((el.z || 1) + d * .1).toFixed(2))); }); save(); drawEditor(); }
   const fcx = e.target.closest('[data-fcx]'); if (fcx) { (fieldMap(state.tpl)[fcx.dataset.fcx] || []).forEach((n) => delete elOf(n).c); save(); drawEditor(); }
@@ -567,38 +626,63 @@ function shrink(src, max = 1600) {
   return new Promise((res) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); if (k === 1 && src.length < 900000) return res(src); const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .85)); }; im.onerror = () => res(src); im.src = src; });
 }
 
+/* A card leaves: it fades and shrinks, then the cards after it slide into the gap (FLIP). */
+function flipOut(li) {
+  if (!li || !fxOn()) return Promise.resolve();
+  const sibs = [...li.parentElement.children].filter((x) => x !== li), first = new Map(sibs.map((x) => [x, x.getBoundingClientRect()]));
+  li.style.pointerEvents = 'none';
+  return li.animate([{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(.86)', filter: 'blur(4px)' }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(() => {
+    li.style.display = 'none';
+    const moves = sibs.map((x) => { const a = first.get(x), b = x.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top; return dx || dy ? x.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)' }).finished : null; }).filter(Boolean);
+    return Promise.all(moves);
+  });
+}
+
 /* ---------------- Projects: save designs, order them, number them ---------------- */
 const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify(state.styles[state.tpl] || {})), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
 function savePost() {
-  const pr = projectOf(state.project); if (!pr) return;
+  if (!state.projects.length) { const n = { id: uid(), name: 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; }
+  const pr = projectOf(state.project) || state.projects[0]; state.project = pr.id;
   const ed = state.editing && projectOf(state.editing.pid)?.posts.find((x) => x.id === state.editing.postId);
   if (ed) Object.assign(ed, snapshot()); else pr.posts.push({ id: uid(), ...snapshot() });
-  if (!save()) {}
+  if (!saveNow()) {}
   status(ed ? 'Post updated.' : `Saved as post ${pr.posts.length} in “${pr.name}”.`); drawEditor();
+}
+let newProj = null;
+// No project, or an empty one: a short line and four templates to start from, picked at random.
+function drawProjStart(pr) {
+  const box = $('[data-proj-start]'), show = !pr || !pr.posts.length; box.hidden = !show; if (!show) { box.innerHTML = ''; delete box.dataset.for; return; }
+  const key = pr ? pr.id : 'none'; if (box.dataset.for === key) return; box.dataset.for = key;
+  const pick = templates.slice().sort(() => Math.random() - .5).slice(0, 4);
+  box.innerHTML = `<div class="ps-text"><p class="ps-t">${pr ? 'You have not saved any templates yet.' : 'No projects yet.'}</p><p class="ps-s">${pr ? `Pick one of these, make it yours in the Editor and press Save. It lands in “${esc(pr.name)}”.` : 'Press New project to start a series, or open one of these and press Save in the Editor.'}</p></div>
+    <ul class="grid ps-grid">${pick.map((t, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: 'portrait', palette: palFor(t.id) })}<span class="name">${esc(t.name)}<span>${esc(t.cat)}</span></span></a></li>`).join('')}</ul>`;
 }
 const postStyle = (pr, p) => { const st = JSON.parse(JSON.stringify(p.style || {})); if (st.pager && st.pager.kind && st.pager.kind !== 'none') { st.pager.i = pr.posts.indexOf(p) + 1; st.pager.n = pr.posts.length; } return st; };
 function drawProjects() {
-  if (!state.projects.length) state.projects.push({ id: uid(), name: 'My first series', posts: [] });
-  state.project ||= state.projects[0].id;
-  const pr = projectOf(state.project) || state.projects[0];
-  $('[data-proj-list]').innerHTML = state.projects.map((p) => `<li><button type="button" class="brand-card" data-pid="${p.id}" aria-pressed="${p.id === pr.id}"><i class="pcount">${p.posts.length}</i><span>${esc(p.name)}</span></button></li>`).join('');
+  const none = !state.projects.length, pr = none ? null : projectOf(state.project) || state.projects[0];
+  if (pr) state.project = pr.id;
+  $('#projects .projects').classList.toggle('is-none', none);
+  $('.proj-head').hidden = none;
+  drawProjStart(pr);
+  if (none) { $('[data-proj-list]').innerHTML = ''; $('[data-proj-grid]').innerHTML = ''; return; }
+  $('[data-proj-list]').innerHTML = state.projects.map((p) => `<li${p.id === newProj ? ' class="is-new"' : ''}><button type="button" class="brand-card" data-pid="${p.id}" aria-pressed="${p.id === pr.id}"><i class="pcount">${p.posts.length}</i><span>${esc(p.name)}</span></button></li>`).join('');
   $('[data-proj-name]').value = pr.name;
-  $('[data-proj-hint]').textContent = pr.posts.length ? '' : 'Empty. Open a template in the Editor and press Save.';
   $('[data-proj-grid]').innerHTML = pr.posts.map((p, i) => { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait;
     return `<li class="post" data-post="${p.id}"><div class="ad" style="--ar:${f.w}/${f.h}">${render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] })}</div>
-      <div class="post-bar"><span>${esc(getTemplate(p.tpl).name)}</span><button type="button" class="p-edit" data-popen="${p.id}">Edit</button><button type="button" class="p-del" data-pdel="${p.id}" aria-label="Remove post" title="Remove post"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div></li>`; }).join('');
+      <div class="post-bar"><span class="pb-name">${esc(getTemplate(p.tpl).name)}<em class="tcat">${esc(getTemplate(p.tpl).cat)}</em></span><button type="button" class="p-edit" data-popen="${p.id}">Edit</button><button type="button" class="p-del" data-pdel="${p.id}" aria-label="Remove post" title="Remove post"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div></li>`; }).join('');
 }
 $('#projects').addEventListener('click', async (e) => {
   const pr = projectOf(state.project) || state.projects[0];
+  if (!pr && !e.target.closest('[data-proj-new]')) return;
   const pid = e.target.closest('[data-pid]'); if (pid) { state.project = pid.dataset.pid; save(); drawProjects(); }
-  if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(n); state.project = n.id; save(); drawProjects(); $('[data-proj-name]').select(); }
+  if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: state.projects.length ? `Project ${state.projects.length + 1}` : 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; newProj = n.id; save(); click('ok'); drawProjects(); newProj = null; $('[data-proj-name]').select(); }
   const mv = e.target.closest('[data-pmove]'); if (mv) { const [id, d] = mv.dataset.pmove.split(','); const i = pr.posts.findIndex((x) => x.id === id), j = i + +d; if (j >= 0 && j < pr.posts.length) { [pr.posts[i], pr.posts[j]] = [pr.posts[j], pr.posts[i]]; save(); drawProjects(); } }
-  const del = e.target.closest('[data-pdel]'); if (del && await ask('Remove this post?', 'It is taken out of this project. This cannot be undone.')) { pr.posts = pr.posts.filter((x) => x.id !== del.dataset.pdel); save(); drawProjects(); }
+  const del = e.target.closest('[data-pdel]'); if (del && await ask('Remove this post?', 'It is taken out of this project. This cannot be undone.')) { const id = del.dataset.pdel; await flipOut($(`[data-proj-grid] [data-post="${id}"]`)); pr.posts = pr.posts.filter((x) => x.id !== id); save(); drawProjects(); }
   const op = e.target.closest('[data-popen]'); if (op) { const p = pr.posts.find((x) => x.id === op.dataset.popen); state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom }; state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...p.fields }; image = p.image || null; slotImgs[p.tpl] = [...(p.images || [])]; state.editing = { pid: pr.id, postId: p.id }; state.project = pr.id; save(); location.hash = '/editor/' + p.tpl; }
   if (e.target.closest('[data-proj-set]')) { const m = $('[data-proj-menu]'); m.hidden = !m.hidden; $('[data-proj-set]').setAttribute('aria-expanded', String(!m.hidden)); }
   if (e.target.closest('[data-proj-delete]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (await ask(`Delete “${pr.name}”?`, `The project and its ${pr.posts.length} saved post${pr.posts.length === 1 ? '' : 's'} are removed. This cannot be undone.`)) { state.projects = state.projects.filter((x) => x.id !== pr.id); state.project = null; save(); drawProjects(); } }
   if (e.target.closest('[data-proj-rename]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); $('[data-proj-name]').focus(); $('[data-proj-name]').select(); }
-  if (e.target.closest('[data-proj-export]')) { for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
+  if (e.target.closest('[data-proj-export]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (!pr.posts.length) { toast('Nothing to export yet. Save a post first.'); return; } for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
 });
 $('[data-proj-name]').addEventListener('input', (e) => { const pr = projectOf(state.project); if (pr) { pr.name = e.target.value || 'Untitled'; save(); $(`[data-pid="${pr.id}"] span`).textContent = pr.name; } });
 
@@ -613,7 +697,7 @@ function doReset(k) {
 // A small confirm dialog: resolves true or false.
 function ask(title, text) {
   const d = $('[data-confirm]'); $('[data-cf-title]').textContent = title; $('[data-cf-text]').textContent = text;
-  d.hidden = false; requestAnimationFrame(() => d.classList.add('open')); $('[data-cf-no]').focus();
+  d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-cf-no]').focus();
   return new Promise((res) => {
     const end = (v) => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 250); d.onclick = null; removeEventListener('keydown', key); res(v); };
     const key = (e) => { if (e.key === 'Escape') end(false); };
@@ -633,7 +717,7 @@ function openPicker(anchor, value, onChange) {
     cpEl = document.createElement('div'); cpEl.className = 'cp'; cpEl.hidden = true;
     cpEl.innerHTML = `<div class="cp-sv" data-sv><i class="cp-knob"></i></div><label class="cp-l">Hue<input type="range" min="0" max="360" class="cp-hue" data-h></label><label class="cp-l">Opacity<input type="range" min="0" max="100" class="cp-alpha" data-a></label><div class="cp-row"><i class="cp-prev"></i><input class="cp-hex" data-hex spellcheck="false" aria-label="Hex colour"><output data-ao></output></div><p class="cp-t">This palette</p><div class="cp-sw" data-sw></div><p class="cp-t">Recent</p><div class="cp-sw" data-recent></div>`;
     document.body.appendChild(cpEl);
-    document.addEventListener('pointerdown', (e) => { if (!cpEl.hidden && !cpEl.contains(e.target) && !e.target.closest('[data-colbtn],[data-fcp],[data-pager-cbtn],[data-bcol]')) closePicker(); });
+    document.addEventListener('pointerdown', (e) => { if (!cpEl.hidden && !cpEl.contains(e.target) && !e.target.closest('[data-colbtn],[data-fcp],[data-pager-cbtn],[data-bcol],[data-gc-col]')) closePicker(); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cpEl.hidden) closePicker(); });
   }
   const rgba = parseCol(value) || [255, 255, 255, 1];
@@ -734,7 +818,8 @@ const packLook = (pk) => ({ palette: state.setPal === 'brand' ? 'brand' : pk.pal
 function drawSets(animate) {
   const pk = packOf(); state.set = pk.name;
   $('[data-sets]').innerHTML = PACKS.map((p) => `<button type="button" class="chip" data-set="${esc(p.name)}" aria-pressed="${p === pk}">${esc(p.name)}<span>${p.ids.length}</span></button>`).join('');
-  $('[data-pack-about]').innerHTML = `<h2>${esc(pk.name)}</h2><p>${esc(pk.about)}</p>`;
+  // every pack's text sits in the same cell, so the box is always as tall as the longest one and nothing below moves
+  $('[data-pack-about]').innerHTML = `<div class="pa-stack">${PACKS.map((p) => `<div class="pa${p === pk ? ' on' : ''}"${p === pk ? '' : ' aria-hidden="true"'}><h2>${esc(p.name)}</h2><p>${esc(p.about)}</p></div>`).join('')}</div>`;
   dd('set-format', formatItems(), state.setFormat, (v) => { state.setFormat = v; save(); drawSets(true); });
   dd('set-pal', [{ value: 'pack', label: 'Pack colours' }, { value: 'brand', label: 'My brand colours' }], state.setPal === 'brand' ? 'brand' : 'pack', (v) => { state.setPal = v; save(); drawSets(true); });
   const look = packLook(pk), grid = $('[data-set-grid]');
@@ -746,19 +831,13 @@ function drawSets(animate) {
 $('[data-sets]').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (!b) return; state.set = b.dataset.set; save(); click('tap'); drawSets(true); });
 // opening a post from a pack carries the pack's colours, fonts and format into the editor
 $('[data-set-grid]').addEventListener('click', (e) => { const a = e.target.closest('[data-pack-open]'); if (!a) return; const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; save(); });
-$('[data-set-export]').onclick = async () => { const pk = packOf(), look = packLook(pk); status(''); for (const id of pk.ids) { const prev = [state.pal[id], state.styles[id]]; state.pal[id] = look.palette; state.styles[id] = { ...(state.styles[id] || {}), ...look.style }; await exportOne(id, state.setFormat); [state.pal[id], state.styles[id]] = prev; await new Promise((r) => setTimeout(r, 350)); } };
-$('[data-set-save]').onclick = () => {
-  const pk = packOf(), look = packLook(pk), f = state.setFormat;
-  const pr = { id: uid(), name: pk.name, posts: pk.ids.map((id) => ({ id: uid(), tpl: id, format: f, custom: { ...state.custom }, palette: look.palette, style: { ...JSON.parse(JSON.stringify(state.styles[id] || {})), ...look.style }, fields: { ...(state.fields[id] || {}) }, image: photoFor(id), images: [...slotsFor(id)] })) };
-  state.projects.push(pr); state.project = pr.id; save(); click('ok'); location.hash = '#/projects'; toast(`Saved “${pk.name}” as a project with ${pr.posts.length} posts.`);
-};
-
 /* ---------------- Brands ---------------- */
 function drawBrands() {
   const b = brand();
   $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? `<img src="${esc(x.logo)}" alt="">` : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
   const form = $('[data-kit]');
   for (const k of ['name', 'short', 'handle', 'url', 'place']) form.elements[k].value = b[k] || '';
+  $('[data-kit-title]').textContent = b.name || 'Brand';
   $('[data-bcols]').innerHTML = [['bg', 'Background'], ['ink', 'Text'], ['accent', 'Accent'], ['g1', 'Gradient 1'], ['g2', 'Gradient 2']].map(([k, l]) => { const v = b.colors[k] || '#000000'; return `<button type="button" class="cbtn" data-bcol="${k}" data-v="${esc(v)}"><i style="--c:${esc(v)}"></i><span>${l}</span><em>${esc(String(v).toUpperCase())}</em></button>`; }).join('');
   $('[data-logo-remove]').hidden = !b.logo; $('[data-logo-prev]').innerHTML = b.logo ? `<img src="${esc(b.logo)}" alt="Logo">` : `<span class="bmark" title="Studio mark, used until you import your own logo">${DEFAULT_MARK}</span>`;
   $('[data-use-logo]') && ($('[data-use-logo]').checked = !!b.useLogo);
@@ -792,12 +871,23 @@ $('[data-kit]').addEventListener('input', (e) => {
 });
 $('[data-kit-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawTop(); drawBrands(); };
 $('[data-logo-remove]').onclick = async () => { const b = brand(); if (!b.logo) return; if (!(await ask('Remove the logo?', `The logo of “${b.name}” is deleted from this brand. This cannot be undone.`))) return; b.logo = ''; b.useLogo = false; save(); drawTop(); drawBrands(); };
-$('[data-brand-delete]').onclick = () => {
-  if (state.brands.length < 2) return;
-  if (!confirmDelete()) return;
-  state.brands = state.brands.filter((x) => x.id !== brand().id); state.brand = state.brands[0].id; save(); drawTop(); drawBrands();
+/* brand settings: duplicate, share, download, delete (always asked twice) */
+const closeBrandMenu = () => { $('[data-brand-menu]').hidden = true; $('[data-brand-set]').setAttribute('aria-expanded', 'false'); };
+$('[data-brand-set]').onclick = () => { const m = $('[data-brand-menu]'); m.hidden = !m.hidden; $('[data-brand-set]').setAttribute('aria-expanded', String(!m.hidden)); $('[data-brand-delete]').disabled = state.brands.length < 2; };
+document.addEventListener('pointerdown', (e) => { if (!$('[data-brand-menu]').hidden && !e.target.closest('.kit-head .proj-set')) closeBrandMenu(); });
+$('[data-brand-dup]').onclick = () => { closeBrandMenu(); const b = brand(), c = { ...JSON.parse(JSON.stringify(b)), id: uid(), name: (b.name + ' copy').slice(0, 24) }; state.brands.push(c); state.brand = c.id; save(); click('ok'); drawTop(); drawBrands(); toast(`Made a copy: “${c.name}”.`); };
+$('[data-brand-share]').onclick = async () => {
+  closeBrandMenu(); const b = brand(), c = b.colors;
+  const txt = [b.name, b.handle && `Handle: ${b.handle}`, b.url && `Website: ${b.url}`, `Colours: background ${c.bg}, text ${c.ink}, accent ${c.accent}${c.g1 ? `, gradient ${c.g1} → ${c.g2}` : ''}`, `Fonts: ${b.fonts?.d || 'template default'} / ${b.fonts?.t || 'template default'}`].filter(Boolean).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Brand details copied. Paste them anywhere.'); } catch { toast('Copying is blocked in this browser.'); }
 };
-function confirmDelete() { const btn = $('[data-brand-delete]'); if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = 'Delete this brand'; return true; } btn.dataset.armed = '1'; btn.textContent = 'Click again to delete'; setTimeout(() => { delete btn.dataset.armed; btn.textContent = 'Delete this brand'; }, 3000); return false; }
+$('[data-brand-export]').onclick = () => { closeBrandMenu(); const b = brand(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ brandit: 'brand', v: 1, brand: b }, null, 2)], { type: 'application/json' })); a.download = `${(b.name || 'brand').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.brand.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+$('[data-brand-delete]').onclick = async () => {
+  closeBrandMenu(); const b = brand();
+  if (state.brands.length < 2) { toast('Keep at least one brand. Add another before deleting this one.'); return; }
+  if (!(await ask(`Delete “${b.name}”?`, 'Its name, logo, colours and fonts are removed. Templates switch to another brand. This cannot be undone.'))) return;
+  state.brands = state.brands.filter((x) => x.id !== b.id); state.brand = state.brands[0].id; save(); drawTop(); drawBrands(); toast(`“${b.name}” deleted.`);
+};
 
 
 /* ---------------- click ripple, button press, theme ---------------- */
@@ -844,10 +934,11 @@ $('[data-settings]').addEventListener('click', (e) => {
   if (th) { applyTheme(th.dataset.themeV); click('tap'); }
 });
 $('[data-signout]').onclick = signOut;
-function signOut() { localStorage.removeItem(LS.session); location.reload(); }
+function signOut() { if (saveTimer) saveNow(); localStorage.removeItem(LS.session); location.reload(); }
 
 /* ---------------- backup and restore ---------------- */
 function backup() {
+  if (saveTimer) saveNow();
   const data = { app: 'BrandIt Studio', version: 1, exported: new Date().toISOString(), account: { email: user, name: state.name }, theme: localStorage.getItem('brandit.theme') || 'system', data: state, photo: image };
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -933,7 +1024,7 @@ async function start(email, quiet) {
   // brands without an uploaded logo start with the studio mark (once)
   if (!state.fontsV2) { Object.values(state.styles || {}).forEach((st) => { if (st && st.sf === 1) { delete st.fd; delete st.ft; delete st.fm; delete st.sf; } }); state.fontsV2 = true; }
   if (!state.markV1) { state.brands.forEach((b) => { if (!b.logo) b.useLogo = true; }); state.markV1 = true; }
-  if (!Array.isArray(state.projects) || !state.projects.length) state.projects = [{ id: uid(), name: 'My first series', posts: [] }];
+  if (!Array.isArray(state.projects)) state.projects = [];
   installFonts();
   histLoad();
   state.userFonts.forEach((f) => { fetch(f.data).then((r) => r.arrayBuffer()).then((buf) => document.fonts.add(new FontFace(f.name, buf))).catch(() => {}); });
@@ -1069,12 +1160,16 @@ function layerName(k) {
   if (k === 'photo') return 'Template photo';
   if (k.startsWith('x:')) { const i = (styleOf(state.tpl).extra || []).findIndex((x) => 'x:' + x.id === k); return `Image ${i + 1}`; }
   const el = $(`[data-canvas] .bi-ad [data-n="${k.slice(1)}"]`); const t = (el ? el.innerHTML.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '') : '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-  return t ? (t.length > 30 ? t.slice(0, 29) + '…' : t) : `Text ${+k.slice(1) + 1}`;
+  return t ? (t.length > 22 ? t.slice(0, 21).trimEnd() + '…' : t) : `Text ${+k.slice(1) + 1}`;
 }
 function drawLayers() {
   const box = $('[data-layers]'); if (!box || !state?.tpl) return;
   const st = styleOf(state.tpl), keys = layerKeys(), hide = st.layers?.hide || {};
   if (layerSel && !keys.includes(layerSel)) layerSel = null;
+  // the same layers as before: only move the highlight, so it can glide instead of the list being rebuilt
+  const sig = keys.join('|') + '#' + Object.keys(hide).join('|') + '#' + keys.map(layerName).join('|');
+  if (box.dataset.sig === sig) { $$('.layer', box).forEach((li) => li.classList.toggle('on', li.dataset.layer === layerSel)); drawLayerProps(); return; }
+  box.dataset.sig = sig;
   box.innerHTML = keys.slice().reverse().map((k, i, a) => {
     const x = k.startsWith('x:') && (st.extra || []).find((q) => 'x:' + q.id === k);
     const ic = x ? `<img src="${esc(x.src)}" alt="">` : k === 'photo' ? IC.photo : IC.text;
@@ -1086,19 +1181,28 @@ function drawLayers() {
   drawLayerProps();
 }
 const rng = (attr, k, label, min, max, step, v) => `<label class="range"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" ${attr}="${k}"><em>${Math.round(((v - min) / (max - min)) * 100)}</em></label>`;
+// Swap the content of a panel and animate its height, so opening, closing and switching between
+// layers grows and shrinks smoothly instead of jumping.
+function morph(box, html) {
+  if (box.dataset.html === html) return;
+  const from = box.offsetHeight;
+  box.dataset.html = html; box.innerHTML = html;
+  if (!fxOn()) return;
+  const to = box.offsetHeight;
+  box.getAnimations().forEach((a) => a.cancel());
+  if (from !== to) box.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+  if (html) [...box.children].forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40 + i * 35, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+}
 function drawLayerProps() {
   const box = $('[data-layer-props]'); if (!box) return;
   const st = styleOf(state.tpl), k = layerSel, op = st.layers?.op || {};
-  if (!k) { box.innerHTML = ''; return; }
+  if (!k) { morph(box, ''); return; }
   const order = `<div class="row2"><button type="button" class="btn btn--line" data-lto="${k},front">Bring to front</button><button type="button" class="btn btn--line" data-lto="${k},back">Send to back</button></div>`;
-  if (k === 'photo') { box.innerHTML = `<p class="label">Template photo</p>${order}`; return; }
-  if (k.startsWith('t')) {
-    box.innerHTML = `<p class="label">${esc(layerName(k))}</p><div class="group">${rng('data-lop', k, 'Opacity', 0, 1, .01, op[k] ?? 1)}</div>${order}`;
-    return;
-  }
-  const x = (st.extra || []).find((q) => 'x:' + q.id === k); if (!x) { box.innerHTML = ''; return; }
-  box.innerHTML = `<p class="label">${esc(layerName(k))}</p><div class="group">${rng('data-xf', 'w', 'Size', 5, 150, 1, x.w ?? 40)}${rng('data-xf', 'r', 'Rotation', -180, 180, 1, x.r || 0)}${rng('data-xf', 'rad', 'Corners', 0, 50, 1, x.rad || 0)}${rng('data-xf', 'op', 'Opacity', 0, 1, .01, x.op ?? 1)}${rng('data-xf', 'br', 'Brightness', .2, 2, .01, x.br ?? 1)}${rng('data-xf', 'ct', 'Contrast', .2, 2, .01, x.ct ?? 1)}${rng('data-xf', 'sat', 'Saturation', 0, 2, .01, x.sat ?? 1)}${rng('data-xf', 'bl', 'Blur', 0, 6, .1, x.bl ?? 0)}</div>${order}
-    <div class="row2"><label class="btn btn--line file-btn">Replace<input type="file" accept="image/*" data-xrep="${x.id}" hidden></label><button type="button" class="btn btn--danger lb-del" data-xdel="${x.id}">${IC.trash}Delete</button></div>`;
+  if (k === 'photo') { morph(box, order); return; }
+  if (k.startsWith('t')) { morph(box, `<div class="group">${rng('data-lop', k, 'Opacity', 0, 1, .01, op[k] ?? 1)}</div>${order}`); return; }
+  const x = (st.extra || []).find((q) => 'x:' + q.id === k); if (!x) { morph(box, ''); return; }
+  morph(box, `<div class="group">${rng('data-xf', 'w', 'Size', 5, 150, 1, x.w ?? 40)}${rng('data-xf', 'r', 'Rotation', -180, 180, 1, x.r || 0)}${rng('data-xf', 'rad', 'Corners', 0, 50, 1, x.rad || 0)}${rng('data-xf', 'op', 'Opacity', 0, 1, .01, x.op ?? 1)}${rng('data-xf', 'br', 'Brightness', .2, 2, .01, x.br ?? 1)}${rng('data-xf', 'ct', 'Contrast', .2, 2, .01, x.ct ?? 1)}${rng('data-xf', 'sat', 'Saturation', 0, 2, .01, x.sat ?? 1)}${rng('data-xf', 'bl', 'Blur', 0, 6, .1, x.bl ?? 0)}</div>${order}
+    <div class="row2"><label class="btn btn--line file-btn">Replace<input type="file" accept="image/*" data-xrep="${x.id}" hidden></label><button type="button" class="btn btn--danger lb-del" data-xdel="${x.id}">${IC.trash}Delete</button></div>`);
 }
 const setOrder = (fn) => { const st = styleOf(state.tpl), o = layerKeys(); fn(o); st.layers = { ...(st.layers || {}), order: o }; save(); drawLayers(); soon(); };
 $('[data-pane="layers"]').addEventListener('click', async (e) => {
@@ -1263,7 +1367,7 @@ function postAd(p) {
 function postCard(p, i, mine) {
   const pf = prof(), who = mine ? null : community.find((u) => u.handle === p.by);
   const liked = pf.liked.includes(p.id), saved = pf.saved.includes(p.id);
-  const by = mine ? `<span class="pf-by">${esc(getTemplate(p.tpl)?.name || '')}</span>` : `<a class="pf-by" href="#/profile/${who.handle}">${avatarHtml(who, 'sm')}<span>${esc(who.name)}</span></a>`;
+  const by = mine ? `<span class="pf-by pb-name">${esc(getTemplate(p.tpl)?.name || '')}<em class="tcat">${esc(getTemplate(p.tpl)?.cat || '')}</em></span>` : `<a class="pf-by" href="#/profile/${who.handle}">${avatarHtml(who, 'sm')}<span>${esc(who.name)}</span></a>`;
   const tools = mine
     ? `<button type="button" class="pf-ic" data-pf-share="${p.id}" aria-label="Copy link" title="Copy link">${ICON.share}</button><button type="button" class="pf-ic" data-pf-unpub="${p.id}" aria-label="Remove from profile" title="Remove from profile">${ICON.trash}</button>`
     : `<button type="button" class="pf-ic pf-like" data-pf-like="${p.id}" aria-pressed="${liked}" aria-label="Like" title="Like">${ICON.heart}<em>${p.likes + (liked ? 1 : 0)}</em></button><button type="button" class="pf-ic" data-pf-save="${p.id}" aria-pressed="${saved}" aria-label="Save" title="Save">${ICON.save}</button>`;
@@ -1273,20 +1377,24 @@ function drawProfile(handle) {
   const pf = prof(), mineH = myHandle(), other = handle && handle !== mineH ? community.find((u) => u.handle === handle) : null;
   const me = { name: state.name || user, handle: mineH, bio: pf.bio, colors: ['#e8401c', '#720004'], avatar: pf.avatar };
   const who = other || me, own = !other;
-  const cover = $('[data-pf-cover]');
-  cover.style.backgroundImage = own && pf.cover ? `url("${pf.cover}")` : `linear-gradient(135deg, ${who.colors[0]}, ${who.colors[1]})`;
-  cover.classList.toggle('has-img', !!(own && pf.cover));
-  $('[data-pf-cover-btn]').hidden = !own;
+  const cover = $('[data-pf-cover]'), cimg = $('[data-pf-cover-img]'), hasCover = !!(own && pf.cover);
+  cover.style.backgroundImage = hasCover ? 'none' : `linear-gradient(135deg, ${who.colors[0]}, ${who.colors[1]})`;
+  cover.classList.toggle('has-img', hasCover);
+  cimg.hidden = !hasCover; if (hasCover) { if (cimg.getAttribute('src') !== pf.cover) cimg.src = pf.cover; placeCover(cimg, pf.coverPos); }
+  $('[data-pf-cover-btn]').hidden = !own; $('[data-pf-cover-adjust]').hidden = !hasCover;
   const av = $('[data-pf-avatar]'); av.innerHTML = avatarHtml(who) + (own ? '<span class="pf-av-btn">Change image</span>' : ''); av.disabled = !own;
   $('[data-pf-name]').textContent = who.name; $('[data-pf-handle]').textContent = '@' + who.handle;
-  const bio = $('[data-pf-bio]'); bio.textContent = who.bio || (own ? 'Add a line about you' : ''); bio.contentEditable = own ? 'plaintext-only' : 'false'; bio.classList.toggle('is-empty', own && !who.bio);
+  const bio = $('[data-pf-bio]'); bio.classList.toggle('is-empty', own && !who.bio); bio.classList.remove('editing');
+  bio.innerHTML = `<span class="pf-bio-t" data-pf-bio-t>${esc(who.bio || (own ? 'Add a line about you' : ''))}</span>${own ? `<button type="button" class="pf-bio-edit" data-pf-bio-edit aria-label="Edit the line about you" title="Edit">${PENCIL}</button>` : ''}`;
   const following = pf.following.includes(who.handle);
   const used = own ? new Set([...state.projects.flatMap((p) => p.posts.map((x) => x.tpl)), ...pf.published.map((x) => x.tpl)]).size : who.used;
   const followers = own ? 24 + pf.published.length * 7 + pf.published.reduce((n, p) => n + (p.likes || 0), 0) : who.followers + (following ? 1 : 0);
   $('[data-pf-stats]').innerHTML = [['Followers', followers], [own ? 'Following' : 'Templates used', own ? pf.following.length : used], [own ? 'Templates used' : 'Projects', own ? used : who.projects], ...(own ? [['Projects', state.projects.length]] : [])].map(([k, v]) => `<button type="button" class="pf-stat" data-pf-list="${k}"><dd>${Number(v).toLocaleString('en')}</dd><dt>${k}</dt></button>`).join('');
+  const links = own ? SOCIALS.filter(([k]) => pf.links?.[k]) : [], ul = $('[data-pf-links]');
+  ul.hidden = !links.length; ul.innerHTML = links.map(([k, label]) => `<li><a href="${esc(pf.links[k])}" target="_blank" rel="noopener noreferrer me" aria-label="${label}" title="${label}">${SOC_IC[k]}</a></li>`).join('');
   pfWho = who; pfOwn = own;
   $('[data-pf-actions]').innerHTML = own
-    ? `<button type="button" class="btn btn--line" data-pf-sharep>Share profile</button>`
+    ? `<button type="button" class="btn btn--line" data-pf-sharep>Share profile</button><button type="button" class="btn btn--line ic pf-gear" data-pf-settings aria-label="Profile settings" title="Profile settings">${GEAR}</button>`
     : `<button type="button" class="btn ${following ? 'btn--line' : 'btn--save'}" data-pf-follow="${who.handle}">${following ? 'Following' : 'Follow'}</button><button type="button" class="btn btn--line" data-pf-sharep>Share profile</button>`;
   const tabs = own ? [['published', 'Published', pf.published.length], ['explore', 'Explore', community.reduce((n, u) => n + u.posts.length, 0)], ['following', 'Following', community.filter((u) => pf.following.includes(u.handle)).reduce((n, u) => n + u.posts.length, 0)], ['saved', 'Saved', pf.saved.length]] : [['posts', 'Posts', who.posts.length]];
   if (own && !tabs.some((t) => t[0] === pfTab)) pfTab = 'published';
@@ -1299,12 +1407,12 @@ function drawProfile(handle) {
   else if (tab === 'explore') { const n = Math.max(...community.map((u) => u.posts.length)); for (let k = 0; k < n; k++) community.forEach((u, j) => { const q = u.posts[(k + j) % u.posts.length]; if (k < u.posts.length) list.push(q); }); }
   else if (tab === 'following') { list = community.filter((u) => pf.following.includes(u.handle)).flatMap((u) => u.posts); empty = 'Follow people from Explore and their designs show up here.'; }
   else if (tab === 'saved') { list = pf.saved.map(findPost).filter(Boolean); empty = 'Designs you save with the bookmark show up here.'; }
-  const grid = $('[data-pf-grid]'), key = (who.handle) + ':' + tab, html = list.map((p, i) => postCard(p, Math.min(i, 16), mine)).join('');
+  const grid = $('[data-pf-grid]'), key = (who.handle) + ':' + tab, html = list.map((p, i) => postCard(p, i % 12, mine)).join('');
   const em = $('[data-pf-empty]');
-  const put = () => { grid.innerHTML = html; grid.classList.remove('pf-out'); grid.classList.add('pf-anim'); clearTimeout(grid._t); grid._t = setTimeout(() => grid.classList.remove('pf-anim'), 1400); em.hidden = list.length > 0; em.textContent = empty; };
+  const put = () => { grid.innerHTML = html; grid.classList.remove('pf-out'); grid.classList.add('pf-anim'); clearTimeout(grid._t); grid._t = setTimeout(() => grid.classList.remove('pf-anim'), 1500); em.hidden = list.length > 0; em.textContent = empty; };
   if (grid.dataset.key === key) { if (grid.innerHTML !== html) { grid.innerHTML = html; } em.hidden = list.length > 0; em.textContent = empty; return; }
   const had = grid.dataset.key && grid.children.length; grid.dataset.key = key;
-  if (had) { grid.classList.add('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(put, 160); } else put();
+  if (had) { grid.classList.add('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(put, 240); } else put();
 }
 let pfWho = null, pfOwn = true;
 let pfFileFor = null;
@@ -1312,7 +1420,18 @@ $('#profile').addEventListener('click', async (e) => {
   const pf = prof();
   if (e.target.closest('[data-pf-cover-btn]')) { pfFileFor = 'cover'; $('[data-pf-file]').click(); return; }
   if (e.target.closest('[data-pf-avatar]') && !$('[data-pf-avatar]').disabled) { pfFileFor = 'avatar'; $('[data-pf-file]').click(); return; }
-  const tb = e.target.closest('[data-pf-tab]'); if (tb) { pfTab = tb.dataset.pfTab; click('tap'); drawProfile(); return; }
+  const tb = e.target.closest('[data-pf-tab]'); if (tb) {
+    pfTab = tb.dataset.pfTab; click('tap');
+    // scrolled down into a long list: glide back to the tabs first, so a short or empty tab never makes the page jump
+    const bar = $('.pf-bar'), y = bar.getBoundingClientRect().top + scrollY - 90, grid = $('[data-pf-grid]');
+    if (scrollY > y + 4) {
+      grid.style.minHeight = grid.offsetHeight + 'px';
+      const go = () => { removeEventListener('scrollend', go); clearTimeout(t); drawProfile(); setTimeout(() => { grid.style.minHeight = ''; }, 300); };
+      const t = setTimeout(go, 700); addEventListener('scrollend', go, { once: true });
+      scrollTo({ top: Math.max(0, y), behavior: fxOn() ? 'smooth' : 'auto' });
+    } else drawProfile();
+    return;
+  }
   const fo = e.target.closest('[data-pf-follow]'); if (fo) { const h = fo.dataset.pfFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); click('ok'); drawProfile(h); return; }
   const lk = e.target.closest('[data-pf-like]'); if (lk) { const id = lk.dataset.pfLike, i = pf.liked.indexOf(id); if (i < 0) pf.liked.push(id); else pf.liked.splice(i, 1); save(); const p = findPost(id); lk.setAttribute('aria-pressed', String(i < 0)); lk.querySelector('em').textContent = p.likes + (i < 0 ? 1 : 0); if (i < 0) { likeBurst(lk); likeSound(); } return; }
   const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); if (pfTab === 'saved' && !location.hash.split('/')[2]) drawProfile(); return; }
@@ -1337,23 +1456,140 @@ function useDesign(p) {
 $('[data-pf-file]').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
-  const pf = prof(); pf[pfFileFor] = await shrink(url, pfFileFor === 'cover' ? 1800 : 480);
-  if (!save()) { pf[pfFileFor] = null; toast('This picture is too large for the browser storage. Try a smaller one.'); }
+  if (pfFileFor === 'cover') { openCrop(await shrink(url, 2200), { x: 50, y: 50, z: 1 }, true); return; }
+  const pf = prof(); pf[pfFileFor] = await shrink(url, 480);
+  if (!saveNow()) { pf[pfFileFor] = null; toast('This picture is too large for the browser storage. Try a smaller one.'); }
   drawProfile();
 };
-document.addEventListener('focusout', (e) => { if (!e.target.matches?.('[data-pf-bio][contenteditable="plaintext-only"]')) return; const t = e.target.textContent.trim(); if (t === 'Add a line about you') return; prof().bio = t.slice(0, 160); save(); drawProfile(); });
-document.addEventListener('focusin', (e) => { if (e.target.matches?.('[data-pf-bio].is-empty')) { e.target.textContent = ''; e.target.classList.remove('is-empty'); } });
-document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches?.('[data-pf-bio]')) { e.preventDefault(); e.target.blur(); } });
+/* social links, set in Profile settings (gear) */
+const GEAR = $('[data-brand-set] svg').outerHTML;
+const SOCIALS = [['instagram', 'Instagram', 'instagram.com/'], ['x', 'X', 'x.com/'], ['linkedin', 'LinkedIn', 'linkedin.com/in/'], ['behance', 'Behance', 'behance.net/']];
+const SOC_HOST = { instagram: /(^|\.)instagram\.com$/, x: /(^|\.)(x|twitter)\.com$/, linkedin: /(^|\.)linkedin\.com$/, behance: /(^|\.)behance\.net$/ };
+const SOC_IC = {
+  instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>',
+  x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 4.5h4l11 15h-4zM19.5 4.5l-6.2 6.8M4.5 19.5l6.2-6.8"/></svg>',
+  linkedin: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 10.5v6M8 7.5v.01M12 16.5v-6M12 13.2c0-1.6 1-2.7 2.4-2.7s2.1 1 2.1 2.6v3.4"/></svg>',
+  behance: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h4.6a2.6 2.6 0 0 1 0 5.2H3zM3 11.7h5.3a2.9 2.9 0 0 1 0 5.8H3zM14.2 7.5h5M13.8 14h6.7a3.3 3.3 0 1 0-.9 2.6"/></svg>',
+};
+function normSocial(k, v) {
+  v = v.trim(); if (!v) return '';
+  const base = SOCIALS.find((x) => x[0] === k)[2];
+  if (!/^[a-z]+:\/\//i.test(v) && !/\.(com|net)\b/i.test(v)) { const h = v.replace(/^@/, '').replace(/[^\w.\-]/g, ''); return h ? 'https://' + base + h : null; }
+  try { const u = new URL(/^[a-z]+:\/\//i.test(v) ? v : 'https://' + v); if (!/^https?:$/.test(u.protocol) || !SOC_HOST[k].test(u.hostname.replace(/^www\./, ''))) return null; u.protocol = 'https:'; return u.href; } catch { return null; }
+}
+$$('[data-pf-setm] .pfs-ic').forEach((el) => { el.innerHTML = SOC_IC[el.dataset.ic]; });
+function openPfSettings() {
+  const m = $('[data-pf-setm]'), f = $('[data-pfs-form]'), l = prof().links || {};
+  SOCIALS.forEach(([k]) => { f.elements[k].value = l[k] || ''; f.elements[k].removeAttribute('aria-invalid'); }); $('[data-pfs-err]').textContent = '';
+  m.hidden = false; m.getBoundingClientRect(); m.classList.add('open'); setTimeout(() => f.elements.instagram.focus({ preventScroll: true }), 60);
+}
+function closePfSettings() { const m = $('[data-pf-setm]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 260); }
+$('[data-pf-setm]').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-pfs-close]')) return closePfSettings();
+  if (!e.target.closest('[data-pfs-save]')) return;
+  const f = $('[data-pfs-form]'), out = {}, bad = [];
+  SOCIALS.forEach(([k, label]) => { const v = normSocial(k, f.elements[k].value); f.elements[k].toggleAttribute('aria-invalid', v === null); if (v === null) bad.push(label); else if (v) out[k] = v; });
+  if (bad.length) { $('[data-pfs-err]').textContent = `This does not look like a ${bad.join(' or ')} link. Paste the address of your profile or just the username.`; return; }
+  prof().links = out; save(); click('ok'); closePfSettings(); drawProfile(); toast(Object.keys(out).length ? 'Links saved. They show under your name.' : 'Links removed.');
+});
+$('[data-pfs-form]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('[data-pfs-save]').click(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-pf-setm]').hidden) closePfSettings(); });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-pf-settings]')) openPfSettings(); });
+
+/* the line about you: edited only after pressing the pencil */
+const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+function editBio() {
+  const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'); if (!t || bio.classList.contains('editing')) return;
+  bio.classList.add('editing'); bio.dataset.before = prof().bio || '';
+  if (bio.classList.contains('is-empty')) t.textContent = '';
+  t.contentEditable = 'plaintext-only'; t.focus();
+  const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}
+function endBio(keep) {
+  const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'); if (!t || !bio.classList.contains('editing')) return;
+  t.contentEditable = 'false';
+  if (keep) { prof().bio = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 160); save(); click('ok'); } else prof().bio = bio.dataset.before || '';
+  drawProfile();
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-pf-bio-edit]')) { e.preventDefault(); editBio(); } });
+document.addEventListener('focusout', (e) => { if (e.target.matches?.('[data-pf-bio-t]') && $('[data-pf-bio]').classList.contains('editing')) endBio(true); });
+document.addEventListener('keydown', (e) => {
+  if (!e.target.matches?.('[data-pf-bio-t]')) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (e.key === 'Escape') { e.preventDefault(); endBio(false); }
+});
+
+/* cover: choose a picture, then place it (drag, arrow keys, sliders) before it is saved */
+function placeCover(img, pos = {}) {
+  const x = pos.x ?? 50, y = pos.y ?? 50, z = pos.z ?? 1;
+  img.style.objectPosition = `${x}% ${y}%`; img.style.transformOrigin = `${x}% ${y}%`; img.style.transform = `scale(${z})`;
+}
+let crop = null;
+function openCrop(src, pos, fresh) {
+  const m = $('[data-crop]'), img = $('[data-crop-img]'), frame = $('[data-crop-frame]'), cover = $('[data-pf-cover]');
+  crop = { src, fresh, ...pos };
+  frame.style.aspectRatio = `${cover.clientWidth || 16} / ${cover.clientHeight || 5}`;
+  img.src = src;
+  const sync = () => {
+    placeCover(img, crop);
+    $('[data-crop-x]').value = crop.x; $('[data-crop-y]').value = crop.y; $('[data-crop-z]').value = crop.z;
+    $$('.crop-ranges em', m).forEach((em, i) => { em.textContent = i < 2 ? Math.round([crop.x, crop.y][i]) : Math.round((crop.z - 1) / 2 * 100); });
+  };
+  crop.sync = sync; sync();
+  m.hidden = false; m.getBoundingClientRect(); m.classList.add('open'); frame.focus({ preventScroll: true });
+}
+function closeCrop(saveIt) {
+  const m = $('[data-crop]'); if (!crop) return;
+  if (saveIt) {
+    const pf = prof(), prev = { cover: pf.cover, coverPos: pf.coverPos };
+    pf.cover = crop.src; pf.coverPos = { x: +crop.x.toFixed(1), y: +crop.y.toFixed(1), z: +crop.z.toFixed(2) };
+    if (!saveNow()) { Object.assign(pf, prev); toast('This picture is too large for the browser storage. Try a smaller one.'); } else click('ok');
+    drawProfile();
+  }
+  crop = null; m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 260);
+}
+$('[data-crop]').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-crop-cancel]')) closeCrop(false);
+  if (e.target.closest('[data-crop-save]')) closeCrop(true);
+});
+$('[data-crop]').addEventListener('input', (e) => {
+  if (!crop) return; const t = e.target;
+  if (t.matches('[data-crop-x]')) crop.x = +t.value; if (t.matches('[data-crop-y]')) crop.y = +t.value; if (t.matches('[data-crop-z]')) crop.z = +t.value;
+  crop.sync();
+});
+$('[data-crop-frame]').addEventListener('pointerdown', (e) => {
+  if (!crop) return; const frame = e.currentTarget, r = frame.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, x0 = crop.x, y0 = crop.y;
+  frame.setPointerCapture(e.pointerId); frame.classList.add('dragging');
+  const move = (ev) => { // dragging right shows more of the left side, like moving the photo itself
+    crop.x = Math.max(0, Math.min(100, x0 - (ev.clientX - sx) / r.width * 100 / crop.z));
+    crop.y = Math.max(0, Math.min(100, y0 - (ev.clientY - sy) / r.height * 100 / crop.z));
+    crop.sync();
+  };
+  const up = () => { frame.removeEventListener('pointermove', move); frame.classList.remove('dragging'); };
+  frame.addEventListener('pointermove', move); frame.addEventListener('pointerup', up, { once: true }); frame.addEventListener('pointercancel', up, { once: true });
+});
+$('[data-crop-frame]').addEventListener('wheel', (e) => { if (!crop) return; e.preventDefault(); crop.z = Math.max(1, Math.min(3, crop.z * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); crop.sync(); }, { passive: false });
+$('[data-crop-frame]').addEventListener('keydown', (e) => {
+  if (!crop) return; const k = e.key, s = e.shiftKey ? 10 : 2;
+  if (k === 'ArrowLeft') crop.x = Math.min(100, crop.x + s); else if (k === 'ArrowRight') crop.x = Math.max(0, crop.x - s);
+  else if (k === 'ArrowUp') crop.y = Math.min(100, crop.y + s); else if (k === 'ArrowDown') crop.y = Math.max(0, crop.y - s);
+  else if (k === '+' || k === '=') crop.z = Math.min(3, crop.z + .1); else if (k === '-') crop.z = Math.max(1, crop.z - .1);
+  else if (k === 'Enter') { closeCrop(true); return; } else return;
+  e.preventDefault(); crop.sync();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && crop) closeCrop(false); });
+document.addEventListener('click', (e) => { if (e.target.closest('[data-pf-cover-adjust]')) { const pf = prof(); if (pf.cover) openCrop(pf.cover, pf.coverPos || { x: 50, y: 50, z: 1 }, false); } });
+
 function publishSnap(snap) {
   const pf = prof(), p = { id: 'me-' + uid(), ...JSON.parse(JSON.stringify(snap)), likes: 0, at: Date.now() };
   delete p.postId; pf.published.push(p);
-  if (!save()) { pf.published.pop(); toast('Your browser storage is full. Remove a few posts and try again.'); return false; }
+  if (!saveNow()) { pf.published.pop(); toast('Your browser storage is full. Remove a few posts and try again.'); return false; }
   return true;
 }
 function openPublish() {
   const d = $('[data-pf-pick]'), posts = state.projects.flatMap((pr) => pr.posts.map((p) => ({ pr, p })));
-  $('[data-pp-grid]').innerHTML = posts.length ? posts.map(({ pr, p }) => `<li><button type="button" data-ppick="${pr.id}:${p.id}" title="${esc(pr.name)}">${postAd(p)}<span>${esc(pr.name)}</span></button></li>`).join('') : '<li class="pp-none">Your projects are empty. Save a design in the editor first.</li>';
-  d.hidden = false; requestAnimationFrame(() => d.classList.add('open'));
+  $('[data-pp-grid]').innerHTML = posts.length ? posts.map(({ pr, p }, i) => `<li style="--i:${i}"><button type="button" data-ppick="${pr.id}:${p.id}" title="${esc(pr.name)}">${postAd(p)}<span>${esc(pr.name)}</span></button></li>`).join('') : '<li class="pp-none">Your projects are empty. Save a design in the editor first.</li>';
+  d.hidden = false; d.getBoundingClientRect(); d.classList.add('open');
   const end = () => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 250); d.onclick = null; };
   d.onclick = (e) => {
     if (e.target === d || e.target.closest('[data-pp-close]')) return end();
@@ -1378,6 +1614,73 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || $('#editor').hidden || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable) return;
   if (picked == null && !layerSel) return; picked = null; layerSel = null; photoSel = null; drawCanvas(); drawLayers();
+});
+
+/* ---------------- gradient editor: build your own overlay, like Photoshop's gradient editor ---------------- */
+const GSTART = {
+  fade: { type: 'linear', angle: 180, stops: [{ c: '#00000000', p: 35 }, { c: '#000000d9', p: 100 }] },
+  top: { type: 'linear', angle: 0, stops: [{ c: '#00000000', p: 45 }, { c: '#000000cc', p: 100 }] },
+  vignette: { type: 'radial', cx: 50, cy: 45, size: 75, stops: [{ c: '#00000000', p: 0 }, { c: '#000000cc', p: 100 }] },
+  sunset: { type: 'linear', angle: 170, blend: 'multiply', op: .85, stops: [{ c: '#ff5f6d', p: 0 }, { c: '#ffc371', p: 100 }] },
+  ocean: { type: 'linear', angle: 170, blend: 'multiply', op: .85, stops: [{ c: '#0a2a8a', p: 0 }, { c: '#2ab5ff', p: 100 }] },
+  violet: { type: 'linear', angle: 200, blend: 'soft-light', stops: [{ c: '#5b3df5', p: 0 }, { c: '#ff6ad5', p: 100 }] },
+  acid: { type: 'linear', angle: 180, stops: [{ c: '#c6f43200', p: 40 }, { c: '#c6f432bf', p: 100 }] },
+  light: { type: 'linear', angle: 180, stops: [{ c: '#ffffff00', p: 30 }, { c: '#ffffffbf', p: 100 }] },
+};
+const gradStart = (from) => JSON.parse(JSON.stringify(GSTART[from] || GSTART.fade));
+const BLENDS = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
+let gStop = 0;
+function drawGradEditor() {
+  const box = $('[data-gradc]'); if (!box || !state?.tpl) return;
+  const tpl = getTemplate(state.tpl), st = styleOf(state.tpl), g = st.gradC;
+  if (!hasPhoto(tpl) || st.grad !== 'custom' || !g) { morph(box, ''); return; }
+  gStop = Math.min(gStop, g.stops.length - 1);
+  const bar = `linear-gradient(90deg,${g.stops.slice().sort((a, b) => a.p - b.p).map((s) => `${s.c} ${s.p}%`).join(',')}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px`;
+  const s0 = g.stops[gStop];
+  const html = `<div class="gc-type chips"><button type="button" class="chip" data-gc-type="linear" aria-pressed="${g.type !== 'radial'}">Linear</button><button type="button" class="chip" data-gc-type="radial" aria-pressed="${g.type === 'radial'}">Radial</button>
+      <span class="gc-from">Start from <select data-gc-from aria-label="Start from a preset"><option value="">Preset…</option>${Object.keys(GSTART).map((k) => `<option value="${k}">${esc(gradients[k]?.label || k)}</option>`).join('')}</select></span></div>
+    <div class="gc-bar" data-gc-bar style="--bar:${bar}" title="Click to add a colour stop, drag a stop to move it">${g.stops.map((s, i) => `<button type="button" class="gc-stop${i === gStop ? ' on' : ''}" data-gc-stop="${i}" style="left:${s.p}%;--c:${s.c}" aria-label="Colour stop ${i + 1} at ${Math.round(s.p)} %"></button>`).join('')}</div>
+    <div class="gc-row"><button type="button" class="cbtn gc-col" data-gc-col data-v="${esc(s0.c)}"><i style="--c:${esc(s0.c)}"></i><span>Stop colour</span><em>${esc(s0.c.toUpperCase())}</em></button>
+      <div class="group gc-ranges">${rng('data-gc', 'p', 'Position', 0, 100, 1, s0.p)}
+      ${g.type === 'radial' ? rng('data-gc', 'cx', 'Centre X', 0, 100, 1, g.cx ?? 50) + rng('data-gc', 'cy', 'Centre Y', 0, 100, 1, g.cy ?? 50) + rng('data-gc', 'size', 'Size', 20, 150, 1, g.size ?? 75) : rng('data-gc', 'angle', 'Angle', 0, 360, 1, g.angle ?? 180)}
+      ${rng('data-gc', 'op', 'Opacity', 0, 1, .01, g.op ?? 1)}</div></div>
+    <label class="gc-blend">Blend <select data-gc-blend>${BLENDS.map(([k, l]) => `<option value="${k}"${(g.blend || 'normal') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="row2"><button type="button" class="btn btn--line" data-gc-del${g.stops.length < 3 ? ' disabled' : ''}>Remove stop</button><button type="button" class="btn btn--line" data-gc-save>Save gradient</button></div>`;
+  if (box.dataset.html && box.innerHTML && box.querySelector('[data-gc-bar]') && box.dataset.shape === g.type + g.stops.length) { box.innerHTML = html; box.dataset.html = html; return; }
+  box.dataset.shape = g.type + g.stops.length; morph(box, html);
+}
+const gTouch = () => { const st = styleOf(state.tpl); delete st.gradFrom; save(); soon(); };
+$('[data-gradc]').addEventListener('input', (e) => {
+  const t = e.target, st = styleOf(state.tpl), g = st.gradC; if (!g || !t.dataset.gc) return; const v = +t.value;
+  const em = t.parentElement.querySelector('em'); if (em) em.textContent = Math.round(((v - +t.min) / (+t.max - +t.min)) * 100);
+  if (t.dataset.gc === 'p') { g.stops[gStop].p = v; const h = $(`[data-gc-stop="${gStop}"]`); if (h) h.style.left = v + '%'; $('[data-gc-bar]').style.setProperty('--bar', `linear-gradient(90deg,${g.stops.slice().sort((a, b) => a.p - b.p).map((s) => `${s.c} ${s.p}%`).join(',')}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px`); }
+  else g[t.dataset.gc] = v;
+  gTouch();
+});
+$('[data-gradc]').addEventListener('change', (e) => {
+  const st = styleOf(state.tpl), g = st.gradC; if (!g) return;
+  if (e.target.matches('[data-gc-blend]')) { g.blend = e.target.value; gTouch(); }
+  if (e.target.matches('[data-gc-from]') && e.target.value) { st.gradC = gradStart(e.target.value); gStop = 0; gTouch(); drawGradEditor(); }
+});
+$('[data-gradc]').addEventListener('click', async (e) => {
+  const st = styleOf(state.tpl), g = st.gradC; if (!g) return;
+  const ty = e.target.closest('[data-gc-type]'); if (ty) { g.type = ty.dataset.gcType; click('tap'); gTouch(); drawGradEditor(); return; }
+  const sp = e.target.closest('[data-gc-stop]'); if (sp) { gStop = +sp.dataset.gcStop; drawGradEditor(); return; }
+  const col = e.target.closest('[data-gc-col]'); if (col) { openPicker(col, g.stops[gStop].c, (v) => { g.stops[gStop].c = v; col.dataset.v = v; col.querySelector('i').style.setProperty('--c', v); col.querySelector('em').textContent = v.toUpperCase(); const h = $(`[data-gc-stop="${gStop}"]`); if (h) h.style.setProperty('--c', v); $('[data-gc-bar]').style.setProperty('--bar', `linear-gradient(90deg,${g.stops.slice().sort((a, b) => a.p - b.p).map((s) => `${s.c} ${s.p}%`).join(',')}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px`); gTouch(); }); return; }
+  if (e.target.closest('[data-gc-del]')) { if (g.stops.length > 2) { g.stops.splice(gStop, 1); gStop = 0; click('tap'); gTouch(); drawGradEditor(); } return; }
+  if (e.target.closest('[data-gc-save]')) { const n = (state.myGrads || []).length + 1; (state.myGrads ||= []).push({ id: uid(), label: `My gradient ${n}`, g: JSON.parse(JSON.stringify(g)) }); st.gradFrom = 'my:' + state.myGrads.at(-1).id; save(); click('ok'); toast(`Saved as “My gradient ${n}”.`); drawEditor(); return; }
+  const bar = e.target.closest('[data-gc-bar]'); if (bar && e.target === bar) { // add a stop where the bar was clicked, in the colour the gradient has there
+    const r = bar.getBoundingClientRect(), p = Math.round(Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)));
+    const sorted = g.stops.slice().sort((a, b) => a.p - b.p), nb = sorted.find((s) => s.p >= p) || sorted.at(-1);
+    g.stops.push({ c: nb.c, p }); gStop = g.stops.length - 1; click('tap'); gTouch(); drawGradEditor();
+  }
+});
+$('[data-gradc]').addEventListener('pointerdown', (e) => {
+  const sp = e.target.closest('[data-gc-stop]'); if (!sp) return; const g = styleOf(state.tpl).gradC, bar = $('[data-gc-bar]'), r = bar.getBoundingClientRect(), i = +sp.dataset.gcStop;
+  gStop = i; $$('.gc-stop').forEach((b) => b.classList.toggle('on', b === sp)); sp.setPointerCapture(e.pointerId);
+  const move = (ev) => { const p = Math.round(Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100))); g.stops[i].p = p; sp.style.left = p + '%'; bar.style.setProperty('--bar', `linear-gradient(90deg,${g.stops.slice().sort((a, b) => a.p - b.p).map((s) => `${s.c} ${s.p}%`).join(',')}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px`); const pr = $('[data-gc="p"]'); if (pr) { pr.value = p; pr.parentElement.querySelector('em').textContent = p; } soon(); };
+  const up = () => { sp.removeEventListener('pointermove', move); gTouch(); };
+  sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up, { once: true });
 });
 
 /* ---------------- photo look: black and white, brightness, contrast, saturation, blur ---------------- */
@@ -1438,19 +1741,19 @@ function openPfList(kind) {
   let title = kind, html = '';
   if (kind === 'Followers') {
     const n = Math.min(40, own ? 24 + pf.published.length * 7 : who.followers), people = [...community.filter((c) => c.handle !== who.handle).slice(0, own ? 3 : 2), ...demoPeople(who.handle, n)];
-    html = `<ul class="pm-list">${people.map(personRow).join('')}</ul>${(own ? 24 : who.followers) > n ? `<p class="pm-more">and ${((own ? 24 + pf.published.length * 7 : who.followers) - people.length).toLocaleString('en')} more</p>` : ''}`;
+    html = `<ul class="pm-list">${people.map((u, i) => personRow(u).replace('<li', `<li style="--i:${i}"`)).join('')}</ul>${(own ? 24 : who.followers) > n ? `<p class="pm-more">and ${((own ? 24 + pf.published.length * 7 : who.followers) - people.length).toLocaleString('en')} more</p>` : ''}`;
   } else if (kind === 'Following') {
     const people = pf.following.map((h) => community.find((c) => c.handle === h) || { name: h.split(/[.\d]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), handle: h, colors: COLS[hashStr(h) % COLS.length] });
-    html = people.length ? `<ul class="pm-list">${people.map(personRow).join('')}</ul>` : '<p class="pm-more">Nobody yet. Follow people from Explore or from your followers.</p>';
+    html = people.length ? `<ul class="pm-list">${people.map((u, i) => personRow(u).replace('<li', `<li style="--i:${i}"`)).join('')}</ul>` : '<p class="pm-more">Nobody yet. Follow people from Explore or from your followers.</p>';
   } else if (kind === 'Templates used') {
     const ids = own ? [...new Set([...state.projects.flatMap((p) => p.posts.map((x) => x.tpl)), ...pf.published.map((x) => x.tpl)])] : [...new Set([...who.posts.map((p) => p.tpl), ...templates.filter((t, i) => hashStr(who.handle + t.id) % 9 === 0).map((t) => t.id)])].slice(0, 24);
-    html = ids.length ? `<ol class="pm-grid">${ids.map((id) => `<li><button type="button" data-pm-tpl="${id}">${postAd({ tpl: id, by: own ? null : who.handle })}<span>${esc(getTemplate(id)?.name || id)}</span></button></li>`).join('')}</ol>` : '<p class="pm-more">Save a design to a project and it shows up here.</p>';
+    html = ids.length ? `<ol class="pm-grid">${ids.map((id, i) => `<li style="--i:${i}"><button type="button" data-pm-tpl="${id}">${postAd({ tpl: id, by: own ? null : who.handle })}<span class="pb-name">${esc(getTemplate(id)?.name || id)}<em class="tcat">${esc(getTemplate(id)?.cat || '')}</em></span></button></li>`).join('')}</ol>` : '<p class="pm-more">Save a design to a project and it shows up here.</p>';
   } else if (kind === 'Projects') {
     const list = own ? state.projects.map((p) => ({ id: p.id, name: p.name, n: p.posts.length, first: p.posts[0] })) : Array.from({ length: who.projects }, (_, i) => { const t = who.posts[i % who.posts.length]; return { name: ['Spring drop', 'Launch week', 'Studio diary', 'Client work', 'Type tests', 'Run club', 'Summer series', 'Open day', 'Workshop', 'Catalogue', 'Behind the scenes', 'New season', 'Talks', 'Archive'][(hashStr(who.handle) + i) % 14], n: 3 + (hashStr(who.handle + i) % 9), first: t }; });
-    html = list.length ? `<ol class="pm-grid">${list.map((p) => `<li><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${p.first ? postAd(p.first) : '<div class="ad pm-empty"></div>'}<span>${esc(p.name)} · ${p.n} ${p.n === 1 ? 'post' : 'posts'}</span></button></li>`).join('')}</ol>` : '<p class="pm-more">No projects yet.</p>';
+    html = list.length ? `<ol class="pm-grid">${list.map((p, i) => `<li style="--i:${i}"><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${p.first ? postAd(p.first) : '<div class="ad pm-empty"></div>'}<span>${esc(p.name)} · ${p.n} ${p.n === 1 ? 'post' : 'posts'}</span></button></li>`).join('')}</ol>` : '<p class="pm-more">No projects yet.</p>';
   }
   $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0;
-  modal.hidden = false; requestAnimationFrame(() => modal.classList.add('open'));
+  modal.hidden = false; modal.getBoundingClientRect(); modal.classList.add('open');
 }
 function closePfList() { const m = $('[data-pf-modal]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 240); }
 $('[data-pf-modal]').addEventListener('click', (e) => {

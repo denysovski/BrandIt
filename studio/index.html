@@ -6,7 +6,7 @@
 <title>BrandIt Studio</title>
 <meta name="description" content="Make social posts and ads from the BrandIt library: pick a template, add your photo and logo, change colours and fonts, export PNG or SVG.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23111' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23e8401c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=44">
+<link rel="stylesheet" href="studio.css?v=45">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -112,12 +112,12 @@
         <div class="pane" data-pane="colours" role="tabpanel" hidden>
           <p class="g-title">Ready-made colours</p>
           <div class="swatches" data-ed-pals></div>
-          <p class="g-title" data-ed-grads-l>Gradient over the photo</p><div class="chips" data-ed-grads></div>
+          <p class="g-title" data-ed-grads-l>Gradient over the photo</p><div class="chips" data-ed-grads></div><div class="gradc" data-gradc></div>
           <p class="g-title">Shade</p>
           <div class="shade" data-shade></div>
           <p class="g-title">Your own colours</p>
           <div class="colours" data-ed-colours></div>
-          <div class="row2"><button type="button" class="btn btn--line" data-save-pal>Save as my palette</button><button type="button" class="btn btn--line" data-reset="colours">Reset colours</button></div>
+          <div class="row2"><button type="button" class="btn btn--line" data-save-pal>Save palette</button><button type="button" class="btn btn--line" data-reset="colours">Reset colours</button></div>
         </div>
 
 
@@ -165,7 +165,7 @@
       <div class="chips" role="group" aria-label="Pack" data-sets></div>
       <div class="bar-right"><div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div></div>
     </div>
-    <div class="pack-head"><div data-pack-about></div><div class="pack-actions"><button type="button" class="btn btn--line" data-set-export>Export PNGs</button><button type="button" class="btn btn--save" data-set-save>Save as project</button></div></div>
+    <div class="pack-head"><div data-pack-about></div></div>
     <ul class="grid" data-set-grid></ul>
   </section>
 
@@ -175,8 +175,8 @@
     <div class="projects">
       <aside class="proj-list"><ul data-proj-list></ul><button type="button" class="btn btn--line" data-proj-new>+ New project</button></aside>
       <div class="proj-main">
-        <div class="proj-head"><input class="proj-name" data-proj-name aria-label="Project name" maxlength="40"><div class="proj-actions"><button type="button" class="btn" data-proj-export>Export all as PNG</button><div class="proj-set"><button type="button" class="btn btn--line ic" data-proj-set aria-haspopup="menu" aria-expanded="false" aria-label="Project settings" title="Project settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-proj-menu hidden><button type="button" role="menuitem" data-proj-rename>Rename project</button><hr><button type="button" role="menuitem" class="danger" data-proj-delete>Delete project</button></div></div></div></div>
-        <p class="hint" data-proj-hint></p>
+        <div class="proj-head"><input class="proj-name" data-proj-name aria-label="Project name" maxlength="40"><div class="proj-actions"><div class="proj-set"><button type="button" class="btn btn--line ic" data-proj-set aria-haspopup="menu" aria-expanded="false" aria-label="Project settings" title="Project settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-proj-menu hidden><button type="button" role="menuitem" data-proj-export>Export all as PNG</button><button type="button" role="menuitem" data-proj-rename>Rename project</button><hr><button type="button" role="menuitem" class="danger" data-proj-delete>Delete project</button></div></div></div></div>
+        <div class="proj-start" data-proj-start hidden></div>
         <ol class="grid posts" data-proj-grid></ol>
       </div>
     </div>
@@ -185,12 +185,13 @@
   <!-- Profile -->
   <section class="screen" id="profile" aria-labelledby="pf-name" hidden>
     <div class="pf">
-      <div class="pf-cover" data-pf-cover><button type="button" class="btn pf-cover-btn" data-pf-cover-btn>Change cover</button></div>
+      <div class="pf-cover" data-pf-cover><img class="pf-cover-img" data-pf-cover-img alt="" hidden><div class="pf-cover-tools"><button type="button" class="btn pf-cover-btn" data-pf-cover-adjust hidden>Adjust</button><button type="button" class="btn pf-cover-btn" data-pf-cover-btn>Change cover</button></div></div>
       <div class="pf-id">
         <button type="button" class="pf-avatar" data-pf-avatar aria-label="Change profile photo"></button>
         <h1 id="pf-name" class="pf-name" data-pf-name></h1>
         <p class="pf-handle" data-pf-handle></p>
         <p class="pf-bio" data-pf-bio></p>
+        <ul class="pf-links" data-pf-links hidden></ul>
         <div class="pf-actions" data-pf-actions></div>
         <dl class="pf-stats" data-pf-stats></dl>
       </div>
@@ -297,6 +298,7 @@
     <div class="brands">
       <ul class="brand-list" data-brand-list></ul>
       <form class="kit" data-kit onsubmit="return false">
+        <div class="kit-head"><p class="kit-t" data-kit-title>Brand</p><div class="proj-set"><button type="button" class="btn btn--line ic" data-brand-set aria-haspopup="menu" aria-expanded="false" aria-label="Brand settings" title="Brand settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-brand-menu hidden><button type="button" role="menuitem" data-brand-dup>Duplicate brand</button><button type="button" role="menuitem" data-brand-share>Copy brand details</button><button type="button" role="menuitem" data-brand-export>Download brand file</button><hr><button type="button" role="menuitem" class="danger" data-brand-delete>Delete brand</button></div></div></div>
         <label>Name<input name="name" maxlength="24"></label>
         <label>Short mark (1–3 letters)<input name="short" maxlength="3"></label>
         <label class="check"><input type="checkbox" name="useLogo" data-use-logo> Use logo instead of the short mark and name</label>
@@ -308,7 +310,7 @@
         <div class="dd full" data-dd="bfd" data-label="Brand headline font"></div>
         <div class="dd full" data-dd="bft" data-label="Brand text font"></div>
         <p class="hint" hidden>Contrast: <span data-contrast></span></p>
-        <button type="button" class="link danger" data-brand-delete>Delete this brand</button>
+        
       </form>
       <div class="kit-preview" data-kit-preview></div>
     </div>
@@ -318,6 +320,27 @@
 <div class="loader" data-loader hidden aria-hidden="true"><div class="deck" data-deck></div><div class="bloom" role="presentation"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div><p><span>Loading your studio</span></p></div>
 <div class="confirm" data-confirm hidden role="alertdialog" aria-modal="true" aria-labelledby="cf-t"><div class="confirm-card"><p id="cf-t" class="h3" data-cf-title></p><p class="muted" data-cf-text></p><div class="row2"><button type="button" class="btn btn--danger" data-cf-yes>Yes, do it</button><button type="button" class="btn btn--line" data-cf-no>Cancel</button></div></div></div>
 <div class="confirm pf-pick" data-pf-pick hidden role="dialog" aria-modal="true" aria-labelledby="pp-t"><div class="confirm-card"><div class="pp-head"><p id="pp-t" class="h3">Publish a design</p><button type="button" class="x" data-pp-close aria-label="Close">×</button></div><p class="muted">Pick a post from your projects. It shows on your profile, where others can view it and use it.</p><ol class="pp-grid" data-pp-grid></ol></div></div>
+<div class="confirm pf-setm" data-pf-setm hidden role="dialog" aria-modal="true" aria-labelledby="pfs-t"><div class="confirm-card"><div class="pp-head"><p id="pfs-t" class="h3">Profile settings</p><button type="button" class="x" data-pfs-close aria-label="Close">×</button></div>
+  <p class="muted pfs-hint">Social links. Paste a link or just your username. Each filled one shows as an icon on your profile.</p>
+  <form class="pfs-form" data-pfs-form onsubmit="return false">
+    <label class="pfs-f"><span class="pfs-ic" data-ic="instagram"></span><span class="pfs-l">Instagram</span><input name="instagram" placeholder="instagram.com/yourname" autocomplete="off" spellcheck="false"></label>
+    <label class="pfs-f"><span class="pfs-ic" data-ic="x"></span><span class="pfs-l">X (Twitter)</span><input name="x" placeholder="x.com/yourname" autocomplete="off" spellcheck="false"></label>
+    <label class="pfs-f"><span class="pfs-ic" data-ic="linkedin"></span><span class="pfs-l">LinkedIn</span><input name="linkedin" placeholder="linkedin.com/in/yourname" autocomplete="off" spellcheck="false"></label>
+    <label class="pfs-f"><span class="pfs-ic" data-ic="behance"></span><span class="pfs-l">Behance</span><input name="behance" placeholder="behance.net/yourname" autocomplete="off" spellcheck="false"></label>
+    <p class="pfs-err" data-pfs-err role="alert"></p>
+  </form>
+  <div class="row2"><button type="button" class="btn btn--line" data-pfs-close>Cancel</button><button type="button" class="btn" data-pfs-save>Save links</button></div>
+</div></div>
+<div class="confirm crop-modal" data-crop hidden role="dialog" aria-modal="true" aria-labelledby="crop-t"><div class="confirm-card"><div class="pp-head"><p id="crop-t" class="h3">Place your cover</p><button type="button" class="x" data-crop-cancel aria-label="Close">×</button></div>
+  <p class="muted crop-hint">Drag the photo to place it. Zoom in to crop tighter.</p>
+  <div class="crop-frame" data-crop-frame tabindex="0" aria-label="Cover preview. Use the arrow keys to move the photo, plus and minus to zoom."><img data-crop-img alt="" draggable="false"></div>
+  <div class="group crop-ranges">
+    <label class="range"><span>Left – right</span><input type="range" min="0" max="100" step=".1" data-crop-x><em></em></label>
+    <label class="range"><span>Up – down</span><input type="range" min="0" max="100" step=".1" data-crop-y><em></em></label>
+    <label class="range"><span>Zoom</span><input type="range" min="1" max="3" step=".01" data-crop-z><em></em></label>
+  </div>
+  <div class="row2"><button type="button" class="btn btn--line" data-crop-cancel>Cancel</button><button type="button" class="btn" data-crop-save>Save cover</button></div>
+</div></div>
 <div class="confirm pf-modal" data-pf-modal hidden role="dialog" aria-modal="true" aria-labelledby="pm-t"><div class="confirm-card"><div class="pp-head"><p id="pm-t" class="h3" data-pm-title></p><button type="button" class="x" data-pm-close aria-label="Close">×</button></div><div class="pm-body" data-pm-body></div></div></div>
 <div class="sheet-bg" data-sheet-bg hidden></div>
 <section class="sheet" data-settings hidden role="dialog" aria-modal="true" aria-labelledby="set-title">
@@ -339,6 +362,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=44"></script>
+<script type="module" src="studio.js?v=45"></script>
 </body>
 </html>

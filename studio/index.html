@@ -6,7 +6,7 @@
 <title>BrandIt Studio</title>
 <meta name="description" content="Make social posts and ads from the BrandIt library: pick a template, add your photo and logo, change colours and fonts, export PNG or SVG.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23111' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23e8401c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=45">
+<link rel="stylesheet" href="studio.css?v=46">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -175,7 +175,7 @@
     <div class="projects">
       <aside class="proj-list"><ul data-proj-list></ul><button type="button" class="btn btn--line" data-proj-new>+ New project</button></aside>
       <div class="proj-main">
-        <div class="proj-head"><input class="proj-name" data-proj-name aria-label="Project name" maxlength="40"><div class="proj-actions"><div class="proj-set"><button type="button" class="btn btn--line ic" data-proj-set aria-haspopup="menu" aria-expanded="false" aria-label="Project settings" title="Project settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-proj-menu hidden><button type="button" role="menuitem" data-proj-export>Export all as PNG</button><button type="button" role="menuitem" data-proj-rename>Rename project</button><hr><button type="button" role="menuitem" class="danger" data-proj-delete>Delete project</button></div></div></div></div>
+        <div class="proj-head"><div class="proj-actions"><div class="proj-set"><button type="button" class="btn btn--line ic" data-proj-set aria-haspopup="menu" aria-expanded="false" aria-label="Project settings" title="Project settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-proj-menu hidden><button type="button" role="menuitem" data-proj-pic>Change picture</button><button type="button" role="menuitem" data-proj-rename>Rename project</button><button type="button" role="menuitem" data-proj-export>Export all as PNG</button><hr><button type="button" role="menuitem" class="danger" data-proj-delete>Delete project</button></div></div></div></div>
         <div class="proj-start" data-proj-start hidden></div>
         <ol class="grid posts" data-proj-grid></ol>
       </div>
@@ -298,7 +298,7 @@
     <div class="brands">
       <ul class="brand-list" data-brand-list></ul>
       <form class="kit" data-kit onsubmit="return false">
-        <div class="kit-head"><p class="kit-t" data-kit-title>Brand</p><div class="proj-set"><button type="button" class="btn btn--line ic" data-brand-set aria-haspopup="menu" aria-expanded="false" aria-label="Brand settings" title="Brand settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-brand-menu hidden><button type="button" role="menuitem" data-brand-dup>Duplicate brand</button><button type="button" role="menuitem" data-brand-share>Copy brand details</button><button type="button" role="menuitem" data-brand-export>Download brand file</button><hr><button type="button" role="menuitem" class="danger" data-brand-delete>Delete brand</button></div></div></div>
+        <div class="kit-head"><p class="kit-t" data-kit-title>Brand</p><div class="proj-set"><button type="button" class="btn btn--line ic" data-brand-set aria-haspopup="menu" aria-expanded="false" aria-label="Brand settings" title="Brand settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="xlist" role="menu" data-brand-menu hidden><button type="button" role="menuitem" data-brand-dup>Duplicate brand</button><button type="button" role="menuitem" data-brand-share>View brand details</button><button type="button" role="menuitem" data-brand-export>Download brand file</button><hr><button type="button" role="menuitem" class="danger" data-brand-delete>Delete brand</button></div></div></div>
         <label>Name<input name="name" maxlength="24"></label>
         <label>Short mark (1–3 letters)<input name="short" maxlength="3"></label>
         <label class="check"><input type="checkbox" name="useLogo" data-use-logo> Use logo instead of the short mark and name</label>
@@ -331,6 +331,17 @@
   </form>
   <div class="row2"><button type="button" class="btn btn--line" data-pfs-close>Cancel</button><button type="button" class="btn" data-pfs-save>Save links</button></div>
 </div></div>
+<div class="confirm pe-modal" data-pe hidden role="dialog" aria-modal="true" aria-labelledby="pe-t"><div class="confirm-card"><div class="pp-head"><p id="pe-t" class="h3">Edit project</p><button type="button" class="x" data-pe-close aria-label="Close">×</button></div>
+  <div class="pe-pic"><span class="pe-av" data-pe-av></span><div class="pe-btns"><label class="btn btn--line file-btn">Upload picture<input type="file" accept="image/*" data-pe-file hidden></label><button type="button" class="btn btn--line" data-pe-clear>Remove</button></div></div>
+  <p class="muted pe-hint">An icon or a picture for the bubble next to the project name.</p>
+  <label class="pe-name">Project name<input data-pe-name maxlength="40" autocomplete="off"></label>
+  <div class="row2"><button type="button" class="btn btn--line" data-pe-close>Cancel</button><button type="button" class="btn" data-pe-save>Save</button></div>
+</div></div>
+<div class="confirm bd-modal" data-bd hidden role="dialog" aria-modal="true" aria-labelledby="bd-t"><div class="confirm-card"><div class="pp-head"><p id="bd-t" class="h3">Brand details</p><button type="button" class="x" data-bd-close aria-label="Close">×</button></div>
+  <p class="muted bd-hint">Everything this brand holds, as code. Copy it into a brief, a doc or another tool.</p>
+  <pre class="bd-code" data-bd-code tabindex="0"></pre>
+  <div class="row2"><button type="button" class="btn btn--line" data-bd-close>Close</button><button type="button" class="btn" data-bd-copy>Copy</button></div>
+</div></div>
 <div class="confirm crop-modal" data-crop hidden role="dialog" aria-modal="true" aria-labelledby="crop-t"><div class="confirm-card"><div class="pp-head"><p id="crop-t" class="h3">Place your cover</p><button type="button" class="x" data-crop-cancel aria-label="Close">×</button></div>
   <p class="muted crop-hint">Drag the photo to place it. Zoom in to crop tighter.</p>
   <div class="crop-frame" data-crop-frame tabindex="0" aria-label="Cover preview. Use the arrow keys to move the photo, plus and minus to zoom."><img data-crop-img alt="" draggable="false"></div>
@@ -362,6 +373,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=45"></script>
+<script type="module" src="studio.js?v=46"></script>
 </body>
 </html>

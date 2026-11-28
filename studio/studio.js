@@ -355,14 +355,14 @@ function drawCanvas(light) {
   afterCanvas();
   if (!light) drawSide();
 }
-let gridOpen = false;
-const GRID_PRESETS = [[0, 0, 'None'], [10, 10], [20, 20], [50, 50], [100, 100], [8, 8, '8 pt']];
+let gridOpen = false, gridCustom = false;
+const GRID_PRESETS = [[0, 0, 'None'], [10, 10], [20, 20], [50, 50], [100, 100]];
+const numBox = (k, label, v, max) => `<label class="nb"><span>${label}</span><span class="nb-f"><input type="number" min="2" max="${max}" value="${v}" data-grid-${k} inputmode="numeric"><span class="nb-s"><button type="button" tabindex="-1" data-nb="${k},1" aria-label="${label} up"><svg viewBox="0 0 12 12"><path d="m3 7.5 3-3 3 3"/></svg></button><button type="button" tabindex="-1" data-nb="${k},-1" aria-label="${label} down"><svg viewBox="0 0 12 12"><path d="m3 4.5 3 3 3-3"/></svg></button></span></span></label>`;
 function gridPop(f, gr) {
-  return `<div class="cv-pop" role="dialog" aria-label="Grid"><p class="cv-pop-t">Grid presets</p>
-    <div class="cv-pop-grid">${GRID_PRESETS.map(([x, y, l]) => `<button type="button" class="chip" data-gridp="${x}x${y}" aria-pressed="${gr ? gr.x === x && gr.y === y : !x}">${l || `${x}×${y}`}</button>`).join('')}</div>
-    <p class="cv-pop-t">Your own spacing <span>(px of the ${f.w}×${f.h} canvas)</span></p>
-    <div class="cv-pop-row"><label>Across <input type="number" min="2" max="${f.w}" value="${gr?.x || 24}" data-grid-x inputmode="numeric"></label><label>Down <input type="number" min="2" max="${f.h}" value="${gr?.y || 24}" data-grid-y inputmode="numeric"></label><button type="button" class="btn" data-grid-apply>Apply</button></div>
-    ${gr ? '<button type="button" class="btn btn--line cv-pop-guides" data-grid-guides>Turn the grid into guides</button>' : ''}</div>`;
+  const isPreset = gr && GRID_PRESETS.some(([x, y]) => x && gr.x === x && gr.y === y), custom = gridCustom || (gr && !isPreset);
+  return `<div class="cv-pop" role="dialog" aria-label="Grid"><p class="cv-pop-t">Grid</p>
+    <div class="cv-pop-grid">${GRID_PRESETS.map(([x, y, l]) => `<button type="button" class="chip" data-gridp="${x}x${y}" aria-pressed="${!custom && (gr ? gr.x === x && gr.y === y : !x)}">${l || `${x}×${y}`}</button>`).join('')}<button type="button" class="chip" data-grid-custom aria-pressed="${!!custom}">Custom</button></div>
+    ${custom ? `<div class="cv-pop-row">${numBox('x', 'Across', gr?.x || 24, f.w)}${numBox('y', 'Down', gr?.y || 24, f.h)}<button type="button" class="btn" data-grid-apply>Apply</button></div>` : ''}</div>`;
 }
 document.addEventListener('pointerdown', (e) => { if (gridOpen && !e.target.closest('.cv-gridw')) { gridOpen = false; drawCanvas(); } });
 document.addEventListener('keydown', (e) => { if (gridOpen && e.key === 'Escape') { gridOpen = false; drawCanvas(); } if (gridOpen && e.key === 'Enter' && e.target.matches?.('[data-grid-x],[data-grid-y]')) $('[data-grid-apply]')?.click(); });
@@ -455,16 +455,11 @@ $('[data-canvas]').addEventListener('click', (e) => {
   const k = b?.dataset.cv;
   if (k === 'in') setZoom(zoom * 1.25); if (k === 'out') setZoom(zoom / 1.25); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
   if (k === 'rulers') { state.rulers = state.rulers === false; save(); drawCanvas(); }
-  if (k === 'grid') { gridOpen = !gridOpen; drawCanvas(); }
-  const gp = e.target.closest('[data-gridp]'); if (gp) { const [x, y] = gp.dataset.gridp.split('x').map(Number); state.grid = x ? { x, y } : null; gridOpen = false; save(); click('tap'); drawCanvas(); }
+  if (k === 'grid') { gridOpen = !gridOpen; gridCustom = false; drawCanvas(); }
+  if (e.target.closest('[data-grid-custom]')) { gridCustom = true; drawCanvas(); setTimeout(() => $('[data-grid-x]')?.focus(), 30); }
+  const nb = e.target.closest('[data-nb]'); if (nb) { const [k, d] = nb.dataset.nb.split(','), inp = $(`[data-grid-${k}]`); inp.value = Math.max(2, Math.min(+inp.max, (Math.round(+inp.value) || 24) + +d)); }
+  const gp = e.target.closest('[data-gridp]'); if (gp) { const [x, y] = gp.dataset.gridp.split('x').map(Number); state.grid = x ? { x, y } : null; gridOpen = false; gridCustom = false; save(); click('tap'); drawCanvas(); }
   if (e.target.closest('[data-grid-apply]')) { const x = Math.round(+$('[data-grid-x]').value), y = Math.round(+$('[data-grid-y]').value); if (x >= 2 && y >= 2) { state.grid = { x, y }; gridOpen = false; save(); click('ok'); drawCanvas(); } else toast('Use a spacing of at least 2 px.'); }
-  if (e.target.closest('[data-grid-guides]') && state.grid) { // turn the grid into real guides that can be dragged and removed one by one
-    const f = fmt(state.format), v = [], h = [];
-    for (let x = state.grid.x; x < f.w; x += state.grid.x) v.push(+(x / f.w * 100).toFixed(3));
-    for (let y = state.grid.y; y < f.h; y += state.grid.y) h.push(+(y / f.h * 100).toFixed(3));
-    if (v.length + h.length > 120) { toast('That makes too many guides. Pick a wider spacing.'); return; }
-    state.guides = { v, h }; state.grid = null; state.rulers = true; gridOpen = false; save(); click('ok'); drawCanvas();
-  }
   if (k === 'mirror') { state.mirror = state.mirror === false; save(); drawCanvas(); }
   if (k === 'clear') ask('Remove all guides?', 'The rulers stay, only the guide lines go.').then((ok) => { if (ok) { state.guides = { v: [], h: [] }; save(); drawCanvas(); } });
 });
@@ -654,7 +649,7 @@ function drawProjStart(pr) {
   const box = $('[data-proj-start]'), show = !pr || !pr.posts.length; box.hidden = !show; if (!show) { box.innerHTML = ''; delete box.dataset.for; return; }
   const key = pr ? pr.id : 'none'; if (box.dataset.for === key) return; box.dataset.for = key;
   const pick = templates.slice().sort(() => Math.random() - .5).slice(0, 4);
-  box.innerHTML = `<div class="ps-text"><p class="ps-t">${pr ? 'You have not saved any templates yet.' : 'No projects yet.'}</p><p class="ps-s">${pr ? `Pick one of these, make it yours in the Editor and press Save. It lands in “${esc(pr.name)}”.` : 'Press New project to start a series, or open one of these and press Save in the Editor.'}</p></div>
+  box.innerHTML = `<div class="ps-text"><p class="ps-t">${pr ? 'You have not saved any templates yet.' : 'No projects yet.'}</p><p class="ps-s">Pick one of these, make it yours in the Editor.</p></div>
     <ul class="grid ps-grid">${pick.map((t, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: 'portrait', palette: palFor(t.id) })}<span class="name">${esc(t.name)}<span>${esc(t.cat)}</span></span></a></li>`).join('')}</ul>`;
 }
 const postStyle = (pr, p) => { const st = JSON.parse(JSON.stringify(p.style || {})); if (st.pager && st.pager.kind && st.pager.kind !== 'none') { st.pager.i = pr.posts.indexOf(p) + 1; st.pager.n = pr.posts.length; } return st; };
@@ -665,8 +660,8 @@ function drawProjects() {
   $('.proj-head').hidden = none;
   drawProjStart(pr);
   if (none) { $('[data-proj-list]').innerHTML = ''; $('[data-proj-grid]').innerHTML = ''; return; }
-  $('[data-proj-list]').innerHTML = state.projects.map((p) => `<li${p.id === newProj ? ' class="is-new"' : ''}><button type="button" class="brand-card" data-pid="${p.id}" aria-pressed="${p.id === pr.id}"><i class="pcount">${p.posts.length}</i><span>${esc(p.name)}</span></button></li>`).join('');
-  $('[data-proj-name]').value = pr.name;
+  $('[data-proj-list]').innerHTML = state.projects.map((p) => `<li${p.id === newProj ? ' class="is-new"' : ''}><button type="button" class="brand-card" data-pid="${p.id}" aria-pressed="${p.id === pr.id}"><i class="pcount${p.pic ? ' has-pic' : ''}">${p.pic ? `<img src="${esc(p.pic)}" alt="">` : p.posts.length}</i><span>${esc(p.name)}</span></button></li>`).join('');
+  $('.proj-head').dataset.name = pr.name;
   $('[data-proj-grid]').innerHTML = pr.posts.map((p, i) => { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait;
     return `<li class="post" data-post="${p.id}"><div class="ad" style="--ar:${f.w}/${f.h}">${render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] })}</div>
       <div class="post-bar"><span class="pb-name">${esc(getTemplate(p.tpl).name)}<em class="tcat">${esc(getTemplate(p.tpl).cat)}</em></span><button type="button" class="p-edit" data-popen="${p.id}">Edit</button><button type="button" class="p-del" data-pdel="${p.id}" aria-label="Remove post" title="Remove post"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div></li>`; }).join('');
@@ -675,16 +670,38 @@ $('#projects').addEventListener('click', async (e) => {
   const pr = projectOf(state.project) || state.projects[0];
   if (!pr && !e.target.closest('[data-proj-new]')) return;
   const pid = e.target.closest('[data-pid]'); if (pid) { state.project = pid.dataset.pid; save(); drawProjects(); }
-  if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: state.projects.length ? `Project ${state.projects.length + 1}` : 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; newProj = n.id; save(); click('ok'); drawProjects(); newProj = null; $('[data-proj-name]').select(); }
+  if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: state.projects.length ? `Project ${state.projects.length + 1}` : 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; newProj = n.id; save(); click('ok'); drawProjects(); newProj = null; }
   const mv = e.target.closest('[data-pmove]'); if (mv) { const [id, d] = mv.dataset.pmove.split(','); const i = pr.posts.findIndex((x) => x.id === id), j = i + +d; if (j >= 0 && j < pr.posts.length) { [pr.posts[i], pr.posts[j]] = [pr.posts[j], pr.posts[i]]; save(); drawProjects(); } }
   const del = e.target.closest('[data-pdel]'); if (del && await ask('Remove this post?', 'It is taken out of this project. This cannot be undone.')) { const id = del.dataset.pdel; await flipOut($(`[data-proj-grid] [data-post="${id}"]`)); pr.posts = pr.posts.filter((x) => x.id !== id); save(); drawProjects(); }
   const op = e.target.closest('[data-popen]'); if (op) { const p = pr.posts.find((x) => x.id === op.dataset.popen); state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom }; state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...p.fields }; image = p.image || null; slotImgs[p.tpl] = [...(p.images || [])]; state.editing = { pid: pr.id, postId: p.id }; state.project = pr.id; save(); location.hash = '/editor/' + p.tpl; }
   if (e.target.closest('[data-proj-set]')) { const m = $('[data-proj-menu]'); m.hidden = !m.hidden; $('[data-proj-set]').setAttribute('aria-expanded', String(!m.hidden)); }
   if (e.target.closest('[data-proj-delete]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (await ask(`Delete “${pr.name}”?`, `The project and its ${pr.posts.length} saved post${pr.posts.length === 1 ? '' : 's'} are removed. This cannot be undone.`)) { state.projects = state.projects.filter((x) => x.id !== pr.id); state.project = null; save(); drawProjects(); } }
-  if (e.target.closest('[data-proj-rename]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); $('[data-proj-name]').focus(); $('[data-proj-name]').select(); }
+  if (e.target.closest('[data-proj-rename],[data-proj-pic]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); openProjEdit(pr, !!e.target.closest('[data-proj-rename]')); }
   if (e.target.closest('[data-proj-export]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (!pr.posts.length) { toast('Nothing to export yet. Save a post first.'); return; } for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
 });
-$('[data-proj-name]').addEventListener('input', (e) => { const pr = projectOf(state.project); if (pr) { pr.name = e.target.value || 'Untitled'; save(); $(`[data-pid="${pr.id}"] span`).textContent = pr.name; } });
+/* edit project: picture for the bubble and the name */
+let peDraft = null;
+const peAv = () => { const a = $('[data-pe-av]'); a.innerHTML = peDraft.pic ? `<img src="${esc(peDraft.pic)}" alt="">` : `<b>${esc((peDraft.name || 'P').trim().charAt(0).toUpperCase())}</b>`; $('[data-pe-clear]').hidden = !peDraft.pic; };
+function openProjEdit(pr, focusName) {
+  peDraft = { id: pr.id, name: pr.name, pic: pr.pic || '' }; $('[data-pe-name]').value = pr.name; peAv();
+  const m = $('[data-pe]'); m.hidden = false; m.getBoundingClientRect(); m.classList.add('open');
+  setTimeout(() => { if (focusName) { $('[data-pe-name]').focus(); $('[data-pe-name]').select(); } }, 60);
+}
+function closeProjEdit() { const m = $('[data-pe]'); m.classList.remove('open'); peDraft = null; setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 260); }
+$('[data-pe]').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-pe-close]')) return closeProjEdit();
+  if (e.target.closest('[data-pe-clear]')) { peDraft.pic = ''; peAv(); return; }
+  if (e.target.closest('[data-pe-save]')) {
+    const pr = projectOf(peDraft.id); if (!pr) return closeProjEdit();
+    const prev = { name: pr.name, pic: pr.pic }; pr.name = $('[data-pe-name]').value.trim() || 'Untitled'; if (peDraft.pic) pr.pic = peDraft.pic; else delete pr.pic;
+    if (!saveNow()) { Object.assign(pr, prev); toast('This picture is too large for the browser storage. Try a smaller one.'); return; }
+    click('ok'); closeProjEdit(); drawProjects();
+  }
+});
+$('[data-pe-name]').addEventListener('input', (e) => { if (peDraft) { peDraft.name = e.target.value; if (!peDraft.pic) peAv(); } });
+$('[data-pe-name]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('[data-pe-save]').click(); } });
+$('[data-pe-file]').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !peDraft) return; peDraft.pic = await shrink(await readFile(f), 240); peAv(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && peDraft) closeProjEdit(); });
 
 function doReset(k) {
   const st = styleOf(state.tpl);
@@ -834,7 +851,7 @@ $('[data-set-grid]').addEventListener('click', (e) => { const a = e.target.close
 /* ---------------- Brands ---------------- */
 function drawBrands() {
   const b = brand();
-  $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? `<img src="${esc(x.logo)}" alt="">` : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
+  $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? `<img src="${esc(x.logo)}" alt="">` : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}${state.brands.length < 2 ? '<em class="btag">Template brand</em>' : ''}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
   const form = $('[data-kit]');
   for (const k of ['name', 'short', 'handle', 'url', 'place']) form.elements[k].value = b[k] || '';
   $('[data-kit-title]').textContent = b.name || 'Brand';
@@ -873,14 +890,22 @@ $('[data-kit-logo]').onchange = async (e) => { const f = e.target.files[0]; if (
 $('[data-logo-remove]').onclick = async () => { const b = brand(); if (!b.logo) return; if (!(await ask('Remove the logo?', `The logo of “${b.name}” is deleted from this brand. This cannot be undone.`))) return; b.logo = ''; b.useLogo = false; save(); drawTop(); drawBrands(); };
 /* brand settings: duplicate, share, download, delete (always asked twice) */
 const closeBrandMenu = () => { $('[data-brand-menu]').hidden = true; $('[data-brand-set]').setAttribute('aria-expanded', 'false'); };
-$('[data-brand-set]').onclick = () => { const m = $('[data-brand-menu]'); m.hidden = !m.hidden; $('[data-brand-set]').setAttribute('aria-expanded', String(!m.hidden)); $('[data-brand-delete]').disabled = state.brands.length < 2; };
+$('[data-brand-set]').onclick = () => { const m = $('[data-brand-menu]'); m.hidden = !m.hidden; $('[data-brand-set]').setAttribute('aria-expanded', String(!m.hidden)); const one = state.brands.length < 2, del = $('[data-brand-delete]'); del.disabled = one; del.textContent = one ? 'Template brand stays. Add a brand first' : 'Delete brand'; };
 document.addEventListener('pointerdown', (e) => { if (!$('[data-brand-menu]').hidden && !e.target.closest('.kit-head .proj-set')) closeBrandMenu(); });
 $('[data-brand-dup]').onclick = () => { closeBrandMenu(); const b = brand(), c = { ...JSON.parse(JSON.stringify(b)), id: uid(), name: (b.name + ' copy').slice(0, 24) }; state.brands.push(c); state.brand = c.id; save(); click('ok'); drawTop(); drawBrands(); toast(`Made a copy: “${c.name}”.`); };
-$('[data-brand-share]').onclick = async () => {
-  closeBrandMenu(); const b = brand(), c = b.colors;
-  const txt = [b.name, b.handle && `Handle: ${b.handle}`, b.url && `Website: ${b.url}`, `Colours: background ${c.bg}, text ${c.ink}, accent ${c.accent}${c.g1 ? `, gradient ${c.g1} → ${c.g2}` : ''}`, `Fonts: ${b.fonts?.d || 'template default'} / ${b.fonts?.t || 'template default'}`].filter(Boolean).join('\n');
-  try { await navigator.clipboard.writeText(txt); toast('Brand details copied. Paste them anywhere.'); } catch { toast('Copying is blocked in this browser.'); }
+const brandCode = (b) => JSON.stringify({ name: b.name, short: b.short, handle: b.handle || '', website: b.url || '', city: b.place || '', colours: { background: b.colors.bg, text: b.colors.ink, accent: b.colors.accent, gradient1: b.colors.g1, gradient2: b.colors.g2 }, fonts: { headline: b.fonts?.d || 'template default', text: b.fonts?.t || 'template default' }, logo: b.logo ? (b.useLogo ? 'own logo, shown' : 'own logo, hidden') : 'studio mark' }, null, 2);
+const closeBd = () => { const m = $('[data-bd]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 260); };
+$('[data-brand-share]').onclick = () => {
+  closeBrandMenu(); $('[data-bd-code]').textContent = brandCode(brand()); $('[data-bd-copy]').textContent = 'Copy';
+  const m = $('[data-bd]'); m.hidden = false; m.getBoundingClientRect(); m.classList.add('open'); $('[data-bd-copy]').focus({ preventScroll: true });
 };
+$('[data-bd]').addEventListener('click', async (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-bd-close]')) return closeBd();
+  const c = e.target.closest('[data-bd-copy]'); if (!c) return;
+  try { await navigator.clipboard.writeText($('[data-bd-code]').textContent); c.textContent = 'Copied'; click('ok'); setTimeout(() => { c.textContent = 'Copy'; }, 1600); }
+  catch { const r = document.createRange(); r.selectNodeContents($('[data-bd-code]')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Copying is blocked here. The code is selected, press Ctrl+C.'); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-bd]').hidden) closeBd(); });
 $('[data-brand-export]').onclick = () => { closeBrandMenu(); const b = brand(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ brandit: 'brand', v: 1, brand: b }, null, 2)], { type: 'application/json' })); a.download = `${(b.name || 'brand').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.brand.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 $('[data-brand-delete]').onclick = async () => {
   closeBrandMenu(); const b = brand();

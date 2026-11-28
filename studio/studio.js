@@ -511,7 +511,20 @@ function centreX() {
   const a = adEl.getBoundingClientRect(), r = inkRect(el), u = Math.min(a.width, a.height) / 100;
   nudgeBy(((a.left + a.width / 2) - (r.left + r.width / 2)) / u, 0);
 }
-function nudgeBy(dx, dy) { const st = styleOf(state.tpl); st.nudge ||= {}; const v = st.nudge[picked] || [0, 0]; st.nudge[picked] = [+(v[0] + dx).toFixed(2), +(v[1] + dy).toFixed(2)]; save(); soon(); }
+function nudgeBy(dx, dy) {
+  const st = styleOf(state.tpl); st.nudge ||= {}; const v = st.nudge[picked] || [0, 0];
+  const adEl = $('[data-canvas] .bi-ad'), el = $(`[data-canvas] [data-n="${picked}"]`);
+  // with "keep inside the edges" on, the pad and the arrow keys stop at the edge too, same as the mouse
+  if (state.snap !== false && adEl && el) {
+    const a = adEl.getBoundingClientRect(), r = inkRect(el), u = Math.min(a.width, a.height) / 100;
+    const lim = (d, lo, hi) => (hi < lo ? d : Math.max(lo, Math.min(hi, d)));
+    dx = lim(dx, (a.left - r.left) / u, (a.right - r.right) / u); dy = lim(dy, (a.top - r.top) / u, (a.bottom - r.bottom) / u);
+    if (Math.abs(dx) < .005 && Math.abs(dy) < .005) return;
+  }
+  st.nudge[picked] = [+(v[0] + dx).toFixed(2), +(v[1] + dy).toFixed(2)];
+  if (el) { el.style.setProperty('--nx', st.nudge[picked][0]); el.style.setProperty('--ny', st.nudge[picked][1]); } // move it now, so the next press measures the new place
+  save(); soon();
+}
 $('#editor').addEventListener('input', (e) => {
   const t = e.target, st = styleOf(state.tpl);
   if (t.dataset.k) { (state.fields[state.tpl] ||= {})[t.dataset.k] = t.value; save(); soon(); }

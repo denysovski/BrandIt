@@ -5,6 +5,10 @@ import { templates, categories, formats, palettes, fonts, pagerKinds, gradients,
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// the editor fills the window under the top bar; keep its height in step with the bar
+const topH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--toph', t.offsetHeight + 'px'); };
+addEventListener('resize', topH); addEventListener('hashchange', topH); setTimeout(topH, 0);
+if (document.querySelector('.top')) new ResizeObserver(topH).observe(document.querySelector('.top'));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const readFile = (file, as = 'dataURL') => new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; as === 'buffer' ? fr.readAsArrayBuffer(file) : fr.readAsDataURL(file); });

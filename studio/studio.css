@@ -1265,3 +1265,18 @@ body *::-webkit-scrollbar-corner { background: transparent; }
 .nb-s svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* dragging text: no helper grid; only the centre line shows, and only when the text snaps to it */
 :root .canvas.guiding.on-x .ad::before, :root .canvas.guiding.on-y .ad::after { display: block; opacity: .9; }
+
+/* desktop editor fits the window: only the left and right sidebars scroll, never the page */
+@media (min-width: 1101px) {
+  #editor .editor { height: calc(100dvh - var(--toph, 76px)); box-sizing: border-box; padding-bottom: 16px; align-items: stretch; overflow: hidden; }
+  #editor .panel, #editor .variants { position: static; height: 100%; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+  #editor .stage { overflow: hidden; min-height: 0; }
+  /* room for focus rings, so the outline of a field is never cut at the edge */
+  #editor .panel { padding: 4px 8px 90px 4px; margin: -4px 0 0 -4px; }
+  html:has(#editor:not([hidden])) { overflow: hidden; }
+}
+
+/* the studio is an app, not a page of text: dragging a slider or a picker never selects the page around it.
+   Fields, the line about you while editing and the brand code stay selectable. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"], .bd-code, .bd-code * { -webkit-user-select: text; user-select: text; }

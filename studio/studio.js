@@ -1,10 +1,12 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=37';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=38';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const rng = (attr, k, label, min, max, step, v) => `<label class="range"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" ${attr}="${k}"><em>${Math.round(((v - min) / (max - min)) * 100)}</em></label>`;
+const BLENDS = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
 // the editor fills the window under the top bar; keep its height in step with the bar
 const topH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--toph', t.offsetHeight + 'px'); };
 addEventListener('resize', topH); addEventListener('hashchange', topH); setTimeout(topH, 0);
@@ -199,7 +201,7 @@ function drawLibrary(animate, skeleton) {
   $('[data-sc-clear]').hidden = !ownPool;
   const grid = $('[data-lib-grid]');
   const paint = () => {
-    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in"><span class="soon-eye"><i class="soon-dot"></i>In the studio</span><b>More is<br><em>on the way.</em></b><span class="soon-sub">New templates are in development. They land here first.</span></div></div></li>`;
+    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in"><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
   };
   if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
   if (skeleton) {
@@ -256,9 +258,17 @@ function drawEditor() {
   const base = cur === 'own' ? look : cur === 'brand' ? brand().colors : typeof pobj === 'object' ? pobj : palettes[cur] || look;
   $('[data-ed-colours]').innerHTML = [['bg', 'Background'], ['ink', 'Text'], ['accent', 'Accent'], ['accent2', 'Shapes'], ['g1', 'Gradient 1'], ['g2', 'Gradient 2'], ['logo', 'Logo']].map(([k, l]) => { const v = st[k] || base[k] || look[k] || (k === 'accent2' ? base.accent || look.accent : '') || (k === 'logo' ? base.ink || look.ink : '') || '#000000'; return `<button type="button" class="cbtn" data-colbtn="${k}" data-v="${esc(v)}"><i style="--c:${esc(v)}"></i><span>${l}</span><em>${esc(String(v).toUpperCase())}</em></button>`; }).join('');
   // shade with an arrow
-  { const d = st.dg; $('[data-shade]').innerHTML = d
-    ? `<div class="chips">${[['#000000', 'Black'], ['#ffffff', 'White'], ['accent', 'Accent'], ['bg', 'Background']].map(([v, l]) => { const c = v === 'accent' ? (st.accent || base.accent) : v === 'bg' ? (st.bg || base.bg) : v; return `<button type="button" class="chip" data-dgc="${esc(c)}" aria-pressed="${(d.c || '#000000') === c}"><i class="dot" style="background:${esc(c)}"></i>${l}</button>`; }).join('')}</div><label class="range"><span>Strength</span><input type="range" min=".05" max="1" step=".01" value="${d.s ?? .6}" data-dgs></label><button type="button" class="btn btn--line" data-dg-off>Remove shade</button>`
-    : `<button type="button" class="btn btn--line" data-dg-on><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M10 5h9v9"/></svg>Add shade</button>`; }
+  { const d = st.dg, box = $('[data-shade]');
+    if (!d) box.innerHTML = `<button type="button" class="btn btn--line" data-dg-on><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M10 5h9v9"/></svg>Add shade</button>`;
+    else {
+      const cols = [['#000000', 'Black'], ['#ffffff', 'White'], [st.accent || base.accent, 'Accent'], [st.bg || base.bg, 'Background']], cur = d.c || '#000000', known = cols.some(([c]) => c === cur);
+      box.innerHTML = `<div class="chips dg-kinds" role="group" aria-label="Shape">${[['fade', 'Fade'], ['arch', 'Arch'], ['vignette', 'Vignette']].map(([k, l]) => `<button type="button" class="chip" data-dgk="${k}" aria-pressed="${(d.kind || 'fade') === k}">${l}</button>`).join('')}</div>
+        <div class="dg-cols">${cols.map(([c, l]) => `<button type="button" class="dg-col" data-dgc="${esc(c)}" aria-pressed="${cur === c}" title="${l}" aria-label="${l}"><i style="--c:${esc(c)}"></i></button>`).join('')}<button type="button" class="dg-col own" data-dg-pick data-v="${esc(cur)}" aria-pressed="${!known}" title="Your own colour" aria-label="Your own colour"><i style="--c:${esc(known ? 'transparent' : cur)}"></i></button></div>
+        <div class="group dg-ranges">${rng('data-dgr', 's', 'Reach', .05, 1, .01, d.s ?? .6)}${rng('data-dgr', 'soft', 'Softness', .08, 1, .01, d.soft ?? 1)}${rng('data-dgr', 'op', 'Opacity', 0, 1, .01, d.op ?? +(0.35 + (d.s ?? .6) * 0.65).toFixed(2))}${d.kind === 'arch' ? rng('data-dgr', 'w', 'Arch width', 0, 1, .01, d.w ?? .6) : ''}</div>
+        <label class="gc-blend">Blend <select data-dg-blend>${BLENDS.map(([k, l]) => `<option value="${k}"${(d.blend || 'normal') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        <p class="hint dg-hint">${d.kind === 'vignette' ? 'Reach and softness set how far it comes in from the edges.' : 'Drag the arrow on the canvas to turn it and set how far it reaches.'}</p>
+        <button type="button" class="btn btn--line" data-dg-off>Remove shade</button>`;
+    } }
   // type
   dd('fd', fontItems(''), st.fd || 'tight', withImport((v) => { st.fd = v; save(); drawEditor(); }));
   dd('ft', fontItems(''), st.ft || 'tight', withImport((v) => { st.ft = v; st.fm = v; save(); drawEditor(); }));
@@ -751,7 +761,7 @@ function openPicker(anchor, value, onChange) {
     cpEl = document.createElement('div'); cpEl.className = 'cp'; cpEl.hidden = true;
     cpEl.innerHTML = `<div class="cp-sv" data-sv><i class="cp-knob"></i></div><label class="cp-l">Hue<input type="range" min="0" max="360" class="cp-hue" data-h></label><label class="cp-l">Opacity<input type="range" min="0" max="100" class="cp-alpha" data-a></label><div class="cp-row"><i class="cp-prev"></i><input class="cp-hex" data-hex spellcheck="false" aria-label="Hex colour"><output data-ao></output></div><p class="cp-t">This palette</p><div class="cp-sw" data-sw></div><p class="cp-t">Recent</p><div class="cp-sw" data-recent></div>`;
     document.body.appendChild(cpEl);
-    document.addEventListener('pointerdown', (e) => { if (!cpEl.hidden && !cpEl.contains(e.target) && !e.target.closest('[data-colbtn],[data-fcp],[data-pager-cbtn],[data-bcol],[data-gc-col]')) closePicker(); });
+    document.addEventListener('pointerdown', (e) => { if (!cpEl.hidden && !cpEl.contains(e.target) && !e.target.closest('[data-colbtn],[data-fcp],[data-pager-cbtn],[data-bcol],[data-gc-col],[data-dg-pick]')) closePicker(); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && !cpEl.hidden) closePicker(); });
   }
   const rgba = parseCol(value) || [255, 255, 255, 1];
@@ -1222,7 +1232,6 @@ function drawLayers() {
   }).join('');
   drawLayerProps();
 }
-const rng = (attr, k, label, min, max, step, v) => `<label class="range"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" ${attr}="${k}"><em>${Math.round(((v - min) / (max - min)) * 100)}</em></label>`;
 // Swap the content of a panel and animate its height, so opening, closing and switching between
 // layers grows and shrinks smoothly instead of jumping.
 function morph(box, html) {
@@ -1347,7 +1356,7 @@ $('[data-canvas]').addEventListener('pointerdown', (e) => {
     if (!ev.altKey) { const sn = Math.round(a / 45) * 45; if (Math.abs(sn - a) < 4) a = sn % 360; }
     const s = Math.max(.05, Math.min(1, 1 - (Math.hypot(dx, dy) - 24) / R));
     st.dg = { ...st.dg, a: Math.round(a), s: +s.toFixed(2) };
-    if (ov) { ov.style.background = `linear-gradient(${st.dg.a}deg, transparent ${Math.round((1 - s) * 75)}%, ${st.dg.c || '#000000'} 100%)`; ov.style.opacity = (0.35 + s * 0.65).toFixed(2); }
+    if (ov) { const sc = shadeCss(st.dg); ov.style.background = sc.background; ov.style.opacity = sc.opacity; }
     drawShadeHandle();
   };
   addEventListener('pointermove', move); addEventListener('pointerup', () => { removeEventListener('pointermove', move); save(); drawEditor(); }, { once: true });
@@ -1357,8 +1366,15 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-dg-on]')) { st.dg = { a: 135, s: .6, c: '#000000' }; save(); click('tap'); drawEditor(); }
   if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); drawEditor(); }
   const c = e.target.closest('[data-dgc]'); if (c) { st.dg.c = c.dataset.dgc; save(); drawEditor(); }
+  const k = e.target.closest('[data-dgk]'); if (k) { st.dg.kind = k.dataset.dgk; if (k.dataset.dgk === 'arch' && st.dg.a == null) st.dg.a = 180; save(); click('tap'); drawEditor(); }
+  const pk = e.target.closest('[data-dg-pick]'); if (pk) openPicker(pk, st.dg.c || '#000000', (v) => { st.dg.c = v; pk.querySelector('i').style.setProperty('--c', v); $$('[data-shade] [aria-pressed]').forEach((b) => b.matches('.dg-col') && b.setAttribute('aria-pressed', String(b === pk))); save(); soon(); });
 });
-document.addEventListener('input', (e) => { if (!e.target.matches('[data-dgs]')) return; const st = styleOf(state.tpl); st.dg.s = +e.target.value; save(); soon(); });
+document.addEventListener('input', (e) => {
+  const t = e.target; if (!t.matches('[data-dgr]')) return; const st = styleOf(state.tpl); if (!st.dg) return;
+  st.dg[t.dataset.dgr] = +t.value; const em = t.parentElement.querySelector('em'); if (em) em.textContent = Math.round(((+t.value - +t.min) / (+t.max - +t.min)) * 100);
+  save(); soon();
+});
+document.addEventListener('change', (e) => { if (!e.target.matches('[data-dg-blend]')) return; const st = styleOf(state.tpl); if (st.dg) { st.dg.blend = e.target.value; save(); soon(); } });
 
 /* ---------------- Profile: a small simulated social network ----------------
    Your profile lives in this browser. The other people are made up, so the feed has something in it:
@@ -1670,7 +1686,6 @@ const GSTART = {
   light: { type: 'linear', angle: 180, stops: [{ c: '#ffffff00', p: 30 }, { c: '#ffffffbf', p: 100 }] },
 };
 const gradStart = (from) => JSON.parse(JSON.stringify(GSTART[from] || GSTART.fade));
-const BLENDS = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
 let gStop = 0;
 function drawGradEditor() {
   const box = $('[data-gradc]'); if (!box || !state?.tpl) return;

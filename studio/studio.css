@@ -1174,24 +1174,16 @@ body *::-webkit-scrollbar-corner { background: transparent; }
 .kit-head .xlist button:disabled { opacity: .4; cursor: not-allowed; }
 .kit-head .btn.ic svg { width: 18px; height: 18px; stroke: currentColor; fill: none; }
 
-/* coming soon card: dark, a serif headline and a light orb running around its edge */
-@font-face { font-family: "Soon Serif"; font-style: italic; font-weight: 400; src: url(../fonts/instrument-serif-latin-400-italic.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "Soon Serif"; font-style: normal; font-weight: 400; src: url(../fonts/instrument-serif-latin-400-normal.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: "Soon Mono"; font-weight: 400; src: url(../fonts/dm-mono-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+/* coming soon card: plain and quiet. The studio mark, one line in the studio font, and a light running along the edge. */
 @property --orb { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
-:root .soon { position: relative; isolation: isolate; padding: 1.5px; border: 0; border-radius: 14px; color: #fff; display: block;
-  background: conic-gradient(from var(--orb), transparent 0 62%, color-mix(in srgb, var(--accent, #e8401c) 70%, transparent) 76%, #fff 82%, color-mix(in srgb, var(--accent, #e8401c) 70%, transparent) 88%, transparent 100%), #1c1c1e;
-  animation: orb 5.5s linear infinite; }
-:root .soon::before { content: ""; position: absolute; inset: -6px; z-index: -1; border-radius: 20px; background: conic-gradient(from var(--orb), transparent 0 66%, var(--accent, #e8401c) 80%, transparent 94%); filter: blur(16px); opacity: .55; }
+:root .soon { position: relative; display: block; padding: 1.5px; border: 0; border-radius: 8px; color: var(--ink);
+  background: conic-gradient(from var(--orb), transparent 0 70%, var(--accent, #e8401c) 84%, transparent 98%), var(--line);
+  animation: orb 6s linear infinite; }
 @keyframes orb { to { --orb: 360deg; } }
-.soon-in { height: 100%; border-radius: 12.5px; display: grid; align-content: space-between; gap: 16px; padding: clamp(16px, 9%, 28px); text-align: left; overflow: hidden;
-  background: radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--accent, #e8401c) 26%, transparent), transparent 60%), radial-gradient(90% 60% at 0% 100%, rgb(255 255 255 / .07), transparent 60%), #0e0e10; }
-.soon-eye { display: inline-flex; align-items: center; gap: 8px; font-family: "Soon Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / .62); }
-:root .soon b { font-family: "Soon Serif", Georgia, serif; font-weight: 400; font-size: clamp(30px, 3.4vw, 46px); line-height: .98; letter-spacing: -.01em; color: #fff; }
-.soon b em { font-style: italic; color: color-mix(in srgb, var(--accent, #e8401c) 55%, #fff); }
-.soon-sub { max-width: 24ch; font-size: 13px; line-height: 1.45; color: rgb(255 255 255 / .58); }
-.soon .soon-dot { width: 7px; height: 7px; background: var(--accent, #e8401c); box-shadow: 0 0 10px var(--accent, #e8401c); }
-@media (prefers-reduced-motion: reduce) { :root .soon { animation: none; --orb: 220deg; } }
+.soon-in { width: 100%; height: 100%; box-sizing: border-box; border-radius: 6.5px; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; background: var(--bg); text-align: center; }
+.soon-mark { display: block; width: 34px; color: var(--ink); } .soon-mark svg { display: block; width: 100%; height: auto; fill: currentColor; }
+:root .soon b { font-family: inherit; font-size: 15px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); line-height: 1.2; }
+@media (prefers-reduced-motion: reduce) { :root .soon { animation: none; } }
 
 /* packs: the description always takes two lines, so the grid below never jumps */
 .pa-stack { display: grid; } .pa { grid-area: 1 / 1; visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s; } .pa.on { visibility: visible; opacity: 1; transition: opacity .3s .05s; }
@@ -1239,7 +1231,7 @@ body *::-webkit-scrollbar-corner { background: transparent; }
 /* brand details */
 .bd-modal .confirm-card { width: min(620px, 100%); gap: 14px; }
 .bd-hint { margin: -6px 0 0; font-size: 13px; }
-.bd-code { margin: 0; max-height: min(52vh, 460px); overflow: auto; padding: 18px 20px; border-radius: 14px; background: #0e0e10; color: #e9e9ea; font: 12.5px/1.6 "Soon Mono", ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; tab-size: 2; scrollbar-width: thin; }
+.bd-code { margin: 0; max-height: min(52vh, 460px); overflow: auto; padding: 18px 20px; border-radius: 14px; background: #0e0e10; color: #e9e9ea; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; tab-size: 2; scrollbar-width: thin; }
 .bd-code:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .btag { display: block; font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 2px; }
 
@@ -1280,3 +1272,20 @@ body *::-webkit-scrollbar-corner { background: transparent; }
    Fields, the line about you while editing and the brand code stay selectable. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"], .bd-code, .bd-code * { -webkit-user-select: text; user-select: text; }
+
+/* colour picker swatches: circles with the same 3px ring as the brand colours */
+:root .cp-sw { gap: 10px; padding: 3px; }
+:root .cp-sw button { width: 24px; height: 24px; border-radius: 50%; padding: 1.5px; box-sizing: border-box; background: linear-gradient(var(--c), var(--c)) border-box, repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) content-box 0 0 / 8px 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 9%, var(--bg)); clip-path: none; transition: box-shadow .2s; }
+:root .cp-sw button:hover { transform: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, var(--bg)); }
+
+/* shade options */
+.dg-cols { display: flex; flex-wrap: wrap; gap: 12px; padding: 3px; }
+.dg-col { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.dg-col i { display: block; width: 100%; height: 100%; border-radius: 50%; padding: 1.5px; box-sizing: border-box; background: linear-gradient(var(--c), var(--c)) border-box, repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) content-box 0 0 / 8px 8px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 9%, var(--bg)); transition: box-shadow .2s; }
+.dg-col[aria-pressed="true"] i { box-shadow: 0 0 0 3px var(--ink); }
+.dg-col.own i { background: conic-gradient(from 0deg, #ff3b30, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30); }
+.dg-col.own[aria-pressed="true"] i { background: linear-gradient(var(--c), var(--c)) border-box, conic-gradient(from 0deg, #ff3b30, #ffcc00, #34c759, #007aff, #af52de, #ff3b30); }
+.dg-ranges .range { grid-template-columns: 84px 1fr 30px; }
+.dg-ranges .range em { font-style: normal; font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.dg-hint { margin: -4px 0 0; font-size: 12px; }
+[data-shade] { display: grid; gap: 14px; }

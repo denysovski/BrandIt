@@ -1508,11 +1508,11 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
   .canvas:has(.cv-tools) { position: relative; padding-bottom: 60px !important; }
   .cv-tools { flex-wrap: nowrap; }
   .cv-tools .cv-l { display: flex; flex: 1; gap: 6px; flex-wrap: nowrap; }
-  .cv-tools .cv-l [data-cv="hist"] { order: 9; margin-left: auto; }
   .cv-tools .cv-r { display: contents; }
   .cv-tools .cv-sep { display: none; }
   .cv-tools .cv-r .tb { position: absolute; z-index: 8; width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 12px; box-shadow: 0 4px 14px -6px rgb(0 0 0 / .35); }
-  .cv-tools [data-undo] { left: 10px; bottom: 10px; } .cv-tools [data-redo] { left: 56px; bottom: 10px; }
+  .cv-tools [data-cv="reset"] { left: 10px; bottom: 10px; } .cv-tools [data-undo] { left: 56px; bottom: 10px; } .cv-tools [data-redo] { left: 102px; bottom: 10px; }
+  .cv-tools .cv-r2 { position: static; margin-left: auto; } .cv-tools .cv-r2 .tb { width: 40px; }
   .cv-tools [data-cv="in"] { right: 10px; bottom: 102px; }
   .cv-tools .tb.zl { right: 10px; bottom: 56px; width: 40px; min-width: 40px; font-size: 10.5px; letter-spacing: -.02em; padding: 0; }
   .cv-tools [data-cv="out"] { right: 10px; bottom: 10px; }
@@ -1545,3 +1545,38 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .ps-net svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ps-net:hover i { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 @media (max-width: 400px) { .ps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* history sits on its own, right under the zoom, always within reach */
+.cv-tools { position: relative; }
+.cv-r2 { position: absolute; right: 12px; top: calc(100% + 30px); z-index: 7; display: flex; }
+.cv-r2 .tb { box-shadow: 0 6px 18px -10px rgb(0 0 0 / .45); }
+@media (max-width: 720px) { .canvas .cv-tools { position: static; } .canvas .cv-tools .cv-r2 { position: static; margin-left: auto; } }
+/* editor sidebars: a 20px lane between content and scrollbar, room for selection rings on the left, a short tail at the bottom */
+@media (min-width: 1101px) {
+  #editor .panel, #editor .variants { padding-right: 20px; padding-left: 5px; margin-left: -5px; padding-bottom: 20px; }
+  #editor .variants .vgrid { padding: 3px 0; }
+}
+/* add text */
+.add-text { width: 100%; justify-content: center; gap: 8px; height: 46px; }
+.add-text svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.field--added label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fdel { border: 0; background: none; color: var(--muted); width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.fdel:hover { color: var(--danger, #e5484d); background: var(--soft); }
+.fdel svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.field .shake { animation: shake .3s cubic-bezier(.36,.07,.19,.97); }
+@keyframes shake { 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }
+/* cards keep their exact look on hover: a flat lift only. A 3D tilt makes the browser re-rasterise the card,
+   which broke blend modes, grain and masks inside some templates (missing backgrounds, flicker, noise) */
+.grid a.card .ad, .grid a.card.tilt .ad { transform: none !important; will-change: auto; transition: translate .3s cubic-bezier(.2,.8,.2,1), box-shadow .25s !important; }
+.grid a.card:hover .ad, .grid a.card.tilt .ad, .grid a.card:focus-visible .ad { translate: 0 -4px; box-shadow: 0 24px 40px -28px rgba(0,0,0,.5), 0 0 0 1.5px var(--ink); }
+.no-fx .grid a.card:hover .ad { translate: none; }
+.bi-ad { isolation: isolate; }
+/* library custom size: two compact pixel boxes in the same pill style as the menus */
+.lib-size { display: inline-flex; gap: 6px; align-items: center; }
+.lib-size label { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px 0 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); }
+.lib-size label span { font-size: 11px; font-weight: 600; color: var(--muted); }
+.lib-size input { width: 4.6ch; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; outline: 0; padding: 0; -moz-appearance: textfield; appearance: textfield; user-select: text; -webkit-user-select: text; }
+.lib-size input::-webkit-outer-spin-button, .lib-size input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.lib-size label:focus-within { border-color: var(--ink); }
+/* the buttons row sits closer to the style filters */
+@media (min-width: 721px) { #library .bar .chips { margin-bottom: 6px; } }

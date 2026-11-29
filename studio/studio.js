@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=42';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=44';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -84,7 +84,8 @@ function reshuffle() {
     if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); shuf.fx[t.id] = { sat: Math.random() < .78 ? 0 : 1 }; }
     else if (pool.length) { shuf.photo[t.id] = next(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => next()); }
     const photo = !!(t.art || t.photo || t.slots);
-    shuf.pal[t.id] = Math.random() < .4 ? 'own' : pick(photo ? lightInk : any);
+    // the photo-led templates keep their own colours: several have fixed light or dark panels, and a random palette could hide their text
+    shuf.pal[t.id] = t.pool === 'mine' ? 'own' : Math.random() < .4 ? 'own' : pick(photo ? lightInk : any);
   }
 }
 const photoFor = (id) => image || shuf.photo[id];
@@ -235,6 +236,8 @@ function drawLibrary(animate, skeleton) { mobileNote();
   const cats = ['All', ...categories], catsEl = $('[data-cats]'), wasOpen = catsEl.classList.contains('open');
   catsEl.innerHTML = cats.slice(0, 3).map(catBtn).join('') + `<button type="button" class="chip cat-more" data-cat-more aria-expanded="${wasOpen}" aria-label="More styles" title="More styles"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` + cats.slice(3).map((c, k) => catBtn(c, k + 3)).join('');
   dd('lib-format', formatItems(), state.libFormat, (v) => { state.libFormat = v; save(); drawLibrary(true); });
+  { const ls = $('[data-lib-size]'); const on = state.libFormat === 'custom'; if (ls.hidden === on) { ls.hidden = !on; if (on) ls.animate?.([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+    $$('[data-lsize]', ls).forEach((i) => { if (document.activeElement !== i) i.value = state.custom[i.dataset.lsize]; }); }
   dd('lib-pal', [{ value: 'own', label: 'Each its own' }, ...palList().slice(1).map(([k, l]) => ({ value: k, label: l, swatch: palSwatch(k) }))], state.libPal, (v) => { state.libPal = v; save(); drawLibrary(true); });
   $('[data-sc-note]').textContent ||= ownPool ? `${pool.length} of your photos · shuffled on every refresh` : '';
   $('[data-sc-clear]').hidden = !ownPool;
@@ -321,16 +324,17 @@ function drawEditor() {
     + `<button type="button" class="chip chip--edit" data-grad="custom" aria-pressed="${st.grad === 'custom' && !st.gradFrom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg>Make your own</button>`;
   drawGradEditor();
   // text fields, each with its own font, size and colour
-  const values = { ...tpl.fields, ...(state.fields[tpl.id] || {}) };
+  const addt = st.addt || [], values = { ...tpl.fields, ...Object.fromEntries(addt.map((k) => [k, (state.fields[tpl.id] || {})[k] ?? 'Lorem ipsum'])), ...Object.fromEntries(Object.entries(state.fields[tpl.id] || {}).filter(([k]) => k in tpl.fields)) };
   const map = fieldMap(tpl.id);
   $('[data-onefont]').checked = !!st.oneFont;
   $('[data-onefont-wrap]').classList.toggle('is-open', !!st.oneFont);
   if (st.oneFont) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); if (v) { st.fdOwn = st.ftOwn = true; } else { delete st.fdOwn; delete st.ftOwn; } Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
   $('[data-fields]').innerHTML = Object.entries(values).map(([k, v]) => {
-    const long = String(tpl.fields[k]).includes('\n') || String(tpl.fields[k]).length > 40;
+    const long = String(tpl.fields[k] ?? v).includes('\n') || String(tpl.fields[k] ?? v).length > 40;
     const ns = map[k] || [], e = (st.el || {})[ns[0]] || {};
     const tools = ns.length ? `<div class="ftools">${st.oneFont ? '' : `<div class="dd mini" data-dd="ff-${k}"></div>`}<span class="sizer"><button type="button" data-fz="${k},-1" aria-label="Smaller text">A−</button><output>${Math.round((e.z || 1) * 100)}%</output><button type="button" data-fz="${k},1" aria-label="Bigger text">A+</button></span><button type="button" class="sel" data-select="${k}">Select</button><button type="button" class="cdot" title="Text colour" aria-label="Text colour" data-fcp="${k}" data-v="${esc(e.c || '#ffffff')}"><i style="background:${e.c || 'conic-gradient(#e8401c,#1f3fe0,#c6f432,#e8401c)'}"></i></button>${e.c ? `<button type="button" class="link" data-fcx="${k}">Reset colour</button>` : ''}</div>` : '';
-    return `<div class="field"><label for="f-${k}">${esc(k)}</label>${long ? `<textarea id="f-${k}" data-k="${k}" rows="${Math.min(8, String(v).split('\n').length + 1)}">${esc(v)}</textarea>` : `<input id="f-${k}" data-k="${k}" value="${esc(v)}">`}${tools}</div>`;
+    const added = addt.includes(k);
+    return `<div class="field${added ? ' field--added' : ''}"><label for="f-${k}">${added ? `Added text ${addt.indexOf(k) + 1}<button type="button" class="fdel" data-addt-del="${k}" aria-label="Delete this text" title="Delete this text">${IC.trash}</button>` : esc(k)}</label>${long ? `<textarea id="f-${k}" data-k="${k}" rows="${Math.min(8, String(v).split('\n').length + 1)}">${esc(v)}</textarea>` : `<input id="f-${k}" data-k="${k}" value="${esc(v)}">`}${tools}</div>`;
   }).join('');
   if (!st.oneFont) for (const [k, ns] of Object.entries(map)) if (ns.length) dd(`ff-${k}`, fontItems('Font'), ((st.el || {})[ns[0]] || {}).f || '', withImport((v) => { ns.forEach((n) => { const e = elOf(n); v ? (e.f = v) : delete e.f; }); save(); drawEditor(); }));
   $('[data-snap]').checked = state.snap !== false;
@@ -361,12 +365,20 @@ function drawEditor() {
 }
 const fmCache = {};
 // Which text blocks (data-n) show which field: render once with marker text and look for the markers.
+// added texts map to the numbers after the template's own texts
 function fieldMap(id) {
+  const base = baseFieldMap(id), add = (state.styles[id]?.addt) || [];
+  if (!add.length) return base;
+  const n0 = fmCount[id] ?? 0; return { ...base, ...Object.fromEntries(add.map((k, i) => [k, [String(n0 + i)]])) };
+}
+const fmCount = {};
+function baseFieldMap(id) {
   if (fmCache[id]) return fmCache[id];
   const t = getTemplate(id), keys = Object.keys(t.fields), mark = Object.fromEntries(keys.map((k, i) => [k, `QZ${i}QZ`]));
   let html = ''; try { html = render(id, { fields: mark }); } catch { html = ''; }
   const out = Object.fromEntries(keys.map((k) => [k, []]));
   for (const m of html.matchAll(/<p data-n="(\d+)"[^>]*>([\s\S]*?)<\/p>/g)) keys.forEach((k, i) => { if (m[2].includes(`QZ${i}QZ`)) out[k].push(m[1]); });
+  fmCount[id] = (html.match(/<p data-n="/g) || []).length;
   return (fmCache[id] = out);
 }
 const elOf = (n) => { const st = styleOf(state.tpl); st.el ||= {}; return (st.el[n] ||= {}); };
@@ -396,8 +408,8 @@ function drawCanvas(light) {
   }
   canvas.dataset.shape = shape;
   canvas.innerHTML = `<div class="cv-tools">
-      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="Grid presets and custom spacing"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? `Grid ${gr.x}×${gr.y}` : 'Grid'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb" data-cv="hist" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg><span>History</span></button><button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear" title="Clear guides" aria-label="Clear guides"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear guides</span></button>' : ''}` : ''}</div>
-      <div class="cv-r"><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button></div></div>
+      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="${gr ? 'Hide the guides' : 'Choose guides'}"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? 'Hide guides' : 'Guides'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear" title="Clear guides" aria-label="Clear guides"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear guides</span></button>' : ''}` : ''}</div>
+      <div class="cv-r"><button type="button" class="tb ic" data-cv="reset" aria-label="Reset template" title="Reset template"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button></div><div class="cv-r2"><button type="button" class="tb" data-cv="hist" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg><span>History</span></button></div></div>
     <div class="cv-scroll" style="height:${H1 + 44 + 8}px"><div class="cv-wrap" style="--R:22px">
       ${R ? `<div class="ruler x" data-ruler="h" style="width:${W}px">${rulerHtml('x', W, f.w)}</div><div class="ruler y" data-ruler="v" style="height:${H}px">${rulerHtml('y', H, f.h)}</div><i class="ruler-c"></i>` : ''}
       <div class="cv-art" style="width:${W}px;height:${H}px">${ad(state.tpl, { format: state.format, full: true })}
@@ -413,7 +425,7 @@ const GRID_PRESETS = [[0, 0, 'None'], [10, 10], [20, 20], [50, 50], [100, 100]];
 const numBox = (k, label, v, max) => `<label class="nb"><span>${label}</span><span class="nb-f"><input type="number" min="2" max="${max}" value="${v}" data-grid-${k} inputmode="numeric"><span class="nb-s"><button type="button" tabindex="-1" data-nb="${k},1" aria-label="${label} up"><svg viewBox="0 0 12 12"><path d="m3 7.5 3-3 3 3"/></svg></button><button type="button" tabindex="-1" data-nb="${k},-1" aria-label="${label} down"><svg viewBox="0 0 12 12"><path d="m3 4.5 3 3 3-3"/></svg></button></span></span></label>`;
 function gridPop(f, gr) {
   const isPreset = gr && GRID_PRESETS.some(([x, y]) => x && gr.x === x && gr.y === y), custom = gridCustom || (gr && !isPreset);
-  return `<div class="cv-pop" role="dialog" aria-label="Grid"><p class="cv-pop-t">Grid</p>
+  return `<div class="cv-pop" role="dialog" aria-label="Guides"><p class="cv-pop-t">Guides</p>
     <div class="cv-pop-grid">${GRID_PRESETS.map(([x, y, l]) => `<button type="button" class="chip" data-gridp="${x}x${y}" aria-pressed="${!custom && (gr ? gr.x === x && gr.y === y : !x)}">${l || `${x}×${y}`}</button>`).join('')}<button type="button" class="chip" data-grid-custom aria-pressed="${!!custom}">Custom</button></div>
     ${custom ? `<div class="cv-pop-row">${numBox('x', 'Across', gr?.x || 24, f.w)}${numBox('y', 'Down', gr?.y || 24, f.h)}<button type="button" class="btn" data-grid-apply>Apply</button></div>` : ''}</div>`;
 }
@@ -510,7 +522,8 @@ $('[data-canvas]').addEventListener('click', (e) => {
   if (k === 'in') setZoom(zoom * 1.25); if (k === 'out') setZoom(zoom / 1.25); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
   if (k === 'rulers') { state.rulers = state.rulers === false; save(); drawCanvas(); }
   if (k === 'hist') { openTplHist(); return; }
-  if (k === 'grid') { gridOpen = !gridOpen; gridCustom = false; drawCanvas(); }
+  if (k === 'reset') { resetTpl(); return; }
+  if (k === 'grid') { if (state.grid && !gridOpen) { state.grid = null; save(); click('tap'); drawCanvas(); return; } gridOpen = !gridOpen; gridCustom = false; drawCanvas(); }
   if (e.target.closest('[data-grid-custom]')) { gridCustom = true; drawCanvas(); setTimeout(() => $('[data-grid-x]')?.focus(), 30); }
   const nb = e.target.closest('[data-nb]'); if (nb) { const [k, d] = nb.dataset.nb.split(','), inp = $(`[data-grid-${k}]`); inp.value = Math.max(2, Math.min(+inp.max, (Math.round(+inp.value) || 24) + +d)); }
   const gp = e.target.closest('[data-gridp]'); if (gp) { const [x, y] = gp.dataset.gridp.split('x').map(Number); state.grid = x ? { x, y } : null; gridOpen = false; gridCustom = false; save(); click('tap'); drawCanvas(); }
@@ -582,7 +595,11 @@ function nudgeBy(dx, dy) {
 }
 $('#editor').addEventListener('input', (e) => {
   const t = e.target, st = styleOf(state.tpl);
-  if (t.dataset.k) { (state.fields[state.tpl] ||= {})[t.dataset.k] = t.value; save(); soon(); }
+  if (t.dataset.k) {
+    // a text can never be emptied: an empty text would leave nothing on the design to grab and move
+    if (!t.value.trim()) { const prev = (state.fields[state.tpl] || {})[t.dataset.k] ?? getTemplate(state.tpl).fields[t.dataset.k] ?? 'Lorem ipsum'; const keep = String(prev).trim() ? String(prev).slice(0, 1) : 'A'; t.value = keep; t.setSelectionRange(1, 1); t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
+    (state.fields[state.tpl] ||= {})[t.dataset.k] = t.value; save(); soon();
+  }
   if (t.dataset.col) { st[t.dataset.col] = t.value; save(); soon(); }
   if (t.dataset.st) { st[t.dataset.st] = +t.value; save(); soon(); }
   if (t.dataset.fc) { (fieldMap(state.tpl)[t.dataset.fc] || []).forEach((n) => { elOf(n).c = t.value; }); save(); soon(); }
@@ -783,9 +800,9 @@ function doReset(k) {
 function ask(title, text, { yes = 'Yes, do it', no = 'Cancel', danger = true } = {}) {
   const d = $('[data-confirm]'); $('[data-cf-title]').textContent = title; $('[data-cf-text]').textContent = text;
   const y = $('[data-cf-yes]'); y.textContent = yes; y.classList.toggle('btn--danger', danger); $('[data-cf-no]').textContent = no;
-  d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-cf-no]').focus();
+  clearTimeout(d._t); d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-cf-no]').focus();
   return new Promise((res) => {
-    const end = (v) => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 250); d.onclick = null; removeEventListener('keydown', key); res(v); };
+    const end = (v) => { d.classList.remove('open'); clearTimeout(d._t); d._t = setTimeout(() => { if (!d.classList.contains('open')) d.hidden = true; }, 250); d.onclick = null; removeEventListener('keydown', key); res(v); };
     const key = (e) => { if (e.key === 'Escape') end(false); };
     addEventListener('keydown', key);
     d.onclick = (e) => { if (e.target.closest('[data-cf-yes]')) end(true); else if (e.target.closest('[data-cf-no]') || e.target === d) end(false); };
@@ -2004,8 +2021,28 @@ function drawProfileStats() { const h = location.hash.split('/')[2]; const key =
    on screen (and before export) text blocks that now overlap each other, or run off the edge, are made
    smaller step by step until they fit. Overlaps the template already has by design are left alone:
    they are measured first with the template's own fonts. */
+// last line of defence for legibility: a colour choice must never make a text vanish into a plain panel behind it
+const _lum = (c) => { const m = String(c).match(/[\d.]+/g); if (!m || m.length < 3) return null; const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return { L: .2126 * r + .7152 * g + .0722 * b, a: m[3] == null ? 1 : +m[3] }; };
+function inkGuard(adEl) {
+  for (const p of adEl.querySelectorAll('[data-n]')) {
+    if (!p.textContent.trim() || p.dataset.inkFix) continue; const cs = getComputedStyle(p), fc = _lum(cs.color); if (!fc || fc.a < .3) continue;
+    const pr = p.getBoundingClientRect(); if (pr.width < 1) continue;
+    let e = p, bg = null, photo = false;
+    while (e) {
+      const c = getComputedStyle(e); if (c.backgroundImage && c.backgroundImage !== 'none') { photo = true; break; }
+      const b = _lum(c.backgroundColor); if (b && b.a > .5) { bg = b; break; }
+      if ([...e.children].some((ch) => ch !== p && !ch.contains(p) && (ch.matches('img,svg,video,.bi-media') || ch.querySelector?.('img,svg')) && (() => { const r = ch.getBoundingClientRect(); return r.left < pr.right && r.right > pr.left && r.top < pr.bottom && r.bottom > pr.top; })())) { photo = true; break; }
+      if (e === adEl) break; e = e.parentElement;
+    }
+    if (photo || !bg) continue;
+    const cr = (x, y) => (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+    if (cr(fc.L, bg.L) >= 1.6) continue;
+    p.style.color = cr(0, bg.L) > cr(1, bg.L) ? '#0b0b0b' : '#ffffff'; p.dataset.inkFix = '1';
+  }
+}
 function fitAd(adEl) {
   const box = adEl.getBoundingClientRect(); if (box.width < 40 || box.height < 40) return;
+  try { inkGuard(adEl); } catch {}
   const custom = /--f[dt]:/.test(adEl.getAttribute('style') || ''); if (!custom) return; // the template's own fonts fit by design
   const els = [...adEl.querySelectorAll('[data-n]')].filter((e) => e.textContent.trim() && (!e.checkVisibility || e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && !e.closest('[aria-hidden="true"]'));
   if (els.length < 1) return;
@@ -2042,7 +2079,6 @@ watchAds(document.body);
 document.fonts?.addEventListener?.('loadingdone', () => document.querySelectorAll('.bi-ad').forEach((a) => { a.querySelectorAll('.is-fitted').forEach((e) => { e.style.fontSize = ''; e.classList.remove('is-fitted'); delete e.dataset.fit0; }); fitIO.unobserve(a); fitIO.observe(a); }));
 // the same fitting for exports: lay the ad out off screen at its real size, fit, then use that markup
 async function fitMarkup(markup, w, h) {
-  if (!/--f[dt]:/.test(markup)) return markup;
   const host = document.createElement('div'); host.style.cssText = `position:fixed;left:-100000px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
   host.innerHTML = markup; document.body.append(host); fitIO.unobserve(host.firstElementChild);
   try { await document.fonts?.ready; fitAd(host.firstElementChild); return host.innerHTML; } finally { host.remove(); }
@@ -2152,3 +2188,41 @@ function openShare(hash, handle) {
     if (e.target.closest('[data-ps-paste]')) { copy(); toast('Link copied. Paste it into your post or bio.'); }
   };
 }
+
+/* reset one template to how it ships: its texts, colours, fonts, photo settings and layout. Asked twice; undo still brings it back */
+async function resetTpl() {
+  const id = state.tpl, t = getTemplate(id); if (!t) return;
+  if (!(await ask(`Reset “${t.name}”?`, 'All your texts, colours, fonts, photo settings and moved layers in this template go back to the original.', { yes: 'Reset template' }))) return;
+  if (!(await ask('Are you sure?', 'This is the last check. You can still bring your changes back with Undo.', { yes: 'Yes, reset it' }))) return;
+  histFlush(); delete state.styles[id]; delete state.fields[id]; delete state.pal[id]; picked = null;
+  save(); histFlush(); drawEditor(); click('ok'); toast('Template reset to the original.');
+}
+
+/* add a text: a new layer with placeholder words that can be typed over, moved, sized and coloured like the template's own */
+document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-add-text]')) {
+    const id = state.tpl, st = styleOf(id); fieldMap(id); const addt = (st.addt ||= []);
+    let n = 1; while (addt.includes('added-' + n)) n++;
+    const k = 'added-' + n; addt.push(k); (state.fields[id] ||= {})[k] = 'Lorem ipsum';
+    picked = (fmCount[id] ?? 0) + addt.length - 1; save(); histTrack(); drawEditor(); click('ok');
+    requestAnimationFrame(() => { const i = $(`[data-k="${k}"]`); if (i) { i.focus({ preventScroll: false }); i.select(); } });
+    return;
+  }
+  const del = e.target.closest('[data-addt-del]'); if (!del) return;
+  if (!(await ask('Delete this text?', 'The added text is removed from this template.', { yes: 'Delete' }))) return;
+  const id = state.tpl, st = styleOf(id), k = del.dataset.addtDel, j = (st.addt || []).indexOf(k); if (j < 0) return;
+  const gone = (fmCount[id] ?? 0) + j, last = (fmCount[id] ?? 0) + st.addt.length - 1;
+  // texts after it move down one number, so their size, colour, font, place and layer settings go with them
+  const shift = (obj, pre = '') => { if (!obj) return; for (let i = gone; i <= last; i++) { const from = pre + (i + 1), to = pre + i; if (from in obj && i < last) obj[to] = obj[from]; else delete obj[to]; } };
+  shift(st.el); shift(st.nudge); const L = st.layers; if (L) { shift(L.hide, 't'); shift(L.op, 't'); if (L.order) L.order = L.order.filter((x) => x !== 't' + gone).map((x) => (/^t\d+$/.test(x) && +x.slice(1) > gone ? 't' + (+x.slice(1) - 1) : x)); }
+  st.addt.splice(j, 1); if (!st.addt.length) delete st.addt; delete (state.fields[id] || {})[k]; picked = null;
+  save(); histTrack(); drawEditor(); click('tap');
+});
+
+/* library custom size: width and height typed in pixels, applied as you type (kept between 200 and 4000) */
+document.addEventListener('input', (e) => {
+  const i = e.target.closest?.('[data-lsize]'); if (!i) return; const v = Math.round(+i.value);
+  if (!(v >= 200 && v <= 4000)) return; state.custom[i.dataset.lsize] = v; save();
+  clearTimeout(i._t); i._t = setTimeout(() => drawLibrary(true), 250);
+});
+document.addEventListener('change', (e) => { const i = e.target.closest?.('[data-lsize]'); if (!i) return; const v = Math.max(200, Math.min(4000, Math.round(+i.value) || state.custom[i.dataset.lsize])); i.value = v; state.custom[i.dataset.lsize] = v; save(); drawLibrary(true); });

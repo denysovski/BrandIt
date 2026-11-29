@@ -596,8 +596,11 @@ function nudgeBy(dx, dy) {
 $('#editor').addEventListener('input', (e) => {
   const t = e.target, st = styleOf(state.tpl);
   if (t.dataset.k) {
-    // a text can never be emptied: an empty text would leave nothing on the design to grab and move
-    if (!t.value.trim()) { const prev = (state.fields[state.tpl] || {})[t.dataset.k] ?? getTemplate(state.tpl).fields[t.dataset.k] ?? 'Lorem ipsum'; const keep = String(prev).trim() ? String(prev).slice(0, 1) : 'A'; t.value = keep; t.setSelectionRange(1, 1); t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
+    // an empty text would leave nothing on the design to grab: the field may be cleared while typing,
+    // but the design keeps its last text and the field shows a red note until something is written
+    const fld = t.closest('.field');
+    if (!t.value.trim()) { if (fld && !fld.querySelector('.f-empty')) fld.insertAdjacentHTML('beforeend', '<p class="f-empty" role="alert">This text can’t be empty. Write at least one character.</p>'); fld?.classList.add('is-empty'); return; }
+    fld?.classList.remove('is-empty');
     (state.fields[state.tpl] ||= {})[t.dataset.k] = t.value; save(); soon();
   }
   if (t.dataset.col) { st[t.dataset.col] = t.value; save(); soon(); }
@@ -2215,6 +2218,8 @@ document.addEventListener('click', async (e) => {
   // texts after it move down one number, so their size, colour, font, place and layer settings go with them
   const shift = (obj, pre = '') => { if (!obj) return; for (let i = gone; i <= last; i++) { const from = pre + (i + 1), to = pre + i; if (from in obj && i < last) obj[to] = obj[from]; else delete obj[to]; } };
   shift(st.el); shift(st.nudge); const L = st.layers; if (L) { shift(L.hide, 't'); shift(L.op, 't'); if (L.order) L.order = L.order.filter((x) => x !== 't' + gone).map((x) => (/^t\d+$/.test(x) && +x.slice(1) > gone ? 't' + (+x.slice(1) - 1) : x)); }
+  const fld = del.closest('.field'), cvP = $(`[data-canvas] [data-n="${gone}"]`);
+  if (fxOn()) { if (fld) { fld.style.height = fld.offsetHeight + 'px'; fld.classList.add('f-out'); } cvP?.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], { duration: 260, fill: 'forwards' }); await new Promise((r) => setTimeout(r, 320)); }
   st.addt.splice(j, 1); if (!st.addt.length) delete st.addt; delete (state.fields[id] || {})[k]; picked = null;
   save(); histTrack(); drawEditor(); click('tap');
 });

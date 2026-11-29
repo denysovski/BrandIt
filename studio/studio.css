@@ -1322,3 +1322,19 @@ html { scrollbar-gutter: auto; }
 .tbar.on { opacity: 1; pointer-events: auto; }
 .tbar:hover, .tbar.drag { width: 5px; margin-left: -1px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
 @media (hover: none) { .tbar { display: none; } }
+
+/* profile: Projects window. Three at first with no scrollbar, View more opens the rest and lets it scroll. */
+.pm-body:has(.pm-proj) { overflow: visible; margin-right: 0; padding-right: 0; }
+.pm-body:not(.is-capped):has(.pm-proj) { overflow-y: auto; }
+.pm-grid.pm-proj { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; margin: -4px; }
+@media (max-width: 520px) { .pm-grid.pm-proj { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pm-body.is-capped .pm-extra { display: none; }
+.pm-extra.pm-show { animation: pm-in .45s cubic-bezier(.22,1,.36,1) backwards; animation-delay: calc(min(var(--i, 0), 12) * 40ms); }
+.pm-proj .ad { aspect-ratio: 4 / 5; width: 100%; }
+.pm-cover { position: relative; background: var(--soft); }
+.pm-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pm-empty { display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 7%, var(--bg)); }
+.pm-empty b { font-size: clamp(28px, 6vw, 44px); font-weight: 500; color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.pm-proj span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-viewmore { justify-self: center; margin-top: 16px; height: 40px; }
+.pm-body:has(.pm-proj) { display: grid; align-content: start; }

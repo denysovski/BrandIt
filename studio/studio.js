@@ -727,7 +727,7 @@ $('[data-pe]').addEventListener('click', (e) => {
 });
 $('[data-pe-name]').addEventListener('input', (e) => { if (peDraft) { peDraft.name = e.target.value; if (!peDraft.pic) peAv(); } });
 $('[data-pe-name]').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('[data-pe-save]').click(); } });
-$('[data-pe-file]').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !peDraft) return; peDraft.pic = await shrink(await readFile(f), 240); peAv(); };
+$('[data-pe-file]').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !peDraft) return; peDraft.pic = await shrink(await readFile(f), 640); peAv(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && peDraft) closeProjEdit(); });
 
 function doReset(k) {
@@ -1470,7 +1470,11 @@ function drawProfile(handle) {
   const put = () => { grid.innerHTML = html; grid.classList.remove('pf-out'); grid.classList.add('pf-anim'); clearTimeout(grid._t); grid._t = setTimeout(() => grid.classList.remove('pf-anim'), 1500); em.hidden = list.length > 0; em.textContent = empty; };
   if (grid.dataset.key === key) { if (grid.innerHTML !== html) { grid.innerHTML = html; } em.hidden = list.length > 0; em.textContent = empty; return; }
   const had = grid.dataset.key && grid.children.length; grid.dataset.key = key;
-  if (had) { grid.classList.add('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(put, 240); } else put();
+  // like the Library: grey placeholder cards first, then the designs fade in over them one by one
+  const sk = () => { if (!list.length || !fxOn()) return put(); em.hidden = true;
+    grid.innerHTML = list.slice(0, 24).map((p, i) => { const f = fmt(p.format || 'portrait'); return `<li class="sk pf-post" style="--i:${i % 12}"><div class="ad sk-ad" style="--ar:${f.w}/${f.h}"><i></i><i></i><i></i></div><span class="name"><i class="sk-l"></i></span></li>`; }).join('');
+    grid.classList.remove('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(put, 650); };
+  if (had) { grid.classList.add('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(sk, 200); } else sk();
 }
 let pfWho = null, pfOwn = true;
 let pfFileFor = null;
@@ -1805,10 +1809,12 @@ function openPfList(kind) {
     const ids = own ? [...new Set([...state.projects.flatMap((p) => p.posts.map((x) => x.tpl)), ...pf.published.map((x) => x.tpl)])] : [...new Set([...who.posts.map((p) => p.tpl), ...templates.filter((t, i) => hashStr(who.handle + t.id) % 9 === 0).map((t) => t.id)])].slice(0, 24);
     html = ids.length ? `<ol class="pm-grid">${ids.map((id, i) => `<li style="--i:${i}"><button type="button" data-pm-tpl="${id}">${postAd({ tpl: id, by: own ? null : who.handle })}<span class="pb-name">${esc(getTemplate(id)?.name || id)}<em class="tcat">${esc(getTemplate(id)?.cat || '')}</em></span></button></li>`).join('')}</ol>` : '<p class="pm-more">Save a design to a project and it shows up here.</p>';
   } else if (kind === 'Projects') {
-    const list = own ? state.projects.map((p) => ({ id: p.id, name: p.name, n: p.posts.length, first: p.posts[0] })) : Array.from({ length: who.projects }, (_, i) => { const t = who.posts[i % who.posts.length]; return { name: ['Spring drop', 'Launch week', 'Studio diary', 'Client work', 'Type tests', 'Run club', 'Summer series', 'Open day', 'Workshop', 'Catalogue', 'Behind the scenes', 'New season', 'Talks', 'Archive'][(hashStr(who.handle) + i) % 14], n: 3 + (hashStr(who.handle + i) % 9), first: t }; });
-    html = list.length ? `<ol class="pm-grid">${list.map((p, i) => `<li style="--i:${i}"><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${p.first ? postAd(p.first) : '<div class="ad pm-empty"></div>'}<span>${esc(p.name)} · ${p.n} ${p.n === 1 ? 'post' : 'posts'}</span></button></li>`).join('')}</ol>` : '<p class="pm-more">No projects yet.</p>';
+    const list = own ? state.projects.map((p) => ({ id: p.id, name: p.name, n: p.posts.length, first: p.posts[0], pic: p.pic })) : Array.from({ length: who.projects }, (_, i) => { const t = who.posts[i % who.posts.length]; return { name: ['Spring drop', 'Launch week', 'Studio diary', 'Client work', 'Type tests', 'Run club', 'Summer series', 'Open day', 'Workshop', 'Catalogue', 'Behind the scenes', 'New season', 'Talks', 'Archive'][(hashStr(who.handle) + i) % 14], n: 3 + (hashStr(who.handle + i) % 9), first: t }; });
+    // the project's own picture first, then its first post, then its initial
+    const cov = (p) => p.pic ? `<div class="ad pm-cover"><img src="${esc(p.pic)}" alt=""></div>` : p.first ? postAd(p.first) : `<div class="ad pm-empty"><b>${esc((p.name || 'P').trim().charAt(0).toUpperCase())}</b></div>`;
+    html = list.length ? `<ol class="pm-grid pm-proj${list.length > 3 ? ' is-capped' : ''}">${list.map((p, i) => `<li style="--i:${i}"${i > 2 ? ' class="pm-extra"' : ''}><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${cov(p)}<span>${esc(p.name)} · ${p.n} ${p.n === 1 ? 'post' : 'posts'}</span></button></li>`).join('')}</ol>${list.length > 3 ? `<button type="button" class="btn btn--line pm-viewmore" data-pm-more>View more (${list.length - 3})</button>` : ''}` : '<p class="pm-more">No projects yet.</p>';
   }
-  $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0;
+  $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0; body.classList.toggle('is-capped', kind === 'Projects' && !!body.querySelector('.pm-viewmore'));
   modal.hidden = false; modal.getBoundingClientRect(); modal.classList.add('open');
 }
 function closePfList() { const m = $('[data-pf-modal]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 240); }
@@ -1816,6 +1822,7 @@ $('[data-pf-modal]').addEventListener('click', (e) => {
   const m = $('[data-pf-modal]');
   if (e.target === m || e.target.closest('[data-pm-close]')) return closePfList();
   if (e.target.closest('[data-pm-go]')) { closePfList(); return; }
+  const vm = e.target.closest('[data-pm-more]'); if (vm) { const body = $('[data-pm-body]'); body.classList.remove('is-capped'); body.querySelectorAll('.pm-extra').forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('pm-show'); }); vm.remove(); return; }
   const fo = e.target.closest('[data-pm-follow]'); if (fo) { const pf = prof(), h = fo.dataset.pmFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); fo.textContent = i < 0 ? 'Following' : 'Follow'; fo.classList.toggle('btn--line', i < 0); drawProfileStats(); return; }
   const tp = e.target.closest('[data-pm-tpl]'); if (tp) { closePfList(); location.hash = '/editor/' + tp.dataset.pmTpl; return; }
   const pr = e.target.closest('[data-pm-proj]'); if (pr) { closePfList(); state.project = pr.dataset.pmProj; save(); location.hash = '/projects'; }

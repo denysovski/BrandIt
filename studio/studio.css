@@ -1380,3 +1380,63 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .pf-cover-links a:hover, .pf-cover-links a:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 20px rgb(0 0 0 / .24); }
 .pf-cover-links svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 600px) { .pf-cover-links { left: 12px; bottom: 12px; } .pf-cover-links a { width: 32px; height: 32px; } }
+
+/* the line about you: same box while reading and while editing */
+.pf-bio { align-items: flex-start; }
+.pf-bio-t { white-space: pre-line; text-align: center; line-height: 1.45; }
+.pf-bio-in { display: block; box-sizing: border-box; max-width: 78vw; resize: none; overflow: hidden; border: 0; margin: 0 0 0 -6px; padding: 2px 6px; font: inherit; line-height: 1.45; color: var(--ink); text-align: center; background: var(--soft); border-radius: 8px; outline: 0;
+  box-shadow: 0 0 0 1px var(--line); animation: bio-focus .28s cubic-bezier(.22,1,.36,1); }
+.pf-bio-in:focus { box-shadow: 0 0 0 2px var(--ink); }
+.pf-bio-in::placeholder { color: var(--muted); }
+@keyframes bio-focus { from { background: transparent; box-shadow: 0 0 0 0 var(--ink); } }
+:root .pf-bio.bio-on .pf-bio-edit { display: grid; }
+.pf-bio-edit.is-check { color: var(--bg); background: var(--ink); animation: chk-in .25s cubic-bezier(.22,1.3,.36,1); }
+.pf-bio-edit.is-check:hover { color: var(--bg); background: var(--ink); opacity: .85; }
+@keyframes chk-in { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pf-bio-in, .pf-bio-edit.is-check { animation: none; } }
+
+/* saved bubble, bottom right */
+.bubbles { position: fixed; right: 20px; bottom: 20px; z-index: 300; display: grid; gap: 8px; justify-items: end; pointer-events: none; }
+.bubble { display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 12px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 13.5px; box-shadow: 0 14px 34px rgb(0 0 0 / .22);
+  opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .3s, transform .4s cubic-bezier(.22,1,.36,1); }
+.bubble.in { opacity: 1; transform: none; }
+.bubble.out { opacity: 0; transform: translateY(8px) scale(.98); transition-duration: .25s; }
+.bubble i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #2fbf71; color: #fff; }
+.bubble svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 600px) { .bubbles { left: 12px; right: 12px; bottom: 90px; justify-items: center; } }
+/* profile grids use the Library's swap: no separate keyframes */
+:root .grid.pf-grid { transition: none; }
+:root .pf-grid .pf-post, :root .pf-grid.pf-anim .pf-post { animation: none; }
+:root .pf-bio .pf-bio-in { font-size: 15px; line-height: 1.45; font-family: inherit; letter-spacing: inherit; }
+
+/* notices, bottom right: compact, inverse of the page, an icon instead of a pulsing dot */
+:root .toast, :root[data-theme="dark"] .toast { width: auto; max-width: min(380px, calc(100vw - 32px)); gap: 10px; padding: 10px 8px 10px 12px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 14px 34px rgb(0 0 0 / .22), 0 0 0 1px color-mix(in srgb, var(--bg) 8%, transparent); }
+:root .toast p { font-size: 13.5px; font-weight: 450; line-height: 1.35; }
+.toast-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--bg) 16%, transparent); color: var(--bg); }
+.toast-ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.toast-ic.ok { background: #2fbf71; color: #fff; }
+.toast-ic.busy { background: none; border: 2px solid color-mix(in srgb, var(--bg) 25%, transparent); border-top-color: var(--bg); animation: toast-spin .8s linear infinite; }
+@keyframes toast-spin { to { transform: rotate(360deg); } }
+:root .toast button { width: 28px; height: 28px; color: color-mix(in srgb, var(--bg) 60%, transparent); font-size: 18px; }
+:root .toast button:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); color: var(--bg); }
+:root .toast-bar { height: 2px; background: color-mix(in srgb, var(--bg) 30%, transparent); }
+.toast-dot { display: none; }
+@media (prefers-reduced-motion: reduce) { .toast-ic.busy { animation: none; } }
+
+/* brands: nothing saved yet */
+.brand-start { display: grid; gap: 22px; padding: 8px var(--m) 120px; max-width: 1100px; animation: rise .6s cubic-bezier(.16,1,.3,1) both; }
+.brand-start[hidden] { display: none; }
+.brand-start > .btn { justify-self: start; }
+.bs-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .bs-grid { grid-template-columns: 1fr; } }
+.bs-grid > li { animation: pm-in .5s cubic-bezier(.22,1,.36,1) backwards; animation-delay: calc(var(--i) * 60ms + 80ms); }
+.bs-card { display: grid; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.bs-art { position: relative; display: grid; align-content: space-between; aspect-ratio: 4 / 3; padding: 18px; border-radius: 14px; background: var(--sbg); color: var(--sink); overflow: hidden; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 10%, transparent); transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.bs-art b { font-size: clamp(24px, 2.6vw, 34px); font-weight: 600; letter-spacing: -.03em; line-height: 1; }
+.bs-art em { font-style: normal; font-size: 12px; opacity: .65; }
+.bs-art i { position: absolute; right: 18px; bottom: 18px; width: 34px; height: 34px; border-radius: 50%; background: var(--ac); }
+.bs-card:hover .bs-art, .bs-card:focus-visible .bs-art { transform: translateY(-3px); }
+.bs-card:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 14px; }
+.bs-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 500; }
+.bs-dots { display: flex; gap: 6px; } .bs-dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent); }
+.bs-art { aspect-ratio: 16 / 10; }

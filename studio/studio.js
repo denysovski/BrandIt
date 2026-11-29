@@ -16,14 +16,16 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const readFile = (file, as = 'dataURL') => new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; as === 'buffer' ? fr.readAsArrayBuffer(file) : fr.readAsDataURL(file); });
 
 /* ---------------- sounds: short synthesised clicks, off with the speaker toggle ---------------- */
-let actx = null;
+let actx = null, actxOut = null;
+// every studio sound goes through one quiet master, so clicks stay soft
+const sfxOut = () => { if (!actxOut) { actxOut = actx.createGain(); actxOut.gain.value = .38; actxOut.connect(actx.destination); } return actxOut; };
 function pop() {
   if (state?.muted) return;
   try {
     actx ||= new (window.AudioContext || window.webkitAudioContext)();
     const t = actx.currentTime;
     // two soft bubble pops, the second a little higher
-    [[0, 520, 1250], [0.075, 760, 1700]].forEach(([d, f0, f1]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t + d); o.frequency.exponentialRampToValueAtTime(f1, t + d + 0.05); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.18, t + d + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.11); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + 0.13); });
+    [[0, 520, 1250], [0.075, 760, 1700]].forEach(([d, f0, f1]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t + d); o.frequency.exponentialRampToValueAtTime(f1, t + d + 0.05); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.18, t + d + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.11); o.connect(g).connect(sfxOut()); o.start(t + d); o.stop(t + d + 0.13); });
   } catch { /* audio blocked */ }
 }
 function click(kind = 'tap') {
@@ -35,8 +37,8 @@ function click(kind = 'tap') {
     o.type = kind === 'ok' ? 'sine' : 'square'; o.frequency.setValueAtTime(p[0], t); o.frequency.exponentialRampToValueAtTime(p[0] * 0.5, t + p[1]);
     f.type = 'bandpass'; f.frequency.value = p[0]; f.Q.value = 1.4;
     g.gain.setValueAtTime(p[2], t); g.gain.exponentialRampToValueAtTime(0.0001, t + p[1]);
-    o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + p[1] + 0.02);
-    if (kind === 'nav') { const n = actx.createBufferSource(), b = actx.createBuffer(1, 800, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; const ng = actx.createGain(); ng.gain.value = 0.08; n.buffer = b; n.connect(ng).connect(actx.destination); n.start(t); }
+    o.connect(f).connect(g).connect(sfxOut()); o.start(t); o.stop(t + p[1] + 0.02);
+    if (kind === 'nav') { const n = actx.createBufferSource(), b = actx.createBuffer(1, 800, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; const ng = actx.createGain(); ng.gain.value = 0.08; n.buffer = b; n.connect(ng).connect(sfxOut()); n.start(t); }
   } catch { /* audio blocked */ }
 }
 
@@ -119,7 +121,20 @@ function save() {
 }
 addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) saveNow(); });
-const brand = () => state.brands.find((b) => b.id === state.brand) || state.brands[0];
+// with no brand saved the studio still renders, with a neutral stand-in that is never stored
+const NO_BRAND = newBrand({ id: 'none', name: 'set.', short: 'SE' });
+const brand = () => state.brands.find((b) => b.id === state.brand) || state.brands[0] || NO_BRAND;
+// starting points for a new brand, picked three at a time when there is none
+const BRAND_STARTERS = [
+  { name: 'north.', short: 'NO', handle: '@north.studio', url: 'north.studio', place: 'Oslo', colors: { bg: '#0b0b0b', ink: '#ffffff', accent: '#e8401c', g1: '#e8401c', g2: '#0b0b0b' } },
+  { name: 'Fieldhouse', short: 'FH', handle: '@fieldhouse', url: 'fieldhouse.co', place: 'Copenhagen', colors: { bg: '#efe9de', ink: '#1d1b17', accent: '#2f5d3a', g1: '#2f5d3a', g2: '#efe9de' } },
+  { name: 'Pulse Lab', short: 'PL', handle: '@pulselab', url: 'pulselab.io', place: 'Berlin', colors: { bg: '#0d0f2b', ink: '#f3f4ff', accent: '#5b6cff', g1: '#5b6cff', g2: '#ff5fa2' } },
+  { name: 'Citrus', short: 'CI', handle: '@citrus.shop', url: 'citrus.shop', place: 'Lisbon', colors: { bg: '#fff6e5', ink: '#1a1a1a', accent: '#ff7a00', g1: '#ffb800', g2: '#ff7a00' } },
+  { name: 'Moss & Stone', short: 'MS', handle: '@mossandstone', url: 'mossandstone.com', place: 'Edinburgh', colors: { bg: '#20261f', ink: '#e9e6dc', accent: '#b9c48a', g1: '#b9c48a', g2: '#20261f' } },
+  { name: 'Volt', short: 'VO', handle: '@volt.run', url: 'volt.run', place: 'Prague', colors: { bg: '#111111', ink: '#ffffff', accent: '#c6f432', g1: '#c6f432', g2: '#111111' } },
+  { name: 'Blush Studio', short: 'BS', handle: '@blush.studio', url: 'blush.studio', place: 'Paris', colors: { bg: '#f7e8e4', ink: '#2b1a1a', accent: '#d9475b', g1: '#d9475b', g2: '#f7e8e4' } },
+  { name: 'Harbour', short: 'HA', handle: '@harbour', url: 'harbour.travel', place: 'Rotterdam', colors: { bg: '#f2f5f7', ink: '#0e2233', accent: '#0a6fb5', g1: '#0a6fb5', g2: '#7cc4f0' } },
+];
 const brandForRender = () => { const b = brand(); return { ...b, logo: b.useLogo ? b.logo || DEFAULT_MARK : '' }; };
 
 /* ---------------- custom fonts ---------------- */
@@ -166,7 +181,7 @@ const ad = (id, { format, palette, image: im, fields, style, full } = {}) => {
 
 /* ---------------- top bar: brand switcher and account ---------------- */
 function drawTop() {
-  dd('brand', [...state.brands.map((b) => ({ value: b.id, label: b.name, swatch: `linear-gradient(135deg,${b.colors.bg} 50%,${b.colors.accent} 50%)` })), { value: '+', label: '+ New brand' }], state.brand || state.brands[0].id, (v) => {
+  dd('brand', [...state.brands.map((b) => ({ value: b.id, label: b.name, swatch: `linear-gradient(135deg,${b.colors.bg} 50%,${b.colors.accent} 50%)` })), { value: '+', label: '+ New brand' }], state.brand || state.brands[0]?.id || '+', (v) => {
     if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR' }); state.brands.push(b); state.brand = b.id; save(); location.hash = '/brands'; drawTop(); show(); return; }
     state.brand = v; save(); click('ok'); drawTop(); show(true);
   });
@@ -807,12 +822,12 @@ function closePicker() {
 /* ---------------- Export ---------------- */
 function status(t) { if (t) toast(t); }
 // small notices in the bottom right corner: they pop in with a sound and leave after a few seconds
-function toast(text, { time = 4200 } = {}) {
+function toast(text, { time = 4200, ok = false } = {}) {
   let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
   const last = box.lastElementChild; if (last && last.dataset.text === text) return;
   const busy = /…$/.test(text);
   const el = document.createElement('div'); el.className = 'toast'; el.dataset.text = text;
-  el.innerHTML = `<i class="toast-dot${busy ? ' busy' : ''}"></i><p>${esc(text)}</p><button type="button" aria-label="Close">×</button><b class="toast-bar" style="animation-duration:${time}ms"></b>`;
+  el.innerHTML = `<i class="toast-ic${busy ? ' busy' : ok ? ' ok' : ''}">${busy ? '' : ok ? CHECK : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v5M12 7.5v.01"/></svg>'}</i><p>${esc(text)}</p><button type="button" aria-label="Close">×</button><b class="toast-bar" style="animation-duration:${time}ms"></b>`;
   box.appendChild(el); while (box.children.length > 3) box.firstElementChild.remove();
   // an "…in progress" notice is replaced by the next one
   [...box.children].forEach((x) => { if (x !== el && /…$/.test(x.dataset.text)) x.remove(); });
@@ -884,8 +899,12 @@ $('[data-sets]').addEventListener('click', (e) => { const b = e.target.closest('
 $('[data-set-grid]').addEventListener('click', (e) => { const a = e.target.closest('[data-pack-open]'); if (!a) return; const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; save(); });
 /* ---------------- Brands ---------------- */
 function drawBrands() {
+  const none = !state.brands.length, wrap = $('#brands .brands'), empty = $('[data-brand-empty]');
+  wrap.hidden = none; empty.hidden = !none;
+  if (none) { drawBrandStart(); return; }
+  delete empty.dataset.drawn;
   const b = brand();
-  $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? `<img src="${esc(x.logo)}" alt="">` : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}${state.brands.length < 2 ? '<em class="btag">Template brand</em>' : ''}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
+  $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? `<img src="${esc(x.logo)}" alt="">` : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
   const form = $('[data-kit]');
   for (const k of ['name', 'short', 'handle', 'url', 'place']) form.elements[k].value = b[k] || '';
   $('[data-kit-title]').textContent = b.name || 'Brand';
@@ -895,6 +914,22 @@ function drawBrands() {
   for (const [k, kk] of [['bfd', 'd'], ['bft', 't']]) dd(k, fontItems('Each template’s own'), b.fonts[kk] || '', (v) => { b.fonts[kk] = v; save(); drawBrands(); });
   drawKitPreview();
 }
+function drawBrandStart() {
+  const box = $('[data-brand-empty]'); if (box.dataset.drawn) return; box.dataset.drawn = '1';
+  const pick = BRAND_STARTERS.slice().sort(() => Math.random() - .5).slice(0, 3);
+  box.innerHTML = `<div class="bs-text"><p class="ps-t">No brands yet.</p><p class="ps-s">Start from one of these and change anything later, or make your own from scratch.</p></div>
+    <ul class="bs-grid">${pick.map((x, i) => `<li style="--i:${i}"><button type="button" class="bs-card" data-bstart="${BRAND_STARTERS.indexOf(x)}" style="--sbg:${x.colors.bg};--sink:${x.colors.ink};--ac:${x.colors.accent}">
+      <span class="bs-art"><b>${esc(x.name)}</b><em>${esc(x.handle)}</em><i></i></span>
+      <span class="bs-meta"><span class="bs-name">${esc(x.name)}</span><span class="bs-dots">${[x.colors.bg, x.colors.ink, x.colors.accent].map((c) => `<i style="--c:${c}"></i>`).join('')}</span></span></button></li>`).join('')}</ul>
+    <button type="button" class="btn" data-bstart="new">Create a new brand from scratch</button>`;
+}
+$('[data-brand-empty]').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-bstart]'); if (!t) return;
+  const k = t.dataset.bstart, pre = k === 'new' ? { name: 'My brand', short: 'MB' } : JSON.parse(JSON.stringify(BRAND_STARTERS[+k]));
+  const nb = newBrand(pre); state.brands.push(nb); state.brand = nb.id; save(); click('ok'); drawTop(); drawBrands();
+  const wrap = $('#brands .brands'); if (fxOn()) wrap.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+  if (k === 'new') setTimeout(() => { const n = $('[data-kit] [name=name]'); n.focus(); n.select(); }, 60);
+});
 function contrast(a, c) {
   const lum = (h) => { const x = h.match(/\w\w/g).map((v) => parseInt(v, 16) / 255).map((v) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); return .2126 * x[0] + .7152 * x[1] + .0722 * x[2]; };
   const [x, y] = [lum(a.slice(1)), lum(c.slice(1))].sort((p, q) => q - p); return (x + .05) / (y + .05);
@@ -924,7 +959,7 @@ $('[data-kit-logo]').onchange = async (e) => { const f = e.target.files[0]; if (
 $('[data-logo-remove]').onclick = async () => { const b = brand(); if (!b.logo) return; if (!(await ask('Remove the logo?', `The logo of “${b.name}” is deleted from this brand. This cannot be undone.`))) return; b.logo = ''; b.useLogo = false; save(); drawTop(); drawBrands(); };
 /* brand settings: duplicate, share, download, delete (always asked twice) */
 const closeBrandMenu = () => { $('[data-brand-menu]').hidden = true; $('[data-brand-set]').setAttribute('aria-expanded', 'false'); };
-$('[data-brand-set]').onclick = () => { const m = $('[data-brand-menu]'); m.hidden = !m.hidden; $('[data-brand-set]').setAttribute('aria-expanded', String(!m.hidden)); const one = state.brands.length < 2, del = $('[data-brand-delete]'); del.disabled = one; del.textContent = one ? 'Template brand stays. Add a brand first' : 'Delete brand'; };
+$('[data-brand-set]').onclick = () => { const m = $('[data-brand-menu]'); m.hidden = !m.hidden; $('[data-brand-set]').setAttribute('aria-expanded', String(!m.hidden)); };
 document.addEventListener('pointerdown', (e) => { if (!$('[data-brand-menu]').hidden && !e.target.closest('.kit-head .proj-set')) closeBrandMenu(); });
 $('[data-brand-dup]').onclick = () => { closeBrandMenu(); const b = brand(), c = { ...JSON.parse(JSON.stringify(b)), id: uid(), name: (b.name + ' copy').slice(0, 24) }; state.brands.push(c); state.brand = c.id; save(); click('ok'); drawTop(); drawBrands(); toast(`Made a copy: “${c.name}”.`); };
 const brandCode = (b) => JSON.stringify({ name: b.name, short: b.short, handle: b.handle || '', website: b.url || '', city: b.place || '', colours: { background: b.colors.bg, text: b.colors.ink, accent: b.colors.accent, gradient1: b.colors.g1, gradient2: b.colors.g2 }, fonts: { headline: b.fonts?.d || 'template default', text: b.fonts?.t || 'template default' }, logo: b.logo ? (b.useLogo ? 'own logo, shown' : 'own logo, hidden') : 'studio mark' }, null, 2);
@@ -942,10 +977,14 @@ $('[data-bd]').addEventListener('click', async (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-bd]').hidden) closeBd(); });
 $('[data-brand-export]').onclick = () => { closeBrandMenu(); const b = brand(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ brandit: 'brand', v: 1, brand: b }, null, 2)], { type: 'application/json' })); a.download = `${(b.name || 'brand').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.brand.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 $('[data-brand-delete]').onclick = async () => {
-  closeBrandMenu(); const b = brand();
-  if (state.brands.length < 2) { toast('Keep at least one brand. Add another before deleting this one.'); return; }
-  if (!(await ask(`Delete “${b.name}”?`, 'Its name, logo, colours and fonts are removed. Templates switch to another brand. This cannot be undone.'))) return;
-  state.brands = state.brands.filter((x) => x.id !== b.id); state.brand = state.brands[0].id; save(); drawTop(); drawBrands(); toast(`“${b.name}” deleted.`);
+  closeBrandMenu(); const b = brand(); if (b === NO_BRAND) return;
+  const last = state.brands.length < 2;
+  if (!(await ask(`Delete “${b.name}”?`, last ? 'Its name, logo, colours and fonts are removed. It is your last brand, so templates fall back to a neutral look until you add one. This cannot be undone.' : 'Its name, logo, colours and fonts are removed. Templates switch to another brand. This cannot be undone.'))) return;
+  const li = $(`[data-brand-list] [data-bid="${b.id}"]`)?.closest('li');
+  if (last && fxOn()) { const wrap = $('#brands .brands'); await wrap.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px)' }], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished; }
+  else await flipOut(li);
+  state.brands = state.brands.filter((x) => x.id !== b.id); state.brand = state.brands[0]?.id || ''; save(); drawTop(); drawBrands();
+  $('#brands .brands').getAnimations().forEach((a) => a.cancel()); bubble(`“${b.name}” deleted.`);
 };
 
 
@@ -1078,8 +1117,8 @@ async function start(email, quiet) {
   if (!users[email]) { $('#auth').hidden = false; authMode('in'); drawOrbit(); return; }
   user = email;
   state = { ...freshState(users[email].name), ...users[email].data };
-  state.brands = (state.brands?.length ? state.brands : [newBrand()]).map((b) => ({ ...newBrand(), ...b, colors: { ...newBrand().colors, ...(b.colors || {}) }, fonts: { ...newBrand().fonts, ...(b.fonts || {}) } }));
-  state.brand ||= state.brands[0].id;
+  state.brands = (Array.isArray(state.brands) ? state.brands : [newBrand()]).map((b) => ({ ...newBrand(), ...b, colors: { ...newBrand().colors, ...(b.colors || {}) }, fonts: { ...newBrand().fonts, ...(b.fonts || {}) } }));
+  state.brand ||= state.brands[0]?.id || "";
   // brands without an uploaded logo start with the studio mark (once)
   if (!state.fontsV2) { Object.values(state.styles || {}).forEach((st) => { if (st && st.sf === 1) { delete st.fd; delete st.ft; delete st.fm; delete st.sf; } }); state.fontsV2 = true; }
   if (!state.markV1) { state.brands.forEach((b) => { if (!b.logo) b.useLogo = true; }); state.markV1 = true; }
@@ -1464,7 +1503,7 @@ function drawProfile(handle) {
   $('[data-pf-cover-btn]').hidden = !own; $('[data-pf-cover-adjust]').hidden = !hasCover;
   const av = $('[data-pf-avatar]'); av.innerHTML = avatarHtml(who) + (own ? '<span class="pf-av-btn">Change image</span>' : ''); av.disabled = !own;
   $('[data-pf-name]').textContent = who.name; $('[data-pf-handle]').textContent = '@' + who.handle;
-  const bio = $('[data-pf-bio]'); bio.classList.toggle('is-empty', own && !who.bio); bio.classList.remove('editing');
+  const bio = $('[data-pf-bio]'); bio.classList.toggle('is-empty', own && !who.bio); bio.classList.remove('bio-on');
   bio.innerHTML = `<span class="pf-bio-t" data-pf-bio-t>${esc(who.bio || (own ? 'Add a line about you' : ''))}</span>${own ? `<button type="button" class="pf-bio-edit" data-pf-bio-edit aria-label="Edit the line about you" title="Edit">${PENCIL}</button>` : ''}`;
   const following = pf.following.includes(who.handle);
   const used = own ? new Set([...state.projects.flatMap((p) => p.posts.map((x) => x.tpl)), ...pf.published.map((x) => x.tpl)]).size : who.used;
@@ -1489,14 +1528,13 @@ function drawProfile(handle) {
   else if (tab === 'saved') { list = pf.saved.map(findPost).filter(Boolean); empty = 'Designs you save with the bookmark show up here.'; }
   const grid = $('[data-pf-grid]'), key = (who.handle) + ':' + tab, html = list.map((p, i) => postCard(p, i % 12, mine)).join('');
   const em = $('[data-pf-empty]');
-  const put = () => { grid.innerHTML = html; grid.classList.remove('pf-out'); grid.classList.add('pf-anim'); clearTimeout(grid._t); grid._t = setTimeout(() => grid.classList.remove('pf-anim'), 1500); em.hidden = list.length > 0; em.textContent = empty; };
-  if (grid.dataset.key === key) { if (grid.innerHTML !== html) { grid.innerHTML = html; } em.hidden = list.length > 0; em.textContent = empty; return; }
+  const show = () => { em.hidden = list.length > 0; em.textContent = empty; };
+  if (grid.dataset.key === key) { if (grid.innerHTML !== html) { grid.innerHTML = html; } show(); return; }
   const had = grid.dataset.key && grid.children.length; grid.dataset.key = key;
-  // like the Library: grey placeholder cards first, then the designs fade in over them one by one
-  const sk = () => { if (!list.length || !fxOn()) return put(); em.hidden = true;
-    grid.innerHTML = list.slice(0, 24).map((p, i) => { const f = fmt(p.format || 'portrait'); return `<li class="sk pf-post" style="--i:${i % 12}"><div class="ad sk-ad" style="--ar:${f.w}/${f.h}"><i></i><i></i><i></i></div><span class="name"><i class="sk-l"></i></span></li>`; }).join('');
-    grid.classList.remove('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(put, 650); };
-  if (had) { grid.classList.add('pf-out'); clearTimeout(grid._o); grid._o = setTimeout(sk, 200); } else sk();
+  // exactly the Library's filter: cards fade down and out, the new ones come up one after another
+  if (!fxOn()) { grid.innerHTML = html; show(); return; }
+  grid.classList.add('is-swapping'); clearTimeout(grid._o);
+  grid._o = setTimeout(() => { grid.innerHTML = html; show(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, had ? 220 : 0);
 }
 let pfWho = null, pfOwn = true;
 let pfFileFor = null;
@@ -1582,26 +1620,44 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-pf-setti
 
 /* the line about you: edited only after pressing the pencil */
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+// The line about you: the pencil turns into a check, the text becomes a field of the same size, so nothing on the page moves.
+// Enter starts a new line; the check (or Ctrl+Enter, or clicking away) saves; Escape cancels.
 function editBio() {
-  const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'); if (!t || bio.classList.contains('editing')) return;
-  bio.classList.add('editing'); bio.dataset.before = prof().bio || '';
-  if (bio.classList.contains('is-empty')) t.textContent = '';
-  t.contentEditable = 'plaintext-only'; t.focus();
-  const r = document.createRange(); r.selectNodeContents(t); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'), btn = $('[data-pf-bio-edit]'); if (!t || bio.classList.contains('bio-on')) return;
+  const w = Math.max(t.getBoundingClientRect().width, 160), h = t.getBoundingClientRect().height;
+  const ta = document.createElement('textarea'); ta.className = 'pf-bio-t pf-bio-in'; ta.dataset.pfBioT = ''; ta.maxLength = 160; ta.rows = 1;
+  ta.value = prof().bio || ''; ta.placeholder = 'Add a line about you'; ta.setAttribute('aria-label', 'A line about you');
+  ta.style.width = w + 'px'; ta.style.minHeight = h + 'px';
+  bio.classList.add('bio-on'); bio.dataset.before = prof().bio || ''; t.replaceWith(ta);
+  btn.innerHTML = CHECK; btn.setAttribute('aria-label', 'Save the line about you'); btn.title = 'Save'; btn.classList.add('is-check');
+  const cx = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(t); cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const maxW = Math.min(innerWidth * .78, parseFloat(cs.fontSize) * 30);
+  // the field widens with the longest line (up to the usual width of the text), then wraps
+  const grow = () => { const lw = Math.max(...ta.value.split('\n').map((l) => cx.measureText(l).width)) + 16; ta.style.width = Math.round(Math.min(maxW, Math.max(w, lw))) + 'px'; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }; grow(); ta.addEventListener('input', grow);
+  const sy = scrollY; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); if (scrollY !== sy) scrollTo(0, sy);
 }
 function endBio(keep) {
-  const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'); if (!t || !bio.classList.contains('editing')) return;
-  t.contentEditable = 'false';
-  if (keep) { prof().bio = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 160); save(); click('ok'); } else prof().bio = bio.dataset.before || '';
+  const bio = $('[data-pf-bio]'), ta = $('.pf-bio-in'); if (!ta || !bio.classList.contains('bio-on')) return;
+  bio.classList.remove('bio-on');
+  if (keep) {
+    const v = ta.value.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').split('\n').map((l) => l.trim()).join('\n').trim().slice(0, 160);
+    const changed = v !== (bio.dataset.before || ''); prof().bio = v;
+    if (changed) { save(); click('ok'); bubble('Your changes were saved.'); }
+  } else prof().bio = bio.dataset.before || '';
   drawProfile();
 }
-document.addEventListener('click', (e) => { if (e.target.closest('[data-pf-bio-edit]')) { e.preventDefault(); editBio(); } });
-document.addEventListener('focusout', (e) => { if (e.target.matches?.('[data-pf-bio-t]') && $('[data-pf-bio]').classList.contains('editing')) endBio(true); });
+document.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-pf-bio-edit].is-check')) e.preventDefault(); }); // keep focus, so the click saves once
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-pf-bio-edit]'); if (!b) return; e.preventDefault(); if (b.classList.contains('is-check')) endBio(true); else editBio(); });
+document.addEventListener('focusout', (e) => { if (e.target.matches?.('.pf-bio-in')) setTimeout(() => { if (document.activeElement !== e.target) endBio(true); }, 0); });
 document.addEventListener('keydown', (e) => {
-  if (!e.target.matches?.('[data-pf-bio-t]')) return;
-  if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  if (!e.target.matches?.('.pf-bio-in')) return;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); endBio(true); }
   if (e.key === 'Escape') { e.preventDefault(); endBio(false); }
 });
+
+/* saved moments use the same notice, with a check */
+function bubble(msg) { toast(msg, { ok: true, time: 3000 }); }
 
 /* cover: choose a picture, then place it (drag, arrow keys, sliders) before it is saved */
 function placeCover(img, pos = {}) {
@@ -1800,7 +1856,7 @@ function likeSound() {
   if (state?.muted) return;
   try {
     actx ||= new (window.AudioContext || window.webkitAudioContext)();
-    const t = actx.currentTime, out = actx.createGain(); out.gain.value = .16; out.connect(actx.destination);
+    const t = actx.currentTime, out = actx.createGain(); out.gain.value = .16; out.connect(sfxOut());
     const note = (f0, f1, at, len, type = 'sine', vol = 1) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len * .7); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(vol, t + at + .008); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + len + .02); };
     const v = Math.floor(Math.random() * 3);
     if (v === 0) { note(740, 760, 0, .09); note(1110, 1140, .07, .14); }                     // two quick rising notes

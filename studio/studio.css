@@ -1338,3 +1338,15 @@ html { scrollbar-gutter: auto; }
 .pm-proj span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-viewmore { justify-self: center; margin-top: 16px; height: 40px; }
 .pm-body:has(.pm-proj) { display: grid; align-content: start; }
+
+/* likes keep their orange on hover; save keeps the text colour; nothing turns dark on hover */
+:root .pf-like:hover, :root .pf-like:focus-visible { color: inherit; }
+:root .pf-like[aria-pressed="true"], :root .pf-like[aria-pressed="true"]:hover, :root .pf-like[aria-pressed="true"]:focus-visible,
+:root .pf-like[aria-pressed="true"] em, :root .pf-like[aria-pressed="true"]:hover em { color: #ff6a1a; }
+:root .pf-ic[data-pf-save], :root .pf-ic[data-pf-save]:hover, :root .pf-ic[data-pf-save]:focus-visible { color: var(--ink); }
+
+/* user name: a line draws in under it on hover, quick both ways */
+:root a.pf-by:hover span { text-decoration: none; }
+.pf-by span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; padding-bottom: 1px; transition: background-size .22s cubic-bezier(.22,1,.36,1); }
+a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
+@media (prefers-reduced-motion: reduce) { .pf-by span { transition: none; } }

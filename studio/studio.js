@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=40';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=42';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -57,8 +57,10 @@ const slotImgs = {};
 let pool = [], ownPool = false;
 // Built-in showcase photos (shipped with the site) are used until the user loads their own folder.
 let builtin = null;
+let minePool = [];
+async function loadMine() { try { const list = await (await fetch('photos/mine/manifest.json')).json(); minePool = list.map((n) => new URL('photos/mine/' + n, location.href).href); } catch { minePool = []; } return minePool; }
 async function builtinPool() { if (builtin) return builtin; try { const list = await (await fetch('photos/manifest.json')).json(); builtin = list.map((n) => new URL('photos/' + n, location.href).href); } catch { builtin = []; } return builtin; }
-const shuf = { photo: {}, slots: {}, pal: {}, font: {} };
+const shuf = { photo: {}, slots: {}, pal: {}, font: {}, fx: {} };
 // fonts that hold up in every layout; a poster gets a headline font and a text font, never more than two
 const HEAD_FONTS = ['tight', 'grotesk', 'space', 'manrope', 'sora', 'figtree', 'onest', 'bricolage', 'schibsted', 'familjen', 'redhat', 'lexend', 'garamond', 'fraunces', 'dmserif', 'young'];
 const TEXT_FONTS = ['grotesk', 'tight', 'manrope', 'figtree', 'onest', 'schibsted', 'space', 'redhat', 'dmmono'];
@@ -68,15 +70,19 @@ async function poolSave(list) { const db = await idb(); return new Promise((res,
 const lum = (h) => { const m = String(h).match(/^#?([0-9a-f]{6})/i); if (!m) return .5; const n = parseInt(m[1], 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 function reshuffle() {
-  shuf.photo = {}; shuf.slots = {}; shuf.pal = {}; shuf.font = {};
+  shuf.photo = {}; shuf.slots = {}; shuf.pal = {}; shuf.font = {}; shuf.fx = {};
   if (state.shuffle === false) return;
   const bag = [...pool].sort(() => Math.random() - .5); let k = 0;
   const next = () => (bag.length ? bag[k++ % bag.length] : undefined);
+  // the studio's own photo set goes to the templates made for it; most of them run black and white
+  const mbag = ownPool ? [] : [...minePool].sort(() => Math.random() - .5); let mk = 0;
+  const nextMine = () => mbag[mk++ % mbag.length];
   // palettes with light text stay readable over photos; all palettes are fine on flat backgrounds
   const lightInk = Object.keys(palettes).filter((p) => lum(palettes[p].ink) > .7);
   const any = Object.keys(palettes);
   for (const t of templates) {
-    if (pool.length) { shuf.photo[t.id] = next(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => next()); }
+    if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); shuf.fx[t.id] = { sat: Math.random() < .78 ? 0 : 1 }; }
+    else if (pool.length) { shuf.photo[t.id] = next(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => next()); }
     const photo = !!(t.art || t.photo || t.slots);
     shuf.pal[t.id] = Math.random() < .4 ? 'own' : pick(photo ? lightInk : any);
   }
@@ -99,6 +105,7 @@ const styleFor = (id) => {
   const st = state.styles[id] || {}, bf = (state.brands.find((b) => b.id === state.brand) || state.brands[0])?.fonts || {};
   const out = st.fd || st.ft || st.fm ? { ...st } : { ...baseFonts(id), ...st };
   if (bf.d && !st.fdOwn) out.fd = bf.d; if (bf.t && !st.ftOwn) out.ft = bf.t;
+  if (!st.photoFx && shuf.fx[id] && !image) out.photoFx = shuf.fx[id];
   return out;
 };
 
@@ -181,7 +188,7 @@ const palObj = (k) => (typeof k === 'string' && k.startsWith('my:') ? (state.myP
 const palSwatch = (k) => { const p = k === 'brand' ? brand().colors : typeof k === 'string' && k.startsWith('my:') ? palObj(k) : palettes[k]; return p ? `linear-gradient(135deg,${p.bg} 50%,${p.accent} 50%)` : 'conic-gradient(#e8401c,#1f3fe0,#c6f432,#e8401c)'; };
 const styleOf = (id) => (state.styles[id] ||= {});
 // small WebP copies of the built-in photos for previews; the editor and exports use the full photo
-const thumbOf = (u) => (typeof u === 'string' && /\/photos\/photo-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/(photo-\d+)\.jpg$/, '/photos/thumb/$1.webp') : u);
+const thumbOf = (u) => (typeof u !== 'string' ? u : /\/photos\/photo-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/(photo-\d+)\.jpg$/, '/photos/thumb/$1.webp') : /\/photos\/mine\/mine-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/mine\/(mine-\d+)\.jpg$/, '/photos/mine/thumb/$1.webp') : u);
 const ad = (id, { format, palette, image: im, fields, style, full } = {}) => {
   const f = fmt(format), t = full ? (u) => u : thumbOf;
   return `<div class="ad" style="--ar:${f.w}/${f.h}">${render(id, { palette: palObj(palette ?? palFor(id)), style: style ?? styleFor(id), fields: fields || state.fields[id] || {}, brand: brandForRender(), image: im ?? t(photoFor(id)), images: slotsFor(id).map(t) })}</div>`;
@@ -222,8 +229,11 @@ addEventListener('hashchange', () => show());
 document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === location.hash) { e.preventDefault(); show(); } });
 
 /* ---------------- Library ---------------- */
-function drawLibrary(animate, skeleton) {
-  $('[data-cats]').innerHTML = ['All', ...categories].map((c) => `<button type="button" class="chip" data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`).join('');
+function drawLibrary(animate, skeleton) { mobileNote();
+  // on small screens only All, Minimal and Gradient show; the dots open the rest as a grid
+  const catBtn = (c, k) => `<button type="button" class="chip${k > 2 ? ' cat-x' : ''}" data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
+  const cats = ['All', ...categories], catsEl = $('[data-cats]'), wasOpen = catsEl.classList.contains('open');
+  catsEl.innerHTML = cats.slice(0, 3).map(catBtn).join('') + `<button type="button" class="chip cat-more" data-cat-more aria-expanded="${wasOpen}" aria-label="More styles" title="More styles"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` + cats.slice(3).map((c, k) => catBtn(c, k + 3)).join('');
   dd('lib-format', formatItems(), state.libFormat, (v) => { state.libFormat = v; save(); drawLibrary(true); });
   dd('lib-pal', [{ value: 'own', label: 'Each its own' }, ...palList().slice(1).map(([k, l]) => ({ value: k, label: l, swatch: palSwatch(k) }))], state.libPal, (v) => { state.libPal = v; save(); drawLibrary(true); });
   $('[data-sc-note]').textContent ||= ownPool ? `${pool.length} of your photos · shuffled on every refresh` : '';
@@ -260,7 +270,7 @@ $('[data-lib-grid]').addEventListener('click', (e) => {
   const st = state.styles[id] ||= {}; if (!st.fd && !st.ft && !st.fm) Object.assign(st, baseFonts(id)); st.sf = 2;
   save();
 });
-$('[data-cats]').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
+$('[data-cats]').addEventListener('click', (e) => { const m = e.target.closest('[data-cat-more]'); if (m) { const box = $('[data-cats]'), on = !box.classList.contains('open'); box.classList.toggle('open', on); m.setAttribute('aria-expanded', String(on)); click('tap'); return; } const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
 
 /* ---------------- Editor ---------------- */
 const FONT_KIND = { Serif: ['serif', 'dmserif', 'young', 'gloock', 'bodoni', 'garamond', 'caslon', 'fraunces'], Mono: ['mono', 'jet', 'spacemono', 'dmmono', 'rubikmono'], Display: ['wide', 'black', 'condensed', 'unbounded', 'michroma', 'syne', 'bebas', 'oswald', 'barlow', 'shoulders', 'chakra', 'orbitron', 'monoton', 'pixel', 'dot'] };
@@ -386,7 +396,7 @@ function drawCanvas(light) {
   }
   canvas.dataset.shape = shape;
   canvas.innerHTML = `<div class="cv-tools">
-      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="Grid presets and custom spacing"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? `Grid ${gr.x}×${gr.y}` : 'Grid'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb" data-cv="hist" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg><span>History</span></button><button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear"><span>Clear guides</span></button>' : ''}` : ''}</div>
+      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="Grid presets and custom spacing"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? `Grid ${gr.x}×${gr.y}` : 'Grid'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb" data-cv="hist" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg><span>History</span></button><button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear" title="Clear guides" aria-label="Clear guides"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear guides</span></button>' : ''}` : ''}</div>
       <div class="cv-r"><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button></div></div>
     <div class="cv-scroll" style="height:${H1 + 44 + 8}px"><div class="cv-wrap" style="--R:22px">
       ${R ? `<div class="ruler x" data-ruler="h" style="width:${W}px">${rulerHtml('x', W, f.w)}</div><div class="ruler y" data-ruler="v" style="height:${H}px">${rulerHtml('y', H, f.h)}</div><i class="ruler-c"></i>` : ''}
@@ -692,7 +702,7 @@ function flipOut(li) {
 }
 
 /* ---------------- Projects: save designs, order them, number them ---------------- */
-const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify(state.styles[state.tpl] || {})), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
+const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify({ ...(!image && shuf.fx[state.tpl] ? { photoFx: shuf.fx[state.tpl] } : {}), ...(state.styles[state.tpl] || {}) })), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
 function savePost() {
   if (!state.projects.length) { const n = { id: uid(), name: 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; }
   const pr = projectOf(state.project) || state.projects[0]; state.project = pr.id;
@@ -1171,7 +1181,7 @@ async function start(email, quiet) {
   histLoad();
   state.userFonts.forEach((f) => { fetch(f.data).then((r) => r.arrayBuffer()).then((buf) => document.fonts.add(new FontFace(f.name, buf))).catch(() => {}); });
   document.documentElement.classList.toggle('no-fx', state.fx === false);
-  pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); reshuffle();
+  pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); await loadMine(); reshuffle();
   const go = () => { $('#auth').hidden = true; $('#app').hidden = false; $('[data-dock]').hidden = false; drawTop(); show(); };
   if (quiet) go(); else playLoader(go);
 }
@@ -1563,7 +1573,7 @@ function drawProfile(handle) {
   if (own && !tabs.some((t) => t[0] === pfTab)) pfTab = 'published';
   const tab = own ? pfTab : 'posts';
   $('[data-pf-tabs]').innerHTML = tabs.map(([k, l, n]) => `<button type="button" class="chip" data-pf-tab="${k}" aria-pressed="${k === tab}">${l}<span>${n}</span></button>`).join('');
-  $('[data-pf-tools]').innerHTML = own && tab === 'published' ? `<button type="button" class="btn" data-pf-publish>+ Publish a design</button>` : '';
+  $('[data-pf-tools]').innerHTML = own && tab === 'published' ? `<button type="button" class="btn" data-pf-publish>Publish a design</button>` : '';
   let list = [], mine = false, empty = '';
   if (!own) list = who.posts;
   else if (tab === 'published') { list = [...pf.published].reverse(); mine = true; empty = 'Nothing published yet. Publish a post from one of your projects, or use “Publish to my profile” in the editor’s export menu.'; }
@@ -1577,8 +1587,10 @@ function drawProfile(handle) {
   const had = grid.dataset.key && grid.children.length; grid.dataset.key = key;
   // exactly the Library's filter: cards fade down and out, the new ones come up one after another
   if (!fxOn()) { grid.innerHTML = html; show(); return; }
+  // an empty-state line fades out in place first, so nothing jumps when the cards come in
+  const emOut = !em.hidden; if (emOut) em.classList.add('em-out');
   grid.classList.add('is-swapping'); clearTimeout(grid._o);
-  grid._o = setTimeout(() => { grid.innerHTML = html; show(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, had ? 220 : 0);
+  grid._o = setTimeout(() => { em.classList.remove('em-out'); grid.innerHTML = html; show(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, had || emOut ? 220 : 0);
 }
 let pfWho = null, pfOwn = true;
 let pfFileFor = null;
@@ -1602,7 +1614,7 @@ $('#profile').addEventListener('click', async (e) => {
   const lk = e.target.closest('[data-pf-like]'); if (lk) { const id = lk.dataset.pfLike, i = pf.liked.indexOf(id); if (i < 0) pf.liked.push(id); else pf.liked.splice(i, 1); save(); const p = findPost(id); lk.setAttribute('aria-pressed', String(i < 0)); lk.querySelector('em').textContent = p.likes + (i < 0 ? 1 : 0); if (i < 0) { likeBurst(lk); likeSound(); } return; }
   const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); if (pfTab === 'saved' && !location.hash.split('/')[2]) drawProfile(); return; }
   const sh = e.target.closest('[data-pf-share]'); if (sh) { copyLink(`#/profile/${myHandle()}`); return; }
-  if (e.target.closest('[data-pf-sharep]')) { const h = location.hash.split('/')[2] || myHandle(); copyLink(`#/profile/${h}`); return; }
+  if (e.target.closest('[data-pf-sharep]')) { const h = location.hash.split('/')[2] || myHandle(); openShare(`#/profile/${h}`, h); return; }
   const un = e.target.closest('[data-pf-unpub]'); if (un) { if (await ask('Remove from your profile?', 'The post stays in its project. Only the published copy goes away.')) { pf.published = pf.published.filter((p) => p.id !== un.dataset.pfUnpub); save(); drawProfile(); } return; }
   if (e.target.closest('[data-pf-publish]')) { openPublish(); return; }
   const ls = e.target.closest('[data-pf-list]'); if (ls) { openPfList(ls.dataset.pfList); return; }
@@ -1870,7 +1882,7 @@ const greyByDefault = (id) => /img\([^)]*'(grey|soft)'/.test(String(getTemplate(
 function drawPhotoFx() {
   const box = $('[data-photo-fx]'); if (!box || !state?.tpl) return; const tpl = getTemplate(state.tpl);
   if (!hasPhoto(tpl)) { box.hidden = true; return; } box.hidden = false;
-  const st = styleOf(state.tpl), f = st.photoFx || {}, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = st.layers?.op?.photo ?? f.op ?? 1;
+  const st = styleOf(state.tpl), f = st.photoFx || (!image && shuf.fx[state.tpl]) || {}, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = st.layers?.op?.photo ?? f.op ?? 1;
   box.innerHTML = `<label class="check small"><input type="checkbox" data-bw${sat === 0 ? ' checked' : ''}> Black and white</label>${rng('data-pfx', 'sat', 'Saturation', 0, 2, .01, sat)}${rng('data-pfx', 'br', 'Brightness', .2, 2, .01, f.br ?? 1)}${rng('data-pfx', 'ct', 'Contrast', .2, 2, .01, f.ct ?? 1)}${rng('data-pfx', 'bl', 'Blur', 0, 6, .1, f.bl ?? 0)}${rng('data-pfx', 'op', 'Opacity', 0, 1, .01, op)}`;
 }
 $('[data-pane="photo"]').addEventListener('input', (e) => {
@@ -1934,9 +1946,9 @@ function openPfList(kind) {
     const list = own ? state.projects.map((p) => ({ id: p.id, name: p.name, n: p.posts.length, first: p.posts[0], pic: p.pic })) : Array.from({ length: who.projects }, (_, i) => { const t = who.posts[i % who.posts.length]; return { name: ['Spring drop', 'Launch week', 'Studio diary', 'Client work', 'Type tests', 'Run club', 'Summer series', 'Open day', 'Workshop', 'Catalogue', 'Behind the scenes', 'New season', 'Talks', 'Archive'][(hashStr(who.handle) + i) % 14], n: 3 + (hashStr(who.handle + i) % 9), first: t }; });
     // the project's own picture first, then its first post, then its initial
     const cov = (p) => p.pic ? `<div class="ad pm-cover"><img src="${esc(p.pic)}" alt=""></div>` : p.first ? postAd(p.first) : `<div class="ad pm-empty"><b>${esc((p.name || 'P').trim().charAt(0).toUpperCase())}</b></div>`;
-    html = list.length ? `<ol class="pm-grid pm-proj${list.length > 3 ? ' is-capped' : ''}">${list.map((p, i) => `<li style="--i:${i}"${i > 2 ? ' class="pm-extra"' : ''}><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${cov(p)}<span>${esc(p.name)} · ${p.n} ${p.n === 1 ? 'post' : 'posts'}</span></button></li>`).join('')}</ol>${list.length > 3 ? `<button type="button" class="btn btn--line pm-viewmore" data-pm-more>View more (${list.length - 3})</button>` : ''}` : '<p class="pm-more">No projects yet.</p>';
+    html = list.length ? `<ol class="pm-grid pm-proj${list.length > 3 ? ' is-capped' : ''}">${list.map((p, i) => `<li style="--i:${i}"${i > 2 ? ' class="pm-extra"' : ''}><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${cov(p)}<i class="pm-count" title="${p.n} ${p.n === 1 ? 'post' : 'posts'}" aria-label="${p.n} ${p.n === 1 ? 'post' : 'posts'}">${p.n > 99 ? '99+' : p.n}</i><span class="pm-name">${esc(p.name)}</span></button></li>`).join('')}</ol>${list.length > 3 ? `<button type="button" class="btn btn--line pm-viewmore" data-pm-more>View more (${list.length - 3})</button>` : ''}` : '<p class="pm-more">No projects yet.</p>';
   }
-  $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0; body.classList.toggle('is-capped', kind === 'Projects' && !!body.querySelector('.pm-viewmore'));
+  $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0; body.classList.remove('is-more'); body.classList.toggle('is-capped', kind === 'Projects' && !!body.querySelector('.pm-viewmore'));
   modal.hidden = false; modal.getBoundingClientRect(); modal.classList.add('open');
 }
 function closePfList() { const m = $('[data-pf-modal]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 240); }
@@ -1944,7 +1956,7 @@ $('[data-pf-modal]').addEventListener('click', (e) => {
   const m = $('[data-pf-modal]');
   if (e.target === m || e.target.closest('[data-pm-close]')) return closePfList();
   if (e.target.closest('[data-pm-go]')) { closePfList(); return; }
-  const vm = e.target.closest('[data-pm-more]'); if (vm) { const body = $('[data-pm-body]'); body.classList.remove('is-capped'); body.querySelectorAll('.pm-extra').forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('pm-show'); }); vm.remove(); return; }
+  const vm = e.target.closest('[data-pm-more]'); if (vm) { const body = $('[data-pm-body]'); body.classList.remove('is-capped'); body.classList.add('is-more'); body.querySelectorAll('.pm-extra').forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('pm-show'); }); vm.remove(); return; }
   const fo = e.target.closest('[data-pm-follow]'); if (fo) { const pf = prof(), h = fo.dataset.pmFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); fo.textContent = i < 0 ? 'Following' : 'Follow'; fo.classList.toggle('btn--line', i < 0); drawProfileStats(); return; }
   const tp = e.target.closest('[data-pm-tpl]'); if (tp) { closePfList(); location.hash = '/editor/' + tp.dataset.pmTpl; return; }
   const pr = e.target.closest('[data-pm-proj]'); if (pr) { closePfList(); state.project = pr.dataset.pmProj; save(); location.hash = '/projects'; }
@@ -2048,3 +2060,95 @@ async function fitMarkup(markup, w, h) {
     box.addEventListener('pointerleave', () => { box.removeEventListener('pointermove', move); delete box.dataset.live; setTimeout(() => { if (!box.dataset.live) v.pause(); }, 450); }, { once: true });
   });
 })();
+
+/* small screens: the top bar slides away while you scroll down and comes back as soon as you scroll up (not in the editor) */
+(() => {
+  const top = document.querySelector('.top'); if (!top) return; let lastY = scrollY, acc = 0;
+  addEventListener('scroll', () => {
+    const y = scrollY, d = y - lastY; lastY = y;
+    if (!matchMedia('(max-width: 720px)').matches || location.hash.startsWith('#/editor')) { top.classList.remove('top-hide'); return; }
+    if (y < 60) { top.classList.remove('top-hide'); acc = 0; return; }
+    acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+    if (acc > 24) top.classList.add('top-hide'); else if (acc < -6) top.classList.remove('top-hide');
+  }, { passive: true });
+  addEventListener('hashchange', () => top.classList.remove('top-hide'));
+})();
+
+/* phones: one short note, two seconds after the library first opens, that the studio is made for desktop */
+let mnoteDone = false;
+function mobileNote() {
+  if (mnoteDone || !matchMedia('(max-width: 720px)').matches) return; mnoteDone = true;
+  try { if (localStorage.getItem('brandit-mnote')) return; } catch {}
+  const show = () => {
+    if (document.documentElement.classList.contains('is-loading')) { setTimeout(show, 400); return; }
+    setTimeout(() => {
+      if (!(location.hash === '' || location.hash.startsWith('#/library'))) { mnoteDone = false; return; }
+      const d = $('[data-mnote]'); if (!d) return; d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-mn-ok]', d).focus({ preventScroll: true });
+      const end = () => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 260); d.onclick = null; removeEventListener('keydown', key); try { localStorage.setItem('brandit-mnote', '1'); } catch {} };
+      const key = (e) => { if (e.key === 'Escape') end(); };
+      addEventListener('keydown', key);
+      d.onclick = (e) => { if (e.target.closest('[data-mn-ok]') || e.target === d) end(); };
+    }, 2000);
+  };
+  show();
+}
+
+/* zoomed in: press and drag on the design itself to look around, as long as nothing is being moved */
+$('[data-canvas]').addEventListener('pointerdown', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.pointerType === 'touch' || zoom <= 1) return;
+  const sc = e.target.closest('.cv-scroll'); if (!sc || !e.target.closest('.cv-art')) return;
+  e.preventDefault(); const w = sc.querySelector('.cv-wrap'), m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(w.style.transform) || [0, 0, 0];
+  const x0 = +m[1], y0 = +m[2], sx = e.clientX, sy = e.clientY; sc.classList.add('panning');
+  const move = (ev) => { pan = { x: x0 + ev.clientX - sx, y: y0 + ev.clientY - sy }; placeWrap(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', () => { removeEventListener('pointermove', move); sc.classList.remove('panning'); }, { once: true });
+});
+/* Alt is used for free moves in the editor; keep the browser from jumping to its menu bar when it is let go */
+let altArmed = false;
+addEventListener('keydown', (e) => { if (e.key === 'Alt') { altArmed = location.hash.startsWith('#/editor'); if (altArmed) e.preventDefault(); } else altArmed = false; });
+addEventListener('keyup', (e) => { if (e.key === 'Alt' && altArmed) { e.preventDefault(); altArmed = false; } });
+
+/* Share profile: the link with a Copy button, and real share links for the networks that have them.
+   Instagram, YouTube and Dribbble have no web share link, so their button copies the link and opens the site. */
+const SHARE_IC = {
+  facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V9a.5.5 0 0 1 .5-.5Z"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7Z"/><path d="M9 8.5c0 3.3 3.2 6.5 6.5 6.5l1-1.6-2-1-1 .9a5 5 0 0 1-2.3-2.3l.9-1-1-2Z"/></svg>',
+  telegram: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4 3 11l6 2 2 6 3-4 5 4Z"/><path d="m9 13 8-6"/></svg>',
+  reddit: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="14" rx="7.5" ry="5"/><path d="M9.5 15.6c1.4 1 3.6 1 5 0M12 9l1.2-4.5 3.3.8"/><circle cx="17.5" cy="5.5" r="1.2"/><circle cx="9.3" cy="13" r=".5" fill="currentColor"/><circle cx="14.7" cy="13" r=".5" fill="currentColor"/></svg>',
+  pinterest: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M11 9.5 8.5 20M10.4 12.2c.8 2 4.6 1.6 4.6-1.6 0-2.4-2-3.6-4-3.2-2.2.4-3 2.6-2.2 4"/></svg>',
+  youtube: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="m10.5 9.5 4 2.5-4 2.5Z" fill="currentColor"/></svg>',
+  dribbble: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M5 7.5c4 2.5 10 2 14-.8M3.8 13.5c5-2 11-1.2 15 3M9 4.3c3.5 4 5.5 9.5 6 15.5"/></svg>',
+  email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/></svg>',
+};
+function openShare(hash, handle) {
+  const d = $('[data-pshare]'); if (!d) return copyLink(hash);
+  const url = location.href.split('#')[0] + hash, u = encodeURIComponent(url), t = encodeURIComponent(`@${handle} on BrandIt Studio`);
+  const nets = [
+    ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${u}`],
+    ['x', 'X', `https://x.com/intent/post?url=${u}&text=${t}`],
+    ['linkedin', 'LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${u}`],
+    ['whatsapp', 'WhatsApp', `https://wa.me/?text=${t}%20${u}`],
+    ['telegram', 'Telegram', `https://t.me/share/url?url=${u}&text=${t}`],
+    ['reddit', 'Reddit', `https://www.reddit.com/submit?url=${u}&title=${t}`],
+    ['pinterest', 'Pinterest', `https://pinterest.com/pin/create/button/?url=${u}&description=${t}`],
+    ['instagram', 'Instagram', 'https://www.instagram.com/', true],
+    ['youtube', 'YouTube', 'https://studio.youtube.com/', true],
+    ['dribbble', 'Dribbble', 'https://dribbble.com/', true],
+    ['email', 'Email', `mailto:?subject=${t}&body=${u}`],
+  ];
+  if (navigator.share) nets.push(['more', 'More', '']);
+  $('[data-ps-url]', d).value = url;
+  $('[data-ps-grid]', d).innerHTML = nets.map(([k, l, href, paste]) => `<li><a class="ps-net" ${k === 'more' ? 'href="#" data-ps-native' : `href="${esc(href)}" target="_blank" rel="noopener noreferrer"${paste ? ' data-ps-paste' : ''}`}><i>${SOC_IC[k] || SHARE_IC[k]}</i><span>${l}</span></a></li>`).join('');
+  d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-ps-copy]', d).focus({ preventScroll: true });
+  const end = () => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 250); d.onclick = null; removeEventListener('keydown', key); };
+  const key = (e) => { if (e.key === 'Escape') end(); };
+  addEventListener('keydown', key);
+  const copy = () => (navigator.clipboard?.writeText(url) || Promise.reject()).catch(() => { const i = $('[data-ps-url]', d); i.select(); document.execCommand?.('copy'); });
+  d.onclick = (e) => {
+    if (e.target === d || e.target.closest('[data-ps-close]')) return end();
+    if (e.target.closest('[data-ps-copy]')) { copy().then(() => { const b = $('[data-ps-copy]', d); b.textContent = 'Copied'; click('ok'); setTimeout(() => { b.textContent = 'Copy'; }, 1600); }); return; }
+    if (e.target.closest('[data-ps-url]')) { e.target.select(); return; }
+    if (e.target.closest('[data-ps-native]')) { e.preventDefault(); navigator.share({ title: 'BrandIt Studio', text: `@${handle} on BrandIt Studio`, url }).catch(() => {}); return; }
+    if (e.target.closest('[data-ps-paste]')) { copy(); toast('Link copied. Paste it into your post or bio.'); }
+  };
+}

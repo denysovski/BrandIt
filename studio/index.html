@@ -6,7 +6,7 @@
 <title>BrandIt Studio</title>
 <meta name="description" content="Make social posts and ads from the BrandIt library: pick a template, add your photo and logo, change colours and fonts, export PNG or SVG.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23111' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23e8401c'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=62">
+<link rel="stylesheet" href="studio.css?v=63">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -320,6 +320,8 @@
 </div>
 
 <div class="loader" data-loader hidden aria-hidden="true"><div class="deck" data-deck></div><div class="bloom" role="presentation"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div><p><span>Loading your studio</span></p></div>
+<div class="confirm mnote" data-mnote hidden role="dialog" aria-modal="true" aria-labelledby="mn-t"><div class="confirm-card"><p class="logo">BrandIt <span>Studio</span></p><p id="mn-t" class="h3">Best on a computer</p><p class="muted">BrandIt Studio is built for desktop. On a phone the editor is cramped and harder to use. Open it on a computer for the full experience.</p><button type="button" class="btn wide" data-mn-ok>I understand</button></div></div>
+<div class="confirm pshare" data-pshare hidden role="dialog" aria-modal="true" aria-labelledby="ps-t"><div class="confirm-card"><div class="pp-head"><p id="ps-t" class="h3">Share profile</p><button type="button" class="x" data-ps-close aria-label="Close">×</button></div><div class="ps-link"><input type="text" readonly data-ps-url aria-label="Profile link"><button type="button" class="btn" data-ps-copy>Copy</button></div><p class="label ps-lbl">Share to</p><ul class="ps-grid" data-ps-grid></ul></div></div>
 <div class="confirm" data-confirm hidden role="alertdialog" aria-modal="true" aria-labelledby="cf-t"><div class="confirm-card"><p id="cf-t" class="h3" data-cf-title></p><p class="muted" data-cf-text></p><div class="row2"><button type="button" class="btn btn--danger" data-cf-yes>Yes, do it</button><button type="button" class="btn btn--line" data-cf-no>Cancel</button></div></div></div>
 <div class="confirm pf-pick" data-pf-pick hidden role="dialog" aria-modal="true" aria-labelledby="pp-t"><div class="confirm-card"><div class="pp-head"><p id="pp-t" class="h3">Publish a design</p><button type="button" class="x" data-pp-close aria-label="Close">×</button></div><p class="muted">Pick a post from your projects. It shows on your profile, where others can view it and use it.</p><ol class="pp-grid" data-pp-grid></ol></div></div>
 <div class="confirm pf-setm" data-pf-setm hidden role="dialog" aria-modal="true" aria-labelledby="pfs-t"><div class="confirm-card"><div class="pp-head"><p id="pfs-t" class="h3">Profile settings</p><button type="button" class="x" data-pfs-close aria-label="Close">×</button></div>
@@ -376,6 +378,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=64"></script>
+<script type="module" src="studio.js?v=65"></script>
 </body>
 </html>

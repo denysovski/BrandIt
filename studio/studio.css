@@ -1470,3 +1470,78 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .soon-in[data-live] .soon-vid { opacity: .55; }
 .soon-mark, :root .soon b { position: relative; z-index: 1; }
 @media (hover: none), (prefers-reduced-motion: reduce) { .soon-vid { display: none; } }
+
+/* library styles: dots button opens the rest; desktop shows everything inline */
+.cat-more { display: none; }
+.cat-more svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+/* a chosen palette: its name sits in the middle of the button; "Each its own" stays left */
+.dd-btn:has(.dd-sw) span { text-align: center !important; }
+@media (max-width: 720px) {
+  .bar .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; width: 100%; }
+  .bar .chips .cat-more { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; }
+  .bar .chips .cat-x { display: none; }
+  .bar .chips .cat-x[aria-pressed="true"] { display: inline-flex; }
+  .bar .chips.open { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .bar .chips.open .chip { display: inline-flex; justify-content: center; align-items: center; width: 100%; height: 42px; padding: 0 6px; white-space: nowrap; font-size: 13px; gap: 4px; }
+  .bar .chips.open .chip span { min-width: 0; }
+  .bar .chips.open .cat-more { order: 99; grid-column: 3; }
+  .bar .chips.open .cat-x { animation: cat-in .28s cubic-bezier(.2,.8,.2,1) both; }
+  .showcase-bar label.file-btn { display: none; }
+  .bar-right { flex-wrap: wrap; gap: 8px; } .bar-right .lib-photo { flex-basis: 100%; justify-content: center; }
+  .top { position: sticky; top: 0; z-index: 60; background: var(--bg); transition: translate .32s cubic-bezier(.2,.8,.2,1); }
+  .top.top-hide { translate: 0 -110%; }
+  .cv-tools .tb { justify-content: center; align-items: center; gap: 0; padding: 0; width: 40px; min-width: 40px; }
+  .cv-tools .tb.zl { width: auto; padding: 0 10px; }
+  .cv-tools .tb svg { display: block; margin: 0; }
+}
+@keyframes cat-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .top { transition: none !important; } .bar .chips.open .cat-x { animation: none; } }
+
+/* phone note: a calm card in the middle, the page blurred behind it */
+.mnote { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: rgba(0,0,0,.28); }
+.mnote .confirm-card { text-align: left; display: grid; gap: 10px; max-width: 360px; }
+.mnote .logo { margin: 0 0 6px; font-size: 13px; font-weight: 500; }
+.mnote .h3 { margin: 0; } .mnote .muted { margin: 0 0 8px; line-height: 1.5; }
+.cv-scroll:has(.cv-wrap) { cursor: default; } .cv-scroll.panning, .cv-scroll.panning * { cursor: grabbing !important; }
+/* phones: rulers and grid top left, history top right, undo and redo under the design, zoom stacked bottom right */
+@media (max-width: 720px) {
+  .canvas:has(.cv-tools) { position: relative; padding-bottom: 60px !important; }
+  .cv-tools { flex-wrap: nowrap; }
+  .cv-tools .cv-l { display: flex; flex: 1; gap: 6px; flex-wrap: nowrap; }
+  .cv-tools .cv-l [data-cv="hist"] { order: 9; margin-left: auto; }
+  .cv-tools .cv-r { display: contents; }
+  .cv-tools .cv-sep { display: none; }
+  .cv-tools .cv-r .tb { position: absolute; z-index: 8; width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 12px; box-shadow: 0 4px 14px -6px rgb(0 0 0 / .35); }
+  .cv-tools [data-undo] { left: 10px; bottom: 10px; } .cv-tools [data-redo] { left: 56px; bottom: 10px; }
+  .cv-tools [data-cv="in"] { right: 10px; bottom: 102px; }
+  .cv-tools .tb.zl { right: 10px; bottom: 56px; width: 40px; min-width: 40px; font-size: 10.5px; letter-spacing: -.02em; padding: 0; }
+  .cv-tools [data-cv="out"] { right: 10px; bottom: 10px; }
+}
+/* projects window: no scrollbar until View more is opened; nothing clips the hover outline */
+.pm-body:has(.pm-proj), .pm-body:not(.is-capped):has(.pm-proj) { overflow: visible; }
+.pm-body.is-more:has(.pm-proj) { overflow-y: auto; max-height: min(62vh, 640px); padding: 6px; margin: -6px; }
+.pm-proj button { position: relative; }
+.pm-proj .pm-name { color: var(--ink); font-size: 13px; font-weight: 500; }
+.pm-count { position: absolute; top: 8px; right: 8px; z-index: 2; min-width: 28px; height: 28px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; background: #fff; color: #0b0b0b; font-size: 11.5px; font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgb(0 0 0 / .25); }
+/* the line about you sits on the centre line; the pencil hangs to its right without pushing it */
+.pf-bio { position: relative; justify-content: center; }
+.pf-bio-t { margin-left: 0; }
+.pf-bio .pf-bio-edit { position: absolute; left: 100%; top: 50%; translate: 4px -50%; }
+[data-pf-empty] { transition: opacity .2s ease; }
+[data-pf-empty]:not([hidden]) { animation: em-in .35s cubic-bezier(.22,1,.36,1) both; }
+[data-pf-empty].em-out { opacity: 0; animation: none; }
+@keyframes em-in { from { opacity: 0; } }
+/* share profile window */
+.pshare .confirm-card { width: min(440px, 100%); gap: 14px; }
+.pshare .pp-head { display: flex; justify-content: space-between; align-items: center; }
+.ps-link { display: flex; gap: 8px; align-items: center; padding: 5px 5px 5px 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--soft); }
+.ps-link input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; outline: 0; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
+.ps-link .btn { height: 36px; padding: 0 18px; flex: none; }
+.ps-lbl { margin: 4px 0 0; }
+.ps-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ps-net { display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border-radius: 14px; color: var(--ink); text-decoration: none; font-size: 12px; transition: background .2s; }
+.ps-net:hover, .ps-net:focus-visible { background: var(--soft); }
+.ps-net i { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); }
+.ps-net svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ps-net:hover i { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+@media (max-width: 400px) { .ps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

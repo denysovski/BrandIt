@@ -1590,8 +1590,7 @@ function openCrop(src, pos, fresh) {
   img.src = src;
   const sync = () => {
     placeCover(img, crop);
-    $('[data-crop-x]').value = crop.x; $('[data-crop-y]').value = crop.y; $('[data-crop-z]').value = crop.z;
-    $$('.crop-ranges em', m).forEach((em, i) => { em.textContent = i < 2 ? Math.round([crop.x, crop.y][i]) : Math.round((crop.z - 1) / 2 * 100); });
+    $('[data-crop-z]').value = crop.z; $('.crop-ranges em', m).textContent = Math.round((crop.z - 1) / 2 * 100);
   };
   crop.sync = sync; sync();
   m.hidden = false; m.getBoundingClientRect(); m.classList.add('open'); frame.focus({ preventScroll: true });
@@ -1612,7 +1611,7 @@ $('[data-crop]').addEventListener('click', (e) => {
 });
 $('[data-crop]').addEventListener('input', (e) => {
   if (!crop) return; const t = e.target;
-  if (t.matches('[data-crop-x]')) crop.x = +t.value; if (t.matches('[data-crop-y]')) crop.y = +t.value; if (t.matches('[data-crop-z]')) crop.z = +t.value;
+  if (t.matches('[data-crop-z]')) crop.z = +t.value;
   crop.sync();
 });
 $('[data-crop-frame]').addEventListener('pointerdown', (e) => {
@@ -1823,3 +1822,38 @@ $('[data-pf-modal]').addEventListener('click', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-pf-modal]').hidden) closePfList(); });
 function drawProfileStats() { const h = location.hash.split('/')[2]; const key = $('[data-pf-grid]').dataset.key; drawProfile(h); $('[data-pf-grid]').dataset.key = key; }
+
+/* ---------------- scrollbars: one thin line, no arrows, in every browser ----------------
+   The native bars are hidden (Firefox on Windows draws arrows we cannot style away). A single line
+   follows whatever box is under the pointer or being scrolled, and it can be dragged. */
+(() => {
+  const bar = document.createElement('i'); bar.className = 'tbar'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar);
+  let cur = null, hideT = 0, drag = null;
+  const page = document.scrollingElement || document.documentElement;
+  const scrollable = (el) => {
+    for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (e.scrollHeight > e.clientHeight + 2) { const o = getComputedStyle(e).overflowY; if (o === 'auto' || o === 'scroll') return e; }
+    }
+    return page.scrollHeight > innerHeight + 2 && getComputedStyle(document.documentElement).overflowY !== 'hidden' ? page : null;
+  };
+  const place = () => {
+    if (!cur || !cur.isConnected) { bar.classList.remove('on'); return; }
+    const isPage = cur === page, r = isPage ? { top: 0, right: innerWidth, height: innerHeight } : cur.getBoundingClientRect();
+    const sh = cur.scrollHeight, ch = isPage ? innerHeight : cur.clientHeight; if (sh <= ch + 2) { bar.classList.remove('on'); return; }
+    const pad = 6, track = r.height - pad * 2, th = Math.max(32, track * ch / sh), top = r.top + pad + (track - th) * (cur.scrollTop / (sh - ch));
+    bar.style.cssText = `top:${top}px;left:${r.right - (isPage ? 7 : 6)}px;height:${th}px`;
+    bar.classList.add('on');
+  };
+  const show = (el) => { if (el !== cur) cur = el; place(); clearTimeout(hideT); if (!drag) hideT = setTimeout(() => { if (!bar.matches(':hover')) bar.classList.remove('on'); }, 1200); };
+  addEventListener('scroll', (e) => { const t = e.target === document ? page : e.target; if (t === cur || !drag) show(t.scrollHeight > t.clientHeight + 2 ? t : scrollable(t)); }, true);
+  document.addEventListener('pointermove', (e) => { if (drag || e.pointerType === 'touch' || e.target === bar) return; const el = scrollable(e.target); if (el) show(el); }, { passive: true });
+  addEventListener('resize', place);
+  bar.addEventListener('pointerdown', (e) => {
+    if (!cur) return; e.preventDefault(); bar.setPointerCapture(e.pointerId); bar.classList.add('drag');
+    const ch = cur === page ? innerHeight : cur.clientHeight, ratio = (cur.scrollHeight - ch) / Math.max(1, (cur === page ? innerHeight : cur.getBoundingClientRect().height) - 12 - bar.offsetHeight);
+    drag = { y: e.clientY, st: cur.scrollTop, ratio };
+  });
+  bar.addEventListener('pointermove', (e) => { if (!drag) return; cur.scrollTop = drag.st + (e.clientY - drag.y) * drag.ratio; place(); });
+  const end = () => { if (!drag) return; drag = null; bar.classList.remove('drag'); show(cur); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+})();

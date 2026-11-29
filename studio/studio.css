@@ -195,7 +195,7 @@ body { background: var(--bg); transition: background .4s; }
 /* 3D loading deck */
 .loader { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; align-content: center; gap: 28px; background: var(--bg); perspective: 1200px; transition: opacity .5s, filter .5s; }
 .loader.out { opacity: 0; filter: blur(8px); }
-.loader p { font-size: 13px; font-weight: 500; color: var(--muted); }
+.loader > p { font-size: 13px; font-weight: 500; color: var(--muted); }
 .deck { position: relative; width: 180px; aspect-ratio: 4 / 5; transform-style: preserve-3d; }
 .deck-card { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.6); opacity: 0; transform: translate3d(0, 140px, -400px) rotateX(60deg) rotateZ(-20deg); }
 .loader.run .deck-card { animation: deal 1.2s cubic-bezier(.16,1,.3,1) forwards; animation-delay: calc(var(--i) * 90ms); }
@@ -489,7 +489,7 @@ button.cdot { padding: 0; background: var(--surface); }
 @keyframes dd-fade { from { opacity: 0; transform: translateY(-3px); } }
 .dd-btn { transition: border-color .15s, background-color .15s; }
 .dd.open .dd-btn { box-shadow: none; }
-.loader p { font-size: clamp(26px, 3vw, 44px); font-weight: 400; letter-spacing: -.022em; line-height: 1.05; color: var(--ink); }
+.loader > p { font-size: clamp(26px, 3vw, 44px); font-weight: 400; letter-spacing: -.022em; line-height: 1.05; color: var(--ink); }
 .bloom { --rr: .72; position: relative; width: 160px; height: 160px; background: none; -webkit-mask: none; mask: none; }
 .bloom i { position: absolute; width: 28%; height: 28%; margin: -14% 0 0 -14%; border-radius: 50%; background: conic-gradient(#720004 var(--bloom), #2a2a2e 0); }
 .bloom i:nth-child(1) { left: calc(50% + 0.000% * var(--rr)); top: calc(50% + -50.000% * var(--rr)); }
@@ -499,7 +499,7 @@ button.cdot { padding: 0; background: var(--surface); }
 .bloom i:nth-child(5) { left: calc(50% + -43.301% * var(--rr)); top: calc(50% + 25.000% * var(--rr)); }
 .bloom i:nth-child(6) { left: calc(50% + -43.301% * var(--rr)); top: calc(50% + -25.000% * var(--rr)); }
 .loader.run .bloom i { animation: bloom .42s cubic-bezier(.45,.05,.35,1) forwards; animation-delay: calc(var(--k) * .27s); }
-@media (max-width: 720px) { .bloom { width: 110px; height: 110px; } .loader p { font-size: 24px; } }
+@media (max-width: 720px) { .bloom { width: 110px; height: 110px; } .loader > p { font-size: 24px; } }
 
 /* ---- v11: richer guide ---- */
 .article { max-width: 1080px; }
@@ -571,7 +571,7 @@ html { scrollbar-gutter: stable; }
 html.is-loading, html.is-loading body { overflow: hidden; }
 .loader { transition: opacity .6s cubic-bezier(.4,0,.2,1), visibility 0s .6s; will-change: opacity; }
 .loader.out { opacity: 0; filter: none; visibility: hidden; }
-.loader.out .deck, .loader.out .bloom, .loader.out p { transform: translateY(-10px); transition: transform .6s cubic-bezier(.4,0,.2,1); }
+.loader.out .deck, .loader.out .bloom, .loader.out > p { transform: translateY(-10px); transition: transform .6s cubic-bezier(.4,0,.2,1); }
 .bloom { position: relative; width: 110px; height: 110px; background: none; -webkit-mask: none; mask: none; }
 .bloom i { position: absolute; display: block; width: 28%; height: 28%; margin: -14% 0 0 -14%; border-radius: 50%; background: #2a2a2e; overflow: hidden; animation: none; }
 .bloom i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #720004; transform: scale(0); }
@@ -687,12 +687,12 @@ html.is-loading, html.is-loading body { overflow: hidden; }
 @keyframes bloom-in { to { opacity: 1; transform: none; } }
 .loader.run .bloom i::after { animation: petal-loop .9s cubic-bezier(.45,0,.3,1) 2; animation-delay: calc(var(--k) * .09s + .3s); }
 @keyframes petal-loop { 0% { transform: scale(0); } 30%, 62% { transform: scale(1); } 92%, 100% { transform: scale(0); } }
-.loader p { overflow: hidden; padding-bottom: .08em; }
-.loader p span { display: block; transform: translateY(110%); }
-.loader.run p span { animation: rise .7s cubic-bezier(.2,.8,.2,1) .25s forwards; }
+.loader > p { overflow: hidden; padding-bottom: .08em; }
+.loader > p > span { display: block; transform: translateY(110%); }
+.loader.run > p > span { animation: rise .7s cubic-bezier(.2,.8,.2,1) .25s forwards; }
 @keyframes rise { to { transform: none; } }
 @media (max-width: 720px) { .deck { --w: 24vw; } .deck-card { margin-left: calc(var(--w) * -.22); } }
-@media (prefers-reduced-motion: reduce) { .loader.run .deck-card { animation: none; opacity: 1; transform: rotate(var(--t)); } .loader.run p span, .loader p span { transform: none; animation: none; } .bloom { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .loader.run .deck-card { animation: none; opacity: 1; transform: rotate(var(--t)); } .loader.run > p > span, .loader > p > span { transform: none; animation: none; } .bloom { opacity: 1; transform: none; } }
 .deck-card { overflow: visible; }
 /* ---- projects: clean post bar, settings menu, drag to reorder ---- */
 .post { cursor: grab; touch-action: none; user-select: none; position: relative; }
@@ -1296,10 +1296,29 @@ input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-o
 .deck-in { transition: transform .9s cubic-bezier(.22,1,.36,1), box-shadow .9s cubic-bezier(.22,1,.36,1); }
 
 /* "Loading your studio" rises from the very bottom of the window, larger */
-.loader p { overflow: visible; }
-.loader p span { transform: translateY(60vh); opacity: 0; }
-.loader.run p span { animation: rise-far 1.15s cubic-bezier(.16,1,.3,1) .2s forwards; }
+.loader > p { overflow: visible; }
+.loader > p > span { transform: translateY(60vh); opacity: 0; }
+.loader.run > p > span { animation: rise-far 1.15s cubic-bezier(.16,1,.3,1) .2s forwards; }
 @keyframes rise-far { 0% { transform: translateY(60vh); opacity: 0; } 25% { opacity: 1; } 100% { transform: none; opacity: 1; } }
-:root .loader p { font-size: clamp(40px, 5.2vw, 80px); letter-spacing: -.035em; }
-@media (max-width: 720px) { :root .loader p { font-size: 34px; } }
-@media (prefers-reduced-motion: reduce) { .loader p span, .loader.run p span { transform: none; opacity: 1; animation: none; } .deck-in, .deck-card:hover .deck-in { transition: none; transform: none; } }
+:root .loader > p { font-size: clamp(40px, 5.2vw, 80px); letter-spacing: -.035em; }
+@media (max-width: 720px) { :root .loader > p { font-size: 34px; } }
+@media (prefers-reduced-motion: reduce) { .loader > p > span, .loader.run > p > span { transform: none; opacity: 1; animation: none; } .deck-in, .deck-card:hover .deck-in { transition: none; transform: none; } }
+/* the loading flower grows in from small, with a little overshoot */
+.bloom { opacity: 0; transform: scale(.15); }
+.loader.run .bloom { animation: bloom-grow .9s cubic-bezier(.22,1.25,.36,1) .1s forwards; }
+@keyframes bloom-grow { 0% { opacity: 0; transform: scale(.15); } 35% { opacity: 1; } 70% { transform: scale(1.14); } 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bloom, .loader.run .bloom { animation: none; opacity: 1; transform: none; } }
+
+/* dropdown colour dots: a black 3px ring on the light, picked row, so a white half stays readable */
+.dd-list [role="option"][aria-selected="true"] .dd-sw, .dd-list [role="option"]:focus .dd-sw, .dd-list [role="option"]:hover .dd-sw { box-shadow: 0 0 0 3px #0b0b0b; }
+.dd-sw { transition: box-shadow .15s; }
+
+/* scrollbars: native ones hidden everywhere, replaced by one thin line (see the end of studio.js) */
+html, body, body * { scrollbar-width: none; }
+::-webkit-scrollbar, body *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+html { scrollbar-gutter: auto; }
+.tbar { position: fixed; z-index: 2147483000; width: 3px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 34%, transparent); opacity: 0; pointer-events: none; transition: opacity .35s, width .15s, background .15s, margin .15s; }
+.tbar::before { content: ""; position: absolute; inset: -4px -6px; }
+.tbar.on { opacity: 1; pointer-events: auto; }
+.tbar:hover, .tbar.drag { width: 5px; margin-left: -1px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+@media (hover: none) { .tbar { display: none; } }

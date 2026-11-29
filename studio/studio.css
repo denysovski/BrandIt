@@ -1440,3 +1440,15 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .bs-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 500; }
 .bs-dots { display: flex; gap: 6px; } .bs-dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent); }
 .bs-art { aspect-ratio: 16 / 10; }
+
+/* starter brand cards: an arrow that turns up on hover instead of the big dot; colours sit in a white pill */
+.bs-art i { display: none; }
+.bs-go { position: absolute; right: 16px; bottom: 16px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ac); color: var(--sbg); transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.bs-go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .35s cubic-bezier(.22,1,.36,1); }
+.bs-card:hover .bs-go svg, .bs-card:focus-visible .bs-go svg { transform: rotate(-45deg); }
+.bs-card:hover .bs-go, .bs-card:focus-visible .bs-go { transform: scale(1.06); }
+.bs-dots { gap: 0; padding: 3px; border-radius: 99px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+.bs-dots i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px #fff; }
+.bs-dots i + i { margin-left: 3px; }
+@media (prefers-reduced-motion: reduce) { .bs-go, .bs-go svg { transition: none; } }
+.bs-dots i { box-shadow: 0 0 0 3px #fff, inset 0 0 0 1px rgb(0 0 0 / .12); }

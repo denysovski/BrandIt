@@ -919,7 +919,7 @@ function drawBrandStart() {
   const pick = BRAND_STARTERS.slice().sort(() => Math.random() - .5).slice(0, 3);
   box.innerHTML = `<div class="bs-text"><p class="ps-t">No brands yet.</p><p class="ps-s">Start from one of these and change anything later, or make your own from scratch.</p></div>
     <ul class="bs-grid">${pick.map((x, i) => `<li style="--i:${i}"><button type="button" class="bs-card" data-bstart="${BRAND_STARTERS.indexOf(x)}" style="--sbg:${x.colors.bg};--sink:${x.colors.ink};--ac:${x.colors.accent}">
-      <span class="bs-art"><b>${esc(x.name)}</b><em>${esc(x.handle)}</em><i></i></span>
+      <span class="bs-art"><b>${esc(x.name)}</b><em>${esc(x.handle)}</em><span class="bs-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
       <span class="bs-meta"><span class="bs-name">${esc(x.name)}</span><span class="bs-dots">${[x.colors.bg, x.colors.ink, x.colors.accent].map((c) => `<i style="--c:${c}"></i>`).join('')}</span></span></button></li>`).join('')}</ul>
     <button type="button" class="btn" data-bstart="new">Create a new brand from scratch</button>`;
 }

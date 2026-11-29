@@ -1350,3 +1350,33 @@ html { scrollbar-gutter: auto; }
 .pf-by span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; padding-bottom: 1px; transition: background-size .22s cubic-bezier(.22,1,.36,1); }
 a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 @media (prefers-reduced-motion: reduce) { .pf-by span { transition: none; } }
+
+/* explore: the whole picture opens the design in the editor, like Use */
+.pf-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: inherit; }
+.pf-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pf-open .ad { transition: transform .35s cubic-bezier(.22,1,.36,1); }
+
+/* template history */
+.th-modal .confirm-card { width: min(620px, 100%); max-height: min(82vh, 760px); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
+.th-body { overflow-y: auto; padding: 4px; margin: -4px; }
+.th-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .th-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.th-grid .ad { aspect-ratio: 4 / 5; }
+.th-grid [aria-current="true"] .ad { outline-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.th-grid .pb-name { color: var(--ink); font-size: 12.5px; }
+.th-title { display: inline-flex; align-items: center; gap: 8px; }
+.info { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--muted); cursor: help; outline: 0; }
+.info svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.info:hover, .info:focus-visible { color: var(--ink); }
+.info .tip { position: absolute; left: 50%; top: calc(100% + 10px); z-index: 5; width: 240px; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 400; line-height: 1.4; letter-spacing: 0; box-shadow: 0 12px 30px rgb(0 0 0 / .18);
+  opacity: 0; visibility: hidden; transform: translate(-50%, -6px) scale(.96); transform-origin: top center; transition: opacity .2s, transform .28s cubic-bezier(.22,1,.36,1), visibility 0s .28s; pointer-events: none; }
+.info .tip::before { content: ""; position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.info:hover .tip, .info:focus-visible .tip { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); transition: opacity .2s, transform .28s cubic-bezier(.22,1,.36,1), visibility 0s; }
+
+/* social links on the cover, bottom left: white circles, black icons */
+.pf-cover-links { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.pf-cover-links[hidden] { display: none; }
+.pf-cover-links a { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; color: #0b0b0b; box-shadow: 0 4px 14px rgb(0 0 0 / .18); transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
+.pf-cover-links a:hover, .pf-cover-links a:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 20px rgb(0 0 0 / .24); }
+.pf-cover-links svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 600px) { .pf-cover-links { left: 12px; bottom: 12px; } .pf-cover-links a { width: 32px; height: 32px; } }

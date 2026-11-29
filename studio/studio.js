@@ -106,6 +106,12 @@ function saveNow() {
   const ok = store(LS.users, users); if (!ok) status('Storage is full: remove a big logo or font so changes keep saving.');
   return ok;
 }
+// the last six templates the person changed, newest first, for Template history in the editor
+function recTpl() {
+  if (!state?.tpl || !location.hash.startsWith('#/editor')) return;
+  const h = state.tplHist ||= []; if (h[0] === state.tpl) return;
+  const i = h.indexOf(state.tpl); if (i >= 0) h.splice(i, 1); h.unshift(state.tpl); h.length = Math.min(h.length, 6);
+}
 function save() {
   clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400);
   histTrack();
@@ -357,7 +363,7 @@ function drawCanvas(light) {
   }
   canvas.dataset.shape = shape;
   canvas.innerHTML = `<div class="cv-tools">
-      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="Grid presets and custom spacing"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? `Grid ${gr.x}×${gr.y}` : 'Grid'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear"><span>Clear guides</span></button>' : ''}` : ''}</div>
+      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="Grid presets and custom spacing"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? `Grid ${gr.x}×${gr.y}` : 'Grid'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb" data-cv="hist" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg><span>History</span></button><button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear"><span>Clear guides</span></button>' : ''}` : ''}</div>
       <div class="cv-r"><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button></div></div>
     <div class="cv-scroll" style="height:${H1 + 44 + 8}px"><div class="cv-wrap" style="--R:22px">
       ${R ? `<div class="ruler x" data-ruler="h" style="width:${W}px">${rulerHtml('x', W, f.w)}</div><div class="ruler y" data-ruler="v" style="height:${H}px">${rulerHtml('y', H, f.h)}</div><i class="ruler-c"></i>` : ''}
@@ -469,6 +475,7 @@ $('[data-canvas]').addEventListener('click', (e) => {
   const k = b?.dataset.cv;
   if (k === 'in') setZoom(zoom * 1.25); if (k === 'out') setZoom(zoom / 1.25); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
   if (k === 'rulers') { state.rulers = state.rulers === false; save(); drawCanvas(); }
+  if (k === 'hist') { openTplHist(); return; }
   if (k === 'grid') { gridOpen = !gridOpen; gridCustom = false; drawCanvas(); }
   if (e.target.closest('[data-grid-custom]')) { gridCustom = true; drawCanvas(); setTimeout(() => $('[data-grid-x]')?.focus(), 30); }
   const nb = e.target.closest('[data-nb]'); if (nb) { const [k, d] = nb.dataset.nb.split(','), inp = $(`[data-grid-${k}]`); inp.value = Math.max(2, Math.min(+inp.max, (Math.round(+inp.value) || 24) + +d)); }
@@ -1316,7 +1323,7 @@ function histFlush() {
   clearTimeout(histTimer); histTimer = 0;
   if (restoring || !state?.tpl || $('#editor').hidden) return;
   const cur = snapOf(state.tpl);
-  if (lastSnap && cur !== lastSnap) { hist.undo.push(lastSnap); if (hist.undo.length > 150) hist.undo.shift(); hist.redo = []; hput(); histButtons(); }
+  if (lastSnap && cur !== lastSnap) { const was = (state.tplHist || [])[0]; recTpl(); if ((state.tplHist || [])[0] !== was) saveNow(); hist.undo.push(lastSnap); if (hist.undo.length > 150) hist.undo.shift(); hist.redo = []; hput(); histButtons(); }
   lastSnap = cur;
 }
 function histTrack() { if (restoring) return; clearTimeout(histTimer); histTimer = setTimeout(histFlush, 350); }
@@ -1337,6 +1344,21 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
 });
+
+/* ---------------- template history ---------------- */
+function openTplHist() {
+  const m = $('[data-th]'), ids = (state.tplHist || []).filter((id) => getTemplate(id));
+  $('[data-th-body]').innerHTML = ids.length
+    ? `<ol class="pm-grid th-grid">${ids.map((id, i) => `<li style="--i:${i}"><button type="button" data-th-open="${id}"${id === state.tpl ? ' aria-current="true"' : ''}>${ad(id, { format: 'portrait' })}<span class="pb-name">${esc(getTemplate(id).name)}<em class="tcat">${esc(getTemplate(id).cat)}</em></span></button></li>`).join('')}</ol>`
+    : '<p class="pm-more">Nothing here yet. Change something in a template and it shows up here.</p>';
+  m.hidden = false; m.getBoundingClientRect(); m.classList.add('open');
+}
+function closeTplHist() { const m = $('[data-th]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 240); }
+$('[data-th]').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-th-close]')) return closeTplHist();
+  const b = e.target.closest('[data-th-open]'); if (b) { closeTplHist(); if (b.dataset.thOpen !== state.tpl) location.hash = '/editor/' + b.dataset.thOpen; }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-th]').hidden) closeTplHist(); });
 
 /* ---------------- shade arrow ---------------- */
 function drawShadeHandle() {
@@ -1429,7 +1451,7 @@ function postCard(p, i, mine) {
   const tools = mine
     ? `<button type="button" class="pf-ic" data-pf-share="${p.id}" aria-label="Copy link" title="Copy link">${ICON.share}</button><button type="button" class="pf-ic" data-pf-unpub="${p.id}" aria-label="Remove from profile" title="Remove from profile">${ICON.trash}</button>`
     : `<button type="button" class="pf-ic pf-like" data-pf-like="${p.id}" aria-pressed="${liked}" aria-label="Like" title="Like">${ICON.heart}<em>${p.likes + (liked ? 1 : 0)}</em></button><button type="button" class="pf-ic" data-pf-save="${p.id}" aria-pressed="${saved}" aria-label="Save" title="Save">${ICON.save}</button>`;
-  return `<li class="pf-post" style="--i:${i}">${postAd(p)}<div class="post-bar">${by}${tools}<button type="button" class="p-edit" data-pf-use="${p.id}">${mine ? 'Edit' : 'Use'}</button></div></li>`;
+  return `<li class="pf-post" style="--i:${i}"><button type="button" class="pf-open" data-pf-use="${p.id}" aria-label="Open “${esc(getTemplate(p.tpl)?.name || 'this design')}” in the editor">${postAd(p)}</button><div class="post-bar">${by}${tools}<button type="button" class="p-edit" data-pf-use="${p.id}">${mine ? 'Edit' : 'Use'}</button></div></li>`;
 }
 function drawProfile(handle) {
   const pf = prof(), mineH = myHandle(), other = handle && handle !== mineH ? community.find((u) => u.handle === handle) : null;
@@ -1449,7 +1471,7 @@ function drawProfile(handle) {
   const followers = own ? 24 + pf.published.length * 7 + pf.published.reduce((n, p) => n + (p.likes || 0), 0) : who.followers + (following ? 1 : 0);
   $('[data-pf-stats]').innerHTML = [['Followers', followers], [own ? 'Following' : 'Templates used', own ? pf.following.length : used], [own ? 'Templates used' : 'Projects', own ? used : who.projects], ...(own ? [['Projects', state.projects.length]] : [])].map(([k, v]) => `<button type="button" class="pf-stat" data-pf-list="${k}"><dd>${Number(v).toLocaleString('en')}</dd><dt>${k}</dt></button>`).join('');
   const links = own ? SOCIALS.filter(([k]) => pf.links?.[k]) : [], ul = $('[data-pf-links]');
-  ul.hidden = !links.length; ul.innerHTML = links.map(([k, label]) => `<li><a href="${esc(pf.links[k])}" target="_blank" rel="noopener noreferrer me" aria-label="${label}" title="${label}">${SOC_IC[k]}</a></li>`).join('');
+  ul.hidden = true; const cl = $('[data-pf-cover-links]'); cl.hidden = !links.length; cl.innerHTML = links.map(([k, label]) => `<li><a href="${esc(pf.links[k])}" target="_blank" rel="noopener noreferrer me" aria-label="${label}" title="${label}">${SOC_IC[k]}</a></li>`).join('');
   pfWho = who; pfOwn = own;
   $('[data-pf-actions]').innerHTML = own
     ? `<button type="button" class="btn btn--line" data-pf-sharep>Share profile</button><button type="button" class="btn btn--line ic pf-gear" data-pf-settings aria-label="Profile settings" title="Profile settings">${GEAR}</button>`

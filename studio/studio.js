@@ -94,7 +94,13 @@ const baseFonts = (id) => {
   const hv = hashId(id) % 10, own = KEEP_DISPLAY.includes(d) ? hv >= 5 : hv >= 7;
   return { fd: own ? d : 'tight', ft: 'tight', fm: 'tight' };
 };
-const styleFor = (id) => { const st = state.styles[id] || {}, bf = (state.brands.find((b) => b.id === state.brand) || state.brands[0])?.fonts || {}, bfo = { ...(bf.d ? { fd: bf.d } : {}), ...(bf.t ? { ft: bf.t } : {}) }; return st.fd || st.ft || st.fm ? { ...bfo, ...st } : { ...baseFonts(id), ...bfo, ...st }; };
+// brand fonts win over a template's default and over looks from packs; only a font picked for this template in the editor wins over the brand
+const styleFor = (id) => {
+  const st = state.styles[id] || {}, bf = (state.brands.find((b) => b.id === state.brand) || state.brands[0])?.fonts || {};
+  const out = st.fd || st.ft || st.fm ? { ...st } : { ...baseFonts(id), ...st };
+  if (bf.d && !st.fdOwn) out.fd = bf.d; if (bf.t && !st.ftOwn) out.ft = bf.t;
+  return out;
+};
 
 // Saving writes the whole account to localStorage, which is slow with photos and fonts in it,
 // so changes are written once the person pauses (and always before the page goes away).
@@ -293,8 +299,8 @@ function drawEditor() {
         <button type="button" class="btn btn--line" data-dg-off>Remove shade</button>`;
     } }
   // type
-  dd('fd', fontItems(''), st.fd || 'tight', withImport((v) => { st.fd = v; save(); drawEditor(); }));
-  dd('ft', fontItems(''), st.ft || 'tight', withImport((v) => { st.ft = v; st.fm = v; save(); drawEditor(); }));
+  dd('fd', fontItems(''), styleFor(state.tpl).fd || 'tight', withImport((v) => { st.fd = v; st.fdOwn = true; save(); drawEditor(); }));
+  dd('ft', fontItems(''), styleFor(state.tpl).ft || 'tight', withImport((v) => { st.ft = v; st.fm = v; st.ftOwn = true; save(); drawEditor(); }));
   // photo sliders
   const slots = tpl.slots || [];
   $('[data-slots]').innerHTML = slots.length ? `<p class="g-title">Photos</p>` + slots.map((l, i) => { const src = slotsFor(tpl.id)[i]; return `<label class="slot">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>${esc(l)}</span><b>${src ? 'Replace' : 'Upload'}</b><input type="file" accept="image/*" data-slot="${i}" hidden></label>`; }).join('') : '';
@@ -309,7 +315,7 @@ function drawEditor() {
   const map = fieldMap(tpl.id);
   $('[data-onefont]').checked = !!st.oneFont;
   $('[data-onefont-wrap]').classList.toggle('is-open', !!st.oneFont);
-  if (st.oneFont) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
+  if (st.oneFont) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); if (v) { st.fdOwn = st.ftOwn = true; } else { delete st.fdOwn; delete st.ftOwn; } Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
   $('[data-fields]').innerHTML = Object.entries(values).map(([k, v]) => {
     const long = String(tpl.fields[k]).includes('\n') || String(tpl.fields[k]).length > 40;
     const ns = map[k] || [], e = (st.el || {})[ns[0]] || {};

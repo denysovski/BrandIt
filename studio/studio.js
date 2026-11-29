@@ -94,7 +94,7 @@ const baseFonts = (id) => {
   const hv = hashId(id) % 10, own = KEEP_DISPLAY.includes(d) ? hv >= 5 : hv >= 7;
   return { fd: own ? d : 'tight', ft: 'tight', fm: 'tight' };
 };
-const styleFor = (id) => { const st = state.styles[id] || {}; return st.fd || st.ft || st.fm ? st : { ...baseFonts(id), ...st }; };
+const styleFor = (id) => { const st = state.styles[id] || {}, bf = (state.brands.find((b) => b.id === state.brand) || state.brands[0])?.fonts || {}, bfo = { ...(bf.d ? { fd: bf.d } : {}), ...(bf.t ? { ft: bf.t } : {}) }; return st.fd || st.ft || st.fm ? { ...bfo, ...st } : { ...baseFonts(id), ...bfo, ...st }; };
 
 // Saving writes the whole account to localStorage, which is slow with photos and fonts in it,
 // so changes are written once the person pauses (and always before the page goes away).
@@ -123,17 +123,19 @@ addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) saveNow(); });
 // with no brand saved the studio still renders, with a neutral stand-in that is never stored
 const NO_BRAND = newBrand({ id: 'none', name: 'set.', short: 'SE' });
+// a logo is either an uploaded picture or one of the studio's own SVG marks
+const logoView = (l, alt) => (String(l).startsWith('<svg') ? `<span class="bmark">${l}</span>` : `<img src="${esc(l)}" alt="${alt}">`);
 const brand = () => state.brands.find((b) => b.id === state.brand) || state.brands[0] || NO_BRAND;
 // starting points for a new brand, picked three at a time when there is none
 const BRAND_STARTERS = [
-  { name: 'north.', short: 'NO', handle: '@north.studio', url: 'north.studio', place: 'Oslo', colors: { bg: '#0b0b0b', ink: '#ffffff', accent: '#e8401c', g1: '#e8401c', g2: '#0b0b0b' } },
-  { name: 'Fieldhouse', short: 'FH', handle: '@fieldhouse', url: 'fieldhouse.co', place: 'Copenhagen', colors: { bg: '#efe9de', ink: '#1d1b17', accent: '#2f5d3a', g1: '#2f5d3a', g2: '#efe9de' } },
-  { name: 'Pulse Lab', short: 'PL', handle: '@pulselab', url: 'pulselab.io', place: 'Berlin', colors: { bg: '#0d0f2b', ink: '#f3f4ff', accent: '#5b6cff', g1: '#5b6cff', g2: '#ff5fa2' } },
-  { name: 'Citrus', short: 'CI', handle: '@citrus.shop', url: 'citrus.shop', place: 'Lisbon', colors: { bg: '#fff6e5', ink: '#1a1a1a', accent: '#ff7a00', g1: '#ffb800', g2: '#ff7a00' } },
-  { name: 'Moss & Stone', short: 'MS', handle: '@mossandstone', url: 'mossandstone.com', place: 'Edinburgh', colors: { bg: '#20261f', ink: '#e9e6dc', accent: '#b9c48a', g1: '#b9c48a', g2: '#20261f' } },
-  { name: 'Volt', short: 'VO', handle: '@volt.run', url: 'volt.run', place: 'Prague', colors: { bg: '#111111', ink: '#ffffff', accent: '#c6f432', g1: '#c6f432', g2: '#111111' } },
-  { name: 'Blush Studio', short: 'BS', handle: '@blush.studio', url: 'blush.studio', place: 'Paris', colors: { bg: '#f7e8e4', ink: '#2b1a1a', accent: '#d9475b', g1: '#d9475b', g2: '#f7e8e4' } },
-  { name: 'Harbour', short: 'HA', handle: '@harbour', url: 'harbour.travel', place: 'Rotterdam', colors: { bg: '#f2f5f7', ink: '#0e2233', accent: '#0a6fb5', g1: '#0a6fb5', g2: '#7cc4f0' } },
+  { name: 'north.', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><path d=\"M50 6 94 92H6z\"/></g></svg>", useLogo: true, fonts: { d: 'unbounded', t: 'grotesk', m: '' }, short: 'NO', handle: '@north.studio', url: 'north.studio', place: 'Oslo', colors: { bg: '#0b0b0b', ink: '#ffffff', accent: '#e8401c', g1: '#e8401c', g2: '#0b0b0b' } },
+  { name: 'Fieldhouse', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><path d=\"M50 4C80 24 92 54 50 96 8 54 20 24 50 4z\"/></g></svg>", useLogo: true, fonts: { d: 'fraunces', t: 'manrope', m: '' }, short: 'FH', handle: '@fieldhouse', url: 'fieldhouse.co', place: 'Copenhagen', colors: { bg: '#efe9de', ink: '#1d1b17', accent: '#2f5d3a', g1: '#2f5d3a', g2: '#efe9de' } },
+  { name: 'Pulse Lab', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><rect x=\"6\" y=\"40\" width=\"14\" height=\"20\" rx=\"7\"/><rect x=\"28\" y=\"18\" width=\"14\" height=\"64\" rx=\"7\"/><rect x=\"50\" y=\"6\" width=\"14\" height=\"88\" rx=\"7\"/><rect x=\"72\" y=\"30\" width=\"14\" height=\"40\" rx=\"7\"/></g></svg>", useLogo: true, fonts: { d: 'syne', t: 'sora', m: '' }, short: 'PL', handle: '@pulselab', url: 'pulselab.io', place: 'Berlin', colors: { bg: '#0d0f2b', ink: '#f3f4ff', accent: '#5b6cff', g1: '#5b6cff', g2: '#ff5fa2' } },
+  { name: 'Citrus', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><path d=\"M46 46V8A38 38 0 0 0 8 46zM54 46h38A38 38 0 0 0 54 8zM46 54H8a38 38 0 0 0 38 38zM54 54v38a38 38 0 0 0 38-38z\"/></g></svg>", useLogo: true, fonts: { d: 'bricolage', t: 'figtree', m: '' }, short: 'CI', handle: '@citrus.shop', url: 'citrus.shop', place: 'Lisbon', colors: { bg: '#fff6e5', ink: '#1a1a1a', accent: '#ff7a00', g1: '#ffb800', g2: '#ff7a00' } },
+  { name: 'Moss & Stone', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><ellipse cx=\"50\" cy=\"72\" rx=\"44\" ry=\"20\"/><ellipse cx=\"50\" cy=\"34\" rx=\"28\" ry=\"16\"/></g></svg>", useLogo: true, fonts: { d: 'gloock', t: 'onest', m: '' }, short: 'MS', handle: '@mossandstone', url: 'mossandstone.com', place: 'Edinburgh', colors: { bg: '#20261f', ink: '#e9e6dc', accent: '#b9c48a', g1: '#b9c48a', g2: '#20261f' } },
+  { name: 'Volt', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><path d=\"M60 2 14 58h30l-8 40 50-58H56z\"/></g></svg>", useLogo: true, fonts: { d: 'bebas', t: 'barlow', m: '' }, short: 'VO', handle: '@volt.run', url: 'volt.run', place: 'Prague', colors: { bg: '#111111', ink: '#ffffff', accent: '#c6f432', g1: '#c6f432', g2: '#111111' } },
+  { name: 'Blush Studio', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><circle cx=\"36\" cy=\"50\" r=\"32\"/><circle cx=\"64\" cy=\"50\" r=\"32\" fill-opacity=\".55\"/></g></svg>", useLogo: true, fonts: { d: 'dmserif', t: 'lexend', m: '' }, short: 'BS', handle: '@blush.studio', url: 'blush.studio', place: 'Paris', colors: { bg: '#f7e8e4', ink: '#2b1a1a', accent: '#d9475b', g1: '#d9475b', g2: '#f7e8e4' } },
+  { name: 'Harbour', logo: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><g fill=\"currentColor\"><path d=\"M6 36q22-22 44 0t44 0v16q-22-22-44 0T6 52zM6 64q22-22 44 0t44 0v16q-22-22-44 0T6 80z\"/></g></svg>", useLogo: true, fonts: { d: 'familjen', t: 'redhat', m: '' }, short: 'HA', handle: '@harbour', url: 'harbour.travel', place: 'Rotterdam', colors: { bg: '#f2f5f7', ink: '#0e2233', accent: '#0a6fb5', g1: '#0a6fb5', g2: '#7cc4f0' } },
 ];
 const brandForRender = () => { const b = brand(); return { ...b, logo: b.useLogo ? b.logo || DEFAULT_MARK : '' }; };
 
@@ -182,7 +184,7 @@ const ad = (id, { format, palette, image: im, fields, style, full } = {}) => {
 /* ---------------- top bar: brand switcher and account ---------------- */
 function drawTop() {
   dd('brand', [...state.brands.map((b) => ({ value: b.id, label: b.name, swatch: `linear-gradient(135deg,${b.colors.bg} 50%,${b.colors.accent} 50%)` })), { value: '+', label: '+ New brand' }], state.brand || state.brands[0]?.id || '+', (v) => {
-    if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR' }); state.brands.push(b); state.brand = b.id; save(); location.hash = '/brands'; drawTop(); show(); return; }
+    if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR', logo: randMark(), useLogo: true }); state.brands.push(b); state.brand = b.id; save(); location.hash = '/brands'; drawTop(); show(); return; }
     state.brand = v; save(); click('ok'); drawTop(); show(true);
   });
   dd('user', [{ value: 'profile', label: 'My profile' }, { value: 'projects', label: 'My projects' }, { value: 'settings', label: 'Settings' }, { value: 'out', label: 'Sign out' }], null, (v) => {
@@ -761,8 +763,9 @@ function doReset(k) {
   save(); drawEditor(); status('Done.');
 }
 // A small confirm dialog: resolves true or false.
-function ask(title, text) {
+function ask(title, text, { yes = 'Yes, do it', no = 'Cancel', danger = true } = {}) {
   const d = $('[data-confirm]'); $('[data-cf-title]').textContent = title; $('[data-cf-text]').textContent = text;
+  const y = $('[data-cf-yes]'); y.textContent = yes; y.classList.toggle('btn--danger', danger); $('[data-cf-no]').textContent = no;
   d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-cf-no]').focus();
   return new Promise((res) => {
     const end = (v) => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 250); d.onclick = null; removeEventListener('keydown', key); res(v); };
@@ -901,19 +904,50 @@ $('[data-set-grid]').addEventListener('click', (e) => { const a = e.target.close
 function drawBrands() {
   const none = !state.brands.length, wrap = $('#brands .brands'), empty = $('[data-brand-empty]');
   wrap.hidden = none; empty.hidden = !none;
-  if (none) { drawBrandStart(); return; }
+  if (none) { $('[data-brand-list]').innerHTML = ''; drawBrandStart(); return; }
   delete empty.dataset.drawn;
   const b = brand();
-  $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? `<img src="${esc(x.logo)}" alt="">` : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
+  $('[data-brand-list]').innerHTML = state.brands.map((x) => `<li><button type="button" class="brand-card" data-bid="${x.id}" aria-pressed="${x.id === b.id}"><i style="background:linear-gradient(135deg,${x.colors.bg} 50%,${x.colors.accent} 50%)">${x.useLogo ? (x.logo ? logoView(x.logo, '') : `<span class="bmark">${DEFAULT_MARK}</span>`) : esc(x.short)}</i><span>${esc(x.name)}</span></button></li>`).join('') + '<li><button type="button" class="brand-card add" data-bid="+"><i>+</i><span>New brand</span></button></li>';
   const form = $('[data-kit]');
   for (const k of ['name', 'short', 'handle', 'url', 'place']) form.elements[k].value = b[k] || '';
   $('[data-kit-title]').textContent = b.name || 'Brand';
   $('[data-bcols]').innerHTML = [['bg', 'Background'], ['ink', 'Text'], ['accent', 'Accent'], ['g1', 'Gradient 1'], ['g2', 'Gradient 2']].map(([k, l]) => { const v = b.colors[k] || '#000000'; return `<button type="button" class="cbtn" data-bcol="${k}" data-v="${esc(v)}"><i style="--c:${esc(v)}"></i><span>${l}</span><em>${esc(String(v).toUpperCase())}</em></button>`; }).join('');
-  $('[data-logo-remove]').hidden = !b.logo; $('[data-logo-prev]').innerHTML = b.logo ? `<img src="${esc(b.logo)}" alt="Logo">` : `<span class="bmark" title="Studio mark, used until you import your own logo">${DEFAULT_MARK}</span>`;
+  $('[data-logo-remove]').hidden = !b.logo; $('[data-logo-prev]').innerHTML = b.logo ? logoView(b.logo, 'Logo') : `<span class="bmark" title="Studio mark, used until you import your own logo">${DEFAULT_MARK}</span>`;
   $('[data-use-logo]') && ($('[data-use-logo]').checked = !!b.useLogo);
   for (const [k, kk] of [['bfd', 'd'], ['bft', 't']]) dd(k, fontItems('Each template’s own'), b.fonts[kk] || '', (v) => { b.fonts[kk] = v; save(); drawBrands(); });
-  drawKitPreview();
+  drawKitPreview(); kitBar();
 }
+/* Brand edits show live, and are kept or undone with Save changes / Reset (each asks first). */
+let kitBase = null, kitFor = null;
+const kitSnap = () => JSON.stringify(brand());
+function kitBar() {
+  const b = brand(); if (!state.brands.length) return;
+  if (kitFor !== b.id || kitBase == null) { kitFor = b.id; kitBase = kitSnap(); }
+  const dirty = kitSnap() !== kitBase;
+  $('[data-kit-reset]').disabled = !dirty; $('[data-kit-commit]').disabled = !dirty;
+  $('[data-kit-state]').textContent = dirty ? 'Unsaved changes' : 'All changes saved';
+  $('[data-kit-save]').classList.toggle('is-dirty', dirty);
+}
+const kitDirty = () => state.brands.length && kitFor === brand().id && kitBase != null && kitSnap() !== kitBase;
+function kitRevert() { const b = brand(), old = JSON.parse(kitBase); Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, old); save(); }
+async function kitSave() {
+  const b = brand(); if (!(await ask(`Save changes to “${b.name}”?`, 'The new name, colours, fonts and logo are used everywhere in the studio.', { yes: 'Save changes', danger: false }))) return;
+  kitBase = kitSnap(); saveNow(); click('ok'); kitBar(); bubble('Brand saved.');
+}
+async function kitReset() {
+  const b = brand(); if (!(await ask(`Reset “${b.name}”?`, 'Everything you changed since the last save is undone.', { yes: 'Reset' }))) return;
+  kitRevert(); drawTop(); drawBrands(); bubble('Changes undone.');
+}
+// before leaving a brand with unsaved edits, ask whether to keep them
+async function kitLeave() {
+  if (!kitDirty()) return; const b = brand();
+  if (await ask(`Save changes to “${b.name}”?`, 'You changed this brand. Keep the changes, or undo them.', { yes: 'Save changes', no: 'Undo changes', danger: false })) { kitBase = kitSnap(); saveNow(); bubble('Brand saved.'); }
+  else { kitRevert(); drawTop(); }
+  kitBase = null;
+}
+$('[data-kit-commit]').onclick = kitSave; $('[data-kit-reset]').onclick = kitReset;
+addEventListener('hashchange', (e) => { if (String(e.oldURL).includes('#/brands') && !location.hash.startsWith('#/brands')) kitLeave(); });
+const randMark = () => BRAND_STARTERS[Math.floor(Math.random() * BRAND_STARTERS.length)].logo;
 function drawBrandStart() {
   const box = $('[data-brand-empty]'); if (box.dataset.drawn) return; box.dataset.drawn = '1';
   const pick = BRAND_STARTERS.slice().sort(() => Math.random() - .5).slice(0, 3);
@@ -925,7 +959,7 @@ function drawBrandStart() {
 }
 $('[data-brand-empty]').addEventListener('click', (e) => {
   const t = e.target.closest('[data-bstart]'); if (!t) return;
-  const k = t.dataset.bstart, pre = k === 'new' ? { name: 'My brand', short: 'MB' } : JSON.parse(JSON.stringify(BRAND_STARTERS[+k]));
+  const k = t.dataset.bstart, pre = k === 'new' ? { name: 'My brand', short: 'MB', logo: randMark(), useLogo: true } : JSON.parse(JSON.stringify(BRAND_STARTERS[+k]));
   const nb = newBrand(pre); state.brands.push(nb); state.brand = nb.id; save(); click('ok'); drawTop(); drawBrands();
   const wrap = $('#brands .brands'); if (fxOn()) wrap.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
   if (k === 'new') setTimeout(() => { const n = $('[data-kit] [name=name]'); n.focus(); n.select(); }, 60);
@@ -936,13 +970,14 @@ function contrast(a, c) {
 }
 function drawKitPreview() {
   const b = brand();
-  $('[data-kit-preview]').innerHTML = ['x-lime-statement', 'mo-aura', 'x-blue-statement', 'y-letter-window'].map((id) => ad(id, { format: 'square', palette: 'brand' })).join('');
+  $('[data-kit-preview]').innerHTML = ['book-call', 'mo-cover', 's-create-step', 'y-letter-window'].map((id) => ad(id, { format: 'square', palette: 'brand' })).join('');
   const r = contrast(toHex(b.colors.bg), toHex(b.colors.ink));
   $('[data-contrast]').textContent = `${r.toFixed(1)} : 1 text on background, ${r >= 4.5 ? 'passes AA' : 'too low for small text'}`;
 }
-$('[data-brand-list]').addEventListener('click', (e) => {
+$('[data-brand-list]').addEventListener('click', async (e) => {
   const c = e.target.closest('[data-bid]'); if (!c) return;
-  if (c.dataset.bid === '+') { const nb = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR' }); state.brands.push(nb); state.brand = nb.id; }
+  if (c.dataset.bid !== state.brand) await kitLeave();
+  if (c.dataset.bid === '+') { const nb = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR', logo: randMark(), useLogo: true }); state.brands.push(nb); state.brand = nb.id; }
   else state.brand = c.dataset.bid;
   save(); click('ok'); drawTop(); drawBrands();
 });
@@ -952,7 +987,7 @@ $('[data-kit]').addEventListener('input', (e) => {
   if (name.startsWith('c-')) b.colors[name.slice(2)] = value;
   else if (name === 'useLogo') b.useLogo = checked;
   else b[name] = value;
-  save(); drawKitPreview(); if (name === 'name') drawTop();
+  save(); drawKitPreview(); kitBar(); if (name === 'name') drawTop();
   if (name === 'useLogo' || name === 'short') drawBrands();
 });
 $('[data-kit-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawTop(); drawBrands(); };
@@ -1221,7 +1256,7 @@ $('[data-proj-grid]').addEventListener('pointerdown', (e) => {
 
 $('[data-bcols]').addEventListener('click', (e) => {
   const cb = e.target.closest('[data-bcol]'); if (!cb) return; const k = cb.dataset.bcol;
-  openPicker(cb, cb.dataset.v, (v) => { const b = brand(); b.colors[k] = v; cb.dataset.v = v; cb.querySelector('i').style.setProperty('--c', v); cb.querySelector('em').textContent = v.toUpperCase(); save(); drawKitPreview(); });
+  openPicker(cb, cb.dataset.v, (v) => { const b = brand(); b.colors[k] = v; queueMicrotask(kitBar); cb.dataset.v = v; cb.querySelector('i').style.setProperty('--c', v); cb.querySelector('em').textContent = v.toUpperCase(); save(); drawKitPreview(); });
 });
 
 /* two fingers on the artboard pinch to zoom around their midpoint */

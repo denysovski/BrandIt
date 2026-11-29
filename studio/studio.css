@@ -1452,3 +1452,11 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .bs-dots i + i { margin-left: 3px; }
 @media (prefers-reduced-motion: reduce) { .bs-go, .bs-go svg { transition: none; } }
 .bs-dots i { box-shadow: 0 0 0 3px #fff, inset 0 0 0 1px rgb(0 0 0 / .12); }
+
+/* brand: Save changes and Reset at the bottom of the form */
+.kit-save { grid-column: 1 / 7; display: flex; align-items: center; gap: 10px; margin-top: 18px; padding: 14px 0 0; border-top: 1px solid var(--line); }
+.kit-state { margin: 0 auto 0 0; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+.kit-save.is-dirty .kit-state { color: var(--ink); }
+.kit-save.is-dirty .kit-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #e8a400; }
+.kit-save .btn { height: 42px; }
+.kit-save .btn:disabled { opacity: .4; cursor: default; }

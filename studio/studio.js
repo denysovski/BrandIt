@@ -728,7 +728,7 @@ $('#projects').addEventListener('click', async (e) => {
   if (e.target.closest('[data-proj-set]')) { const m = $('[data-proj-menu]'); m.hidden = !m.hidden; $('[data-proj-set]').setAttribute('aria-expanded', String(!m.hidden)); }
   if (e.target.closest('[data-proj-delete]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (await ask(`Delete “${pr.name}”?`, `The project and its ${pr.posts.length} saved post${pr.posts.length === 1 ? '' : 's'} are removed. This cannot be undone.`)) { state.projects = state.projects.filter((x) => x.id !== pr.id); state.project = null; save(); drawProjects(); } }
   if (e.target.closest('[data-proj-rename],[data-proj-pic]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); openProjEdit(pr, !!e.target.closest('[data-proj-rename]')); }
-  if (e.target.closest('[data-proj-export]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (!pr.posts.length) { toast('Nothing to export yet. Save a post first.'); return; } for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
+  if (e.target.closest('[data-proj-export]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (!pr.posts.length) { toast('Nothing to export yet. Save a post first.'); return; } for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(await fitMarkup(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), f.w, f.h), { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
 });
 /* edit project: picture for the bubble and the name */
 let peDraft = null;
@@ -842,7 +842,7 @@ function toast(text, { time = 4200, ok = false } = {}) {
 const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 async function exportOne(id, format, kind = 'png', scale = 1) {
   const f = fmt(format);
-  const markup = render(id, { palette: palObj(palFor(id)), style: state.styles[id] || {}, fields: state.fields[id] || {}, brand: brandForRender(), image: photoFor(id), images: slotsFor(id) });
+  const markup = await fitMarkup(render(id, { palette: palObj(palFor(id)), style: styleFor(id), fields: state.fields[id] || {}, brand: brandForRender(), image: photoFor(id), images: slotsFor(id) }), f.w, f.h);
   const svg = await toSVG(markup, { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() });
   const name = `${id}-${f.w}x${f.h}`;
   if (kind === 'svg') return download(new Blob([svg], { type: 'image/svg+xml' }), name + '.svg');
@@ -1978,3 +1978,52 @@ function drawProfileStats() { const h = location.hash.split('/')[2]; const key =
   const end = () => { if (!drag) return; drag = null; bar.classList.remove('drag'); show(cur); };
   bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
 })();
+
+/* ---------------- text that never collides ----------------
+   A brand or a chosen font can be much wider than the one a template was drawn for. After an ad is
+   on screen (and before export) text blocks that now overlap each other, or run off the edge, are made
+   smaller step by step until they fit. Overlaps the template already has by design are left alone:
+   they are measured first with the template's own fonts. */
+function fitAd(adEl) {
+  const box = adEl.getBoundingClientRect(); if (box.width < 40 || box.height < 40) return;
+  const custom = /--f[dt]:/.test(adEl.getAttribute('style') || ''); if (!custom) return; // the template's own fonts fit by design
+  const els = [...adEl.querySelectorAll('[data-n]')].filter((e) => e.textContent.trim() && (!e.checkVisibility || e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) && !e.closest('[aria-hidden="true"]'));
+  if (els.length < 1) return;
+  const ink = (e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width ? b : e.getBoundingClientRect(); };
+  const hit = (a, b) => { const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 2 && h > 2 ? (w * h) / Math.max(1, Math.min(a.width * a.height, b.width * b.height)) : 0; };
+  // overlaps that are part of the design: measure with the template's own fonts
+  const st = adEl.style, fd = st.getPropertyValue('--fd'), ft = st.getPropertyValue('--ft'), fdx = st.getPropertyValue('--fdx');
+  st.removeProperty('--fd'); st.removeProperty('--ft'); st.removeProperty('--fdx');
+  let r0 = els.map(ink); const designed = new Set();
+  els.forEach((a, i) => els.forEach((b, j) => { if (j > i && hit(r0[i], r0[j]) > .04) designed.add(i + ',' + j); }));
+  const out0 = r0.map((r) => r.right > box.right + 2 || r.left < box.left - 2);
+  if (fd) st.setProperty('--fd', fd); if (ft) st.setProperty('--ft', ft); if (fdx) st.setProperty('--fdx', fdx);
+  const u = Math.min(box.width, box.height) / 100;
+  for (let pass = 0; pass < 14; pass++) {
+    const r = els.map(ink); let worst = -1;
+    for (let i = 0; i < els.length && worst < 0; i++) {
+      if (!out0[i] && (r[i].right > box.right + 2 || r[i].left < box.left - 2)) worst = i;
+      for (let j = 0; j < els.length && worst < 0; j++) if (j !== i && !designed.has(Math.min(i, j) + ',' + Math.max(i, j)) && hit(r[i], r[j]) > .04) {
+        worst = parseFloat(getComputedStyle(els[i]).fontSize) >= parseFloat(getComputedStyle(els[j]).fontSize) ? i : j;
+      }
+    }
+    if (worst < 0) break;
+    const e = els[worst], px = parseFloat(getComputedStyle(e).fontSize), base = +(e.dataset.fit0 ||= px);
+    if (px < base * .5) break; // never smaller than half; better a small overlap than unreadable text
+    e.style.fontSize = `calc(var(--u) * ${((px * .92) / u).toFixed(3)})`; e.classList.add('is-fitted');
+  }
+}
+const fitQueue = new Set(); let fitRaf = 0;
+const fitIO = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { fitIO.unobserve(en.target); fitQueue.add(en.target); if (!fitRaf) fitRaf = requestAnimationFrame(runFits); } }), { rootMargin: '200px' });
+function runFits() { fitRaf = 0; const t0 = performance.now(); for (const a of fitQueue) { fitQueue.delete(a); if (a.isConnected) fitAd(a); if (performance.now() - t0 > 12) { fitRaf = requestAnimationFrame(runFits); break; } } }
+const watchAds = (root) => { if (root.nodeType !== 1) return; if (root.matches('.bi-ad')) fitIO.observe(root); root.querySelectorAll?.('.bi-ad').forEach((a) => fitIO.observe(a)); };
+new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(watchAds))).observe(document.body, { childList: true, subtree: true });
+watchAds(document.body);
+document.fonts?.addEventListener?.('loadingdone', () => document.querySelectorAll('.bi-ad').forEach((a) => { a.querySelectorAll('.is-fitted').forEach((e) => { e.style.fontSize = ''; e.classList.remove('is-fitted'); delete e.dataset.fit0; }); fitIO.unobserve(a); fitIO.observe(a); }));
+// the same fitting for exports: lay the ad out off screen at its real size, fit, then use that markup
+async function fitMarkup(markup, w, h) {
+  if (!/--f[dt]:/.test(markup)) return markup;
+  const host = document.createElement('div'); host.style.cssText = `position:fixed;left:-100000px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
+  host.innerHTML = markup; document.body.append(host); fitIO.unobserve(host.firstElementChild);
+  try { await document.fonts?.ready; fitAd(host.firstElementChild); return host.innerHTML; } finally { host.remove(); }
+}

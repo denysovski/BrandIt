@@ -230,7 +230,7 @@ function drawLibrary(animate, skeleton) {
   $('[data-sc-clear]').hidden = !ownPool;
   const grid = $('[data-lib-grid]');
   const paint = () => {
-    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in"><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
+    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
   };
   if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
   if (skeleton) {
@@ -2035,3 +2035,16 @@ async function fitMarkup(markup, w, h) {
   host.innerHTML = markup; document.body.append(host); fitIO.unobserve(host.firstElementChild);
   try { await document.fonts?.ready; fitAd(host.firstElementChild); return host.innerHTML; } finally { host.remove(); }
 }
+
+/* coming soon card: the Solar Bloom gradient plays only inside a soft circle that follows the pointer */
+(() => {
+  let raf = 0;
+  document.addEventListener('pointerover', (e) => {
+    const box = e.target.closest?.('[data-soon]'); if (!box || box.dataset.live || matchMedia('(hover: none)').matches) return;
+    box.dataset.live = '1'; const v = box.querySelector('video');
+    if (fxOn()) { v.preload = 'auto'; v.play().catch(() => {}); }
+    const move = (ev) => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { const r = box.getBoundingClientRect(); box.style.setProperty('--mx', (ev.clientX - r.left) + 'px'); box.style.setProperty('--my', (ev.clientY - r.top) + 'px'); }); };
+    move(e); box.addEventListener('pointermove', move);
+    box.addEventListener('pointerleave', () => { box.removeEventListener('pointermove', move); delete box.dataset.live; setTimeout(() => { if (!box.dataset.live) v.pause(); }, 450); }, { once: true });
+  });
+})();

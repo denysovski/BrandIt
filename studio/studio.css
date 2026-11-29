@@ -1460,3 +1460,13 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .kit-save.is-dirty .kit-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #e8a400; }
 .kit-save .btn { height: 42px; }
 .kit-save .btn:disabled { opacity: .4; cursor: default; }
+
+/* coming soon: gradient video masked to a circle around the pointer, kept faint so the mark and text stay crisp */
+.soon-in { position: relative; overflow: hidden; isolation: isolate; }
+.soon-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; pointer-events: none; opacity: 0;
+  -webkit-mask-image: radial-gradient(circle 150px at var(--mx, 50%) var(--my, 50%), #000 0%, rgb(0 0 0 / .55) 45%, transparent 100%);
+  mask-image: radial-gradient(circle 150px at var(--mx, 50%) var(--my, 50%), #000 0%, rgb(0 0 0 / .55) 45%, transparent 100%);
+  transition: opacity .45s ease; }
+.soon-in[data-live] .soon-vid { opacity: .55; }
+.soon-mark, :root .soon b { position: relative; z-index: 1; }
+@media (hover: none), (prefers-reduced-motion: reduce) { .soon-vid { display: none; } }

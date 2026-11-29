@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=38';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=39';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -931,7 +931,6 @@ function kitBar() {
 const kitDirty = () => state.brands.length && kitFor === brand().id && kitBase != null && kitSnap() !== kitBase;
 function kitRevert() { const b = brand(), old = JSON.parse(kitBase); Object.keys(b).forEach((k) => delete b[k]); Object.assign(b, old); save(); }
 async function kitSave() {
-  const b = brand(); if (!(await ask(`Save changes to “${b.name}”?`, 'The new name, colours, fonts and logo are used everywhere in the studio.', { yes: 'Save changes', danger: false }))) return;
   kitBase = kitSnap(); saveNow(); click('ok'); kitBar(); bubble('Brand saved.');
 }
 async function kitReset() {
@@ -968,9 +967,11 @@ function contrast(a, c) {
   const lum = (h) => { const x = h.match(/\w\w/g).map((v) => parseInt(v, 16) / 255).map((v) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); return .2126 * x[0] + .7152 * x[1] + .0722 * x[2]; };
   const [x, y] = [lum(a.slice(1)), lum(c.slice(1))].sort((p, q) => q - p); return (x + .05) / (y + .05);
 }
+// only on the Brands page: Club cover gets a gradient made of the brand's Gradient 1 and Gradient 2, to test them
+const KIT_GRAD = { type: 'linear', angle: 165, op: 1, stops: [{ c: 'color-mix(in srgb, var(--g1) 88%, transparent)', p: 0 }, { c: 'color-mix(in srgb, var(--g1) 25%, transparent)', p: 45 }, { c: 'color-mix(in srgb, var(--g2) 92%, transparent)', p: 100 }] };
 function drawKitPreview() {
   const b = brand();
-  $('[data-kit-preview]').innerHTML = ['book-call', 'mo-cover', 's-create-step', 'y-letter-window'].map((id) => ad(id, { format: 'square', palette: 'brand' })).join('');
+  $('[data-kit-preview]').innerHTML = ['book-call', 'mo-cover', 's-create-step', 'y-letter-window'].map((id) => ad(id, { format: 'square', palette: 'brand', ...(id === 'mo-cover' ? { style: { ...styleFor(id), grad: 'custom', gradC: KIT_GRAD } } : {}) })).join('');
   const r = contrast(toHex(b.colors.bg), toHex(b.colors.ink));
   $('[data-contrast]').textContent = `${r.toFixed(1)} : 1 text on background, ${r >= 4.5 ? 'passes AA' : 'too low for small text'}`;
 }

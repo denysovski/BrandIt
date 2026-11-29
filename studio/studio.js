@@ -404,6 +404,7 @@ function gridPop(f, gr) {
 document.addEventListener('pointerdown', (e) => { if (gridOpen && !e.target.closest('.cv-gridw')) { gridOpen = false; drawCanvas(); } });
 document.addEventListener('keydown', (e) => { if (gridOpen && e.key === 'Escape') { gridOpen = false; drawCanvas(); } if (gridOpen && e.key === 'Enter' && e.target.matches?.('[data-grid-x],[data-grid-y]')) $('[data-grid-apply]')?.click(); });
 function afterCanvas() {
+  const cvAd = $('[data-canvas] .cv-art .bi-ad'); if (cvAd) fitAd(cvAd);
   if (picked != null) $(`[data-canvas] [data-n="${picked}"]`)?.classList.add('is-picked');
   if (layerSel?.startsWith('x:')) $(`[data-canvas] [data-x="${layerSel.slice(2)}"]`)?.classList.add('is-picked');
   markPhoto();
@@ -972,6 +973,7 @@ const KIT_GRAD = { type: 'linear', angle: 165, op: 1, stops: [{ c: 'color-mix(in
 function drawKitPreview() {
   const b = brand();
   $('[data-kit-preview]').innerHTML = ['book-call', 'mo-cover', 's-create-step', 'y-letter-window'].map((id) => ad(id, { format: 'square', palette: 'brand', ...(id === 'mo-cover' ? { style: { ...styleFor(id), grad: 'custom', gradC: KIT_GRAD } } : {}) })).join('');
+  $$('[data-kit-preview] .bi-ad').forEach(fitAd); // fit right away, so a colour or font change never shows text on top of text
   const r = contrast(toHex(b.colors.bg), toHex(b.colors.ink));
   $('[data-contrast]').textContent = `${r.toFixed(1)} : 1 text on background, ${r >= 4.5 ? 'passes AA' : 'too low for small text'}`;
 }
@@ -1995,7 +1997,7 @@ function fitAd(adEl) {
   const st = adEl.style, fd = st.getPropertyValue('--fd'), ft = st.getPropertyValue('--ft'), fdx = st.getPropertyValue('--fdx');
   st.removeProperty('--fd'); st.removeProperty('--ft'); st.removeProperty('--fdx');
   let r0 = els.map(ink); const designed = new Set();
-  els.forEach((a, i) => els.forEach((b, j) => { if (j > i && hit(r0[i], r0[j]) > .04) designed.add(i + ',' + j); }));
+  els.forEach((a, i) => els.forEach((b, j) => { if (j > i && hit(r0[i], r0[j]) > 0) designed.add(i + ',' + j); }));
   const out0 = r0.map((r) => r.right > box.right + 2 || r.left < box.left - 2);
   if (fd) st.setProperty('--fd', fd); if (ft) st.setProperty('--ft', ft); if (fdx) st.setProperty('--fdx', fdx);
   const u = Math.min(box.width, box.height) / 100;
@@ -2003,7 +2005,7 @@ function fitAd(adEl) {
     const r = els.map(ink); let worst = -1;
     for (let i = 0; i < els.length && worst < 0; i++) {
       if (!out0[i] && (r[i].right > box.right + 2 || r[i].left < box.left - 2)) worst = i;
-      for (let j = 0; j < els.length && worst < 0; j++) if (j !== i && !designed.has(Math.min(i, j) + ',' + Math.max(i, j)) && hit(r[i], r[j]) > .04) {
+      for (let j = 0; j < els.length && worst < 0; j++) if (j !== i && !designed.has(Math.min(i, j) + ',' + Math.max(i, j)) && hit(r[i], r[j]) > 0) {
         worst = parseFloat(getComputedStyle(els[i]).fontSize) >= parseFloat(getComputedStyle(els[j]).fontSize) ? i : j;
       }
     }

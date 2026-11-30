@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=46';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=48';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -304,7 +304,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && lf.open && !docum
 matchMedia('(max-width: 720px)').addEventListener('change', (e) => { if (!e.matches && lf.open) lfClose(true); });
 addEventListener('hashchange', () => { if (lf.open) lfClose(false); });
 
-$('[data-sc-shuffle]').onclick = () => { reshuffle(); drawLibrary(true, true); };
+// Shuffle really mixes things up: your preview photo steps aside and every design takes its own colours again
+$('[data-sc-shuffle]').onclick = () => { image = null; state.libPal = 'own'; save(); reshuffle(); click('tap'); drawLibrary(true, true); };
 $('[data-sc-clear]').onclick = async () => { if (!(await ask('Remove the showcase photos?', 'They are deleted from this browser. Your own uploads and projects stay.'))) return; ownPool = false; try { await poolSave([]); } catch {} pool = await builtinPool(); reshuffle(); drawLibrary(true); $('[data-sc-note]').textContent = 'Your photos were removed. The built-in showcase is back.'; };
 $('[data-lib-image]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; image = await shrink(await readFile(f)); click('ok'); drawLibrary(true); };
 $('[data-lib-grid]').addEventListener('click', (e) => {
@@ -358,9 +359,17 @@ function drawEditor() {
   dd('ft', fontItems(''), styleFor(state.tpl).ft || 'tight', withImport((v) => { st.ft = v; st.fm = v; st.ftOwn = true; save(); drawEditor(); }));
   // photo sliders
   const slots = tpl.slots || [];
-  $('[data-slots]').innerHTML = slots.length ? `<p class="g-title">Photos</p>` + slots.map((l, i) => { const src = slotsFor(tpl.id)[i]; return `<label class="slot">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>${esc(l)}</span><b>${src ? 'Replace' : 'Upload'}</b><input type="file" accept="image/*" data-slot="${i}" hidden></label>`; }).join('') : '';
-  $('[data-one-photo] .file-btn').hidden = !!slots.length;
-  $$('[data-st]').forEach((r) => { const k = r.dataset.st; r.value = st[k] ?? { ix: 50, iy: 50, iz: 1, ov: 0.6, ls: 1 }[k]; });
+  { const cov = (st.extra || []).find((x) => x.cover);
+    const bgRow = cov
+      ? `<div class="slot bg-slot" data-layer-go="x:${cov.id}" role="button" tabindex="0"><img src="${cov.src}" alt=""><span>Background image</span><span class="slot-acts"><label class="slot-rep">Replace<input type="file" accept="image/*" data-bg-image hidden></label><button type="button" class="slot-del" data-bg-del aria-label="Remove the background image" title="Remove">${IC.trash}</button></span></div>`
+      : `<label class="btn btn--line file-btn bg-add">Replace background colour with image<input type="file" accept="image/*" data-bg-image hidden></label>`;
+    const photoRows = !hasPhoto(tpl) ? '' : slots.length
+      ? slots.map((l, i) => { const src = slotsFor(tpl.id)[i], on = !!src && selKey() === srcKey(src); return `<div class="slot${on ? ' on' : ''}" data-slot-sel="${i}" role="button" tabindex="0" aria-pressed="${on}">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>${esc(l)}</span><label class="slot-rep">${src ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-slot="${i}" hidden></label></div>`; }).join('')
+      : `<div class="slot" data-main-sel role="button" tabindex="0" aria-pressed="false"><img data-main-thumb alt=""><span>Photo</span><label class="slot-rep">Replace<input type="file" accept="image/*" data-ed-image hidden></label></div>`;
+    $('[data-slots]').innerHTML = `<p class="g-title">Background</p>${bgRow}` + (photoRows ? `<p class="g-title">Template photos</p>${photoRows}` : '') + `<p class="g-title">Your images</p>`; }
+  syncPhotoSliders();
+  { const ph = hasPhoto(tpl); $('[data-photo-pos]').hidden = !ph; $('[data-photo-pos-t]').hidden = !ph; $('[data-reset="photo"]').hidden = !ph; }
+  { const ls = $('[data-logo-show]'); if (ls) ls.checked = !st.hideLogo; }
   $('[data-ed-grads]').hidden = !hasPhoto(tpl); $('[data-ed-grads-l]').hidden = !hasPhoto(tpl);
   $('[data-ed-grads]').innerHTML = [['', 'None'], ...Object.entries(gradients).map(([k, v]) => [k, v.label]), ...(state.myGrads || []).map((g) => ['my:' + g.id, g.label])].map(([k, l]) => `<button type="button" class="chip" data-grad="${k}" aria-pressed="${(k.startsWith('my:') ? st.grad === 'custom' && st.gradFrom === k : (st.grad || '') === k)}">${esc(l)}</button>`).join('')
     + `<button type="button" class="chip chip--edit" data-grad="custom" aria-pressed="${st.grad === 'custom' && !st.gradFrom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg>Make your own</button>`;
@@ -646,7 +655,8 @@ $('#editor').addEventListener('input', (e) => {
     (state.fields[state.tpl] ||= {})[t.dataset.k] = t.value; save(); soon();
   }
   if (t.dataset.col) { st[t.dataset.col] = t.value; save(); soon(); }
-  if (t.dataset.st) { st[t.dataset.st] = +t.value; save(); soon(); }
+  if (t.dataset.st) { const k = t.dataset.st, sk = selKey(); if (sk && ['ix', 'iy', 'iz'].includes(k)) { st.mpos ||= {}; const p = st.mpos[sk] || [st.ix ?? 50, st.iy ?? 50, st.iz ?? 1]; p[{ ix: 0, iy: 1, iz: 2 }[k]] = +t.value; st.mpos[sk] = p; } else st[k] = +t.value; save(); soon(); }
+  if (t.dataset.logoShow !== undefined) { st.hideLogo = !t.checked; save(); soon(); }
   if (t.dataset.fc) { (fieldMap(state.tpl)[t.dataset.fc] || []).forEach((n) => { elOf(n).c = t.value; }); save(); soon(); }
   if (t.dataset.pagerC !== undefined) { styleOf(state.tpl).pager.c = t.value; save(); soon(); }
   if (t.dataset.onefont !== undefined) { st.oneFont = t.checked; save(); drawEditor(); }
@@ -732,8 +742,33 @@ addEventListener('keydown', (e) => {
   const k = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!k) return;
   e.preventDefault(); const s = e.shiftKey ? 5 : 1; nudgeBy(k[0] * s, k[1] * s);
 });
+$('[data-slots]').addEventListener('click', (e) => {
+  if (e.target.closest('.slot-rep')) return; const row = e.target.closest('[data-slot-sel]'); if (!row) return;
+  const src = slotsFor(state.tpl)[+row.dataset.slotSel]; if (!src) { row.querySelector('input')?.click(); return; }
+  const k = 'photo:' + srcKey(src), on = layerSel === 'photo' && photoSel === k; picked = null; layerSel = on ? null : 'photo'; photoSel = on ? null : k; click('tap'); drawCanvas(); drawLayers();
+});
+$('[data-slots]').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-slot-sel]')) { e.preventDefault(); e.target.click(); } });
 $('[data-slots]').addEventListener('change', async (e) => { const i = e.target.dataset.slot; const f = e.target.files?.[0]; if (i == null || !f) return; (slotImgs[state.tpl] ||= [...slotsFor(state.tpl)])[+i] = await shrink(await readFile(f)); drawEditor(); });
-$('[data-ed-image]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; image = await shrink(await readFile(f)); click('ok'); drawEditor(); status('Photo added. Drag it in the preview to move it.'); };
+const onMainImage = async (e) => { const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  if (!hasPhoto(getTemplate(state.tpl))) { const st = styleOf(state.tpl), src = await shrink(await readFile(f), 1600); st.extra = (st.extra || []).filter((x) => !x.cover); const id = uid(); st.extra.unshift({ id, src, cover: true, px: 50, py: 50 }); if (st.layers?.order) st.layers.order = ['x:' + id, ...st.layers.order.filter((k) => !k.startsWith('x:') || st.extra.some((x) => 'x:' + x.id === k))]; save(); click('ok'); drawEditor(); status('Photo set as the background. Remove it in Layers.'); return; }
+  image = await shrink(await readFile(f)); click('ok'); drawEditor(); status('Photo added. Drag it in the preview to move it.'); };
+$('[data-slots]').addEventListener('change', (e) => { if (e.target.matches('[data-ed-image]')) onMainImage(e); });
+// the background colour can always be swapped for a picture; it sits at the very back
+$('[data-slots]').addEventListener('change', async (e) => {
+  const t = e.target; if (!t.matches('[data-bg-image]') || !t.files[0]) return;
+  const st = styleOf(state.tpl), src = await shrink(await readFile(t.files[0]), 1600); t.value = '';
+  const cov = (st.extra || []).find((x) => x.cover);
+  // the template's own full-size background shapes (no text, no pictures) step aside for the picture
+  { const ad = $('[data-canvas] .bi-ad'); if (ad && !cov) { const R = ad.getBoundingClientRect(); st.bgHide = [...ad.children].filter((n) => !n.matches('p, img, .bi-extra, .bi-cover, .bi-dg, .bi-addt') && !n.textContent.trim() && !n.querySelector('img, p, svg') && n.classList[0] && (() => { const r = n.getBoundingClientRect(); return r.width >= R.width * .9 && r.height >= R.height * .9; })()).map((n) => n.classList[0]); } }
+  if (cov) cov.src = src; else { const id = uid(); (st.extra ||= []).unshift({ id, src, cover: true, px: 50, py: 50 }); if (st.layers?.order) st.layers.order = ['x:' + id, ...st.layers.order]; }
+  save(); click('ok'); drawEditor(); status('Background image set. Remove it here or in Layers.');
+});
+$('[data-slots]').addEventListener('click', (e) => {
+  if (e.target.closest('[data-bg-del]')) { const st = styleOf(state.tpl), cov = (st.extra || []).find((x) => x.cover); if (!cov) return; st.extra = st.extra.filter((x) => x !== cov); delete st.bgHide; if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + cov.id); if (layerSel === 'x:' + cov.id) layerSel = null; save(); click('tap'); drawEditor(); return; }
+  if (e.target.closest('.slot-rep')) return;
+  if (e.target.closest('[data-main-sel]')) { const on = layerSel === 'photo' && photoSel === 'photo'; picked = null; layerSel = on ? null : 'photo'; photoSel = on ? null : 'photo'; click('tap'); drawCanvas(); drawLayers(); return; }
+  const go = e.target.closest('[data-layer-go]'); if (go) { layerSel = go.dataset.layerGo; photoSel = null; picked = null; $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'layers'))); $$('[data-pane]').forEach((pn) => { pn.hidden = pn.dataset.pane !== 'layers'; }); drawLayers(); drawCanvas(); }
+});
 if ($('[data-ed-logo]')) $('[data-ed-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawEditor(); status(`Logo saved to ${b.name}.`); };
 $('[data-font-file]').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -1352,12 +1387,18 @@ $('[data-bcols]').addEventListener('click', (e) => {
 
 /* ---------------- layers ---------------- */
 let layerSel = null, photoSel = null;
-function markPhoto() { const art = $('[data-canvas] .cv-art'); if (!art) return; art.classList.toggle('photo-picked', layerSel === 'photo' && photoSel === 'photo'); $$('[data-canvas] .bi-media.media-picked').forEach((n) => n.classList.remove('media-picked')); if (layerSel === 'photo' && photoSel?.startsWith('photo:')) $$('[data-canvas] .bi-media').filter((n) => srcKey(n.getAttribute('src')) === photoSel.slice(6)).forEach((n) => n.classList.add('media-picked')); }
+const selKey = () => (layerSel === 'photo' && photoSel?.startsWith('photo:') ? photoSel.slice(6) : null);
+const canvasSrcs = () => { const adEl = $('[data-canvas] .bi-ad'); return adEl ? [...new Set($$('.bi-media', adEl).map((n) => n.getAttribute('src')))] : []; };
+function markPhoto() { const art = $('[data-canvas] .cv-art'); if (!art) return; syncPhotoSliders(); if (markPhoto.k !== selKey()) { markPhoto.k = selKey(); drawPhotoFx(); } art.classList.toggle('photo-picked', layerSel === 'photo' && photoSel === 'photo'); $$('[data-canvas] .bi-media.media-picked').forEach((n) => n.classList.remove('media-picked')); if (layerSel === 'photo' && photoSel?.startsWith('photo:')) $$('[data-canvas] .bi-media').filter((n) => srcKey(n.getAttribute('src')) === photoSel.slice(6)).forEach((n) => n.classList.add('media-picked')); }
 const layerKeys = () => {
   const tpl = getTemplate(state.tpl), st = styleOf(state.tpl);
   const texts = $$('[data-canvas] .bi-ad [data-n]').map((n) => 't' + n.dataset.n);
-  const keys = [...(hasPhoto(tpl) ? ['photo'] : []), ...texts, ...(st.extra || []).map((x) => 'x:' + x.id)];
+  const srcs = canvasSrcs(), photos = !hasPhoto(tpl) ? [] : srcs.length > 1 ? srcs.map((u) => 'p:' + srcKey(u)) : ['photo'];
+  const covers = (st.extra || []).filter((x) => x.cover).map((x) => 'x:' + x.id);
+  const keys = [...photos, ...texts, ...(st.extra || []).map((x) => 'x:' + x.id)];
   const ord = (st.layers?.order || []).filter((k) => keys.includes(k));
+  // photos and background pictures that are new to the list start at the back, everything else at the front
+  [...photos, ...covers].slice().reverse().forEach((k) => { if (!ord.includes(k)) ord.unshift(k); });
   keys.forEach((k) => { if (!ord.includes(k)) ord.push(k); });
   return ord; // back to front
 };
@@ -1371,7 +1412,9 @@ const IC = {
   trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
 };
 function layerName(k) {
-  if (k === 'photo') return 'Template photo';
+  if (k === 'photo') return 'Photo';
+  if (k.startsWith('p:')) { const tpl = getTemplate(state.tpl), key = k.slice(2), si = (tpl.slots || []).length ? slotsFor(tpl.id).findIndex((u) => u && srcKey(u) === key) : -1; if (si >= 0) return tpl.slots[si]; const i = canvasSrcs().findIndex((u) => srcKey(u) === key); return `Photo ${i + 1}`; }
+  if (k.startsWith('x:') && (styleOf(state.tpl).extra || []).find((x) => 'x:' + x.id === k)?.cover) return 'Background photo';
   if (k.startsWith('x:')) { const i = (styleOf(state.tpl).extra || []).findIndex((x) => 'x:' + x.id === k); return `Image ${i + 1}`; }
   const el = $(`[data-canvas] .bi-ad [data-n="${k.slice(1)}"]`); const t = (el ? el.innerHTML.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '') : '').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   return t ? (t.length > 22 ? t.slice(0, 21).trimEnd() + '…' : t) : `Text ${+k.slice(1) + 1}`;
@@ -1379,15 +1422,17 @@ function layerName(k) {
 function drawLayers() {
   const box = $('[data-layers]'); if (!box || !state?.tpl) return;
   const st = styleOf(state.tpl), keys = layerKeys(), hide = st.layers?.hide || {};
-  if (layerSel && !keys.includes(layerSel)) layerSel = null;
+  if (layerSel && layerSel !== 'photo' && !keys.includes(layerSel)) layerSel = null;
+  const lsel = selKey() ? 'p:' + selKey() : layerSel;
   // the same layers as before: only move the highlight, so it can glide instead of the list being rebuilt
   const sig = keys.join('|') + '#' + Object.keys(hide).join('|') + '#' + keys.map(layerName).join('|');
-  if (box.dataset.sig === sig) { $$('.layer', box).forEach((li) => li.classList.toggle('on', li.dataset.layer === layerSel)); drawLayerProps(); return; }
+  if (box.dataset.sig === sig) { $$('.layer', box).forEach((li) => li.classList.toggle('on', li.dataset.layer === lsel)); drawLayerProps(); return; }
   box.dataset.sig = sig;
   box.innerHTML = keys.slice().reverse().map((k, i, a) => {
     const x = k.startsWith('x:') && (st.extra || []).find((q) => 'x:' + q.id === k);
-    const ic = x ? `<img src="${esc(x.src)}" alt="">` : k === 'photo' ? IC.photo : IC.text;
-    return `<li class="layer${k === layerSel ? ' on' : ''}${hide[k] ? ' off' : ''}" data-layer="${k}"><span class="lic">${ic}</span><span class="ln">${esc(layerName(k))}</span>
+    const pu = k.startsWith('p:') ? canvasSrcs().find((u) => srcKey(u) === k.slice(2)) : null;
+    const ic = x ? `<img src="${esc(x.src)}" alt="">` : pu ? `<img src="${esc(pu)}" alt="">` : k === 'photo' ? IC.photo : IC.text;
+    return `<li class="layer${k === lsel ? ' on' : ''}${hide[k] ? ' off' : ''}" data-layer="${k}"><span class="lic">${ic}</span><span class="ln">${esc(layerName(k))}</span>
       <button type="button" class="lb" data-lvis="${k}" aria-label="${hide[k] ? 'Show' : 'Hide'} layer" title="${hide[k] ? 'Show' : 'Hide'}">${hide[k] ? IC.off : IC.eye}</button>
       <button type="button" class="lb" data-lmove="${k},1" aria-label="Bring forward" title="Bring forward"${i === 0 ? ' disabled' : ''}>${IC.up}</button>
       <button type="button" class="lb" data-lmove="${k},-1" aria-label="Send backward" title="Send backward"${i === a.length - 1 ? ' disabled' : ''}>${IC.down}</button></li>`;
@@ -1399,6 +1444,7 @@ function drawLayers() {
 function morph(box, html) {
   if (box.dataset.html === html) return;
   const from = box.offsetHeight;
+  if (!html && from && fxOn()) { box.dataset.html = ''; box.getAnimations().forEach((a) => a.cancel()); box.style.overflow = 'hidden'; box.animate([{ height: from + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = () => { if (box.dataset.html === '') box.innerHTML = ''; box.style.overflow = ''; }; return; }
   box.dataset.html = html; box.innerHTML = html;
   if (!fxOn()) return;
   const to = box.offsetHeight;
@@ -1408,10 +1454,13 @@ function morph(box, html) {
 }
 function drawLayerProps() {
   const box = $('[data-layer-props]'); if (!box) return;
-  const st = styleOf(state.tpl), k = layerSel, op = st.layers?.op || {};
+  const st = styleOf(state.tpl), k = selKey() ? 'p:' + selKey() : layerSel, op = st.layers?.op || {};
   if (!k) { morph(box, ''); return; }
   const order = `<div class="row2"><button type="button" class="btn btn--line" data-lto="${k},front">Bring to front</button><button type="button" class="btn btn--line" data-lto="${k},back">Send to back</button></div>`;
-  if (k === 'photo') { morph(box, order); return; }
+  if (k === 'photo' || k.startsWith('p:')) { morph(box, order); return; }
+  const cx = (st.extra || []).find((q) => 'x:' + q.id === k && q.cover);
+  if (cx) { morph(box, `<div class="group">${rng('data-xf', 'px', 'Left – right', 0, 100, 1, cx.px ?? 50)}${rng('data-xf', 'py', 'Up – down', 0, 100, 1, cx.py ?? 50)}${rng('data-xf', 'op', 'Opacity', 0, 1, .01, cx.op ?? 1)}</div>${order}
+    <div class="row2"><label class="btn btn--line file-btn">Replace<input type="file" accept="image/*" data-xrep="${cx.id}" hidden></label><button type="button" class="btn btn--danger lb-del" data-xdel="${cx.id}">${IC.trash}Delete</button></div>`); return; }
   if (k.startsWith('t')) { morph(box, `<div class="group">${rng('data-lop', k, 'Opacity', 0, 1, .01, op[k] ?? 1)}</div>${order}`); return; }
   const x = (st.extra || []).find((q) => 'x:' + q.id === k); if (!x) { morph(box, ''); return; }
   morph(box, `<div class="group">${rng('data-xf', 'w', 'Size', 5, 150, 1, x.w ?? 40)}${rng('data-xf', 'r', 'Rotation', -180, 180, 1, x.r || 0)}${rng('data-xf', 'rad', 'Corners', 0, 50, 1, x.rad || 0)}${rng('data-xf', 'op', 'Opacity', 0, 1, .01, x.op ?? 1)}${rng('data-xf', 'br', 'Brightness', .2, 2, .01, x.br ?? 1)}${rng('data-xf', 'ct', 'Contrast', .2, 2, .01, x.ct ?? 1)}${rng('data-xf', 'sat', 'Saturation', 0, 2, .01, x.sat ?? 1)}${rng('data-xf', 'bl', 'Blur', 0, 6, .1, x.bl ?? 0)}</div>${order}
@@ -1425,7 +1474,7 @@ $('[data-pane="layers"]').addEventListener('click', async (e) => {
   const to = e.target.closest('[data-lto]'); if (to) { const [k, w] = to.dataset.lto.split(','); setOrder((o) => { o.splice(o.indexOf(k), 1); if (w === 'front') o.push(k); else o.unshift(k); }); click('tap'); return; }
   const del = e.target.closest('[data-xdel]'); if (del) { if (!(await ask('Delete this image?', 'It is removed from this post. This cannot be undone.'))) return; st.extra = (st.extra || []).filter((x) => x.id !== del.dataset.xdel); if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + del.dataset.xdel); layerSel = null; save(); drawLayers(); soon(); return; }
   const rs = e.target.closest('[data-lreset]'); if (rs) { delete st.photoFx; if (st.layers?.op) delete st.layers.op.photo; save(); drawLayers(); soon(); return; }
-  const li = e.target.closest('[data-layer]'); if (li) { layerSel = li.dataset.layer; picked = layerSel.startsWith('t') ? layerSel.slice(1) : null; photoSel = layerSel === 'photo' ? 'photo' : null; drawLayers(); drawCanvas(); }
+  const li = e.target.closest('[data-layer]'); if (li) { const lk = li.dataset.layer; if (lk.startsWith('p:')) { layerSel = 'photo'; photoSel = 'photo:' + lk.slice(2); } else { layerSel = lk; photoSel = lk === 'photo' ? 'photo' : null; } picked = layerSel.startsWith('t') ? layerSel.slice(1) : null; drawLayers(); drawCanvas(); }
 });
 $('[data-pane="layers"]').addEventListener('input', (e) => {
   const t = e.target, st = styleOf(state.tpl), v = +t.value;
@@ -1876,7 +1925,8 @@ function drawPhotoSel() {
   const srcs = adEl ? [...new Set($$('.bi-media', adEl).map((n) => n.getAttribute('src')))] : [];
   if (!srcs.length) { box.innerHTML = ''; return; }
   const items = srcs.length > 1 ? srcs.map((u, i) => ['photo:' + srcKey(u), `Photo ${i + 1}`, u]) : [['photo', 'Select photo', srcs[0]]];
-  box.innerHTML = items.map(([k, l, u]) => { const on = layerSel === 'photo' && (photoSel === k || (srcs.length === 1 && photoSel)); return `<button type="button" class="chip psel" data-psel-k="${esc(k)}" aria-pressed="${on}"><img src="${esc(u)}" alt="">${on ? (srcs.length > 1 ? l + ' selected' : 'Photo selected') : l}</button>`; }).join('');
+  if ((getTemplate(state.tpl)?.slots || []).length || srcs.length === 1) { box.innerHTML = ''; return; }
+  box.innerHTML = items.map(([k, l, u]) => { const on = layerSel === 'photo' && (photoSel === k || (srcs.length === 1 && photoSel)); return `<button type="button" class="chip psel" data-psel-k="${esc(k)}" aria-pressed="${on}"><img src="${esc(u)}" alt="">${l}</button>`; }).join('');
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-psel-k]'); if (!b) return; const k = b.dataset.pselK, on = b.getAttribute('aria-pressed') === 'true';
@@ -1955,16 +2005,24 @@ $('[data-gradc]').addEventListener('pointerdown', (e) => {
 
 /* ---------------- photo look: black and white, brightness, contrast, saturation, blur ---------------- */
 const greyByDefault = (id) => /img\([^)]*'(grey|soft)'/.test(String(getTemplate(id)?.html || ''));
+function syncPhotoSliders() {
+  if (!state?.tpl) return; const st = styleOf(state.tpl), sk = selKey(), p = sk && st.mpos?.[sk];
+  { const t = $('[data-photo-pos-t]'), n = canvasSrcs().length; if (t) t.textContent = n > 1 ? (sk ? 'Selected photo' : 'All photos · pick one above to adjust it alone') : 'Photo'; }
+  const val = { ix: p ? p[0] : st.ix ?? 50, iy: p ? p[1] : st.iy ?? 50, iz: p ? p[2] ?? 1 : st.iz ?? 1, ov: st.ov ?? 0.6, ls: st.ls ?? 1 };
+  $$('[data-st]').forEach((r) => { if (document.activeElement !== r) r.value = val[r.dataset.st]; });
+  { const m = $('[data-main-sel]'); if (m) { const on = layerSel === 'photo' && photoSel === 'photo'; m.classList.toggle('on', on); m.setAttribute('aria-pressed', String(on)); const th = $('[data-main-thumb]'), u = canvasSrcs()[0]; if (th && u && th.getAttribute('src') !== u) th.src = u; } }
+  $$('[data-slot-sel]').forEach((d) => { const src = slotsFor(state.tpl)[+d.dataset.slotSel], on = !!src && sk === srcKey(src); d.classList.toggle('on', on); d.setAttribute('aria-pressed', String(on)); });
+}
 function drawPhotoFx() {
   const box = $('[data-photo-fx]'); if (!box || !state?.tpl) return; const tpl = getTemplate(state.tpl);
   if (!hasPhoto(tpl)) { box.hidden = true; return; } box.hidden = false;
-  const st = styleOf(state.tpl), f = st.photoFx || (!image && shuf.fx[state.tpl]) || {}, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = st.layers?.op?.photo ?? f.op ?? 1;
+  const st = styleOf(state.tpl), sk = selKey(), f0 = st.photoFx || (!image && shuf.fx[state.tpl]) || {}, f = sk ? { ...f0, ...(st.mfx?.[sk] || {}) } : f0, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = (sk ? st.layers?.op?.['p:' + sk] : null) ?? st.layers?.op?.photo ?? f.op ?? 1;
   box.innerHTML = `${rng('data-pfx', 'sat', 'Saturation', 0, 2, .01, sat)}${rng('data-pfx', 'br', 'Brightness', .2, 2, .01, f.br ?? 1)}${rng('data-pfx', 'ct', 'Contrast', .2, 2, .01, f.ct ?? 1)}${rng('data-pfx', 'bl', 'Blur', 0, 6, .1, f.bl ?? 0)}${rng('data-pfx', 'op', 'Opacity', 0, 1, .01, op)}`;
 }
 $('[data-pane="photo"]').addEventListener('input', (e) => {
   const t = e.target; if (!t.dataset.pfx) return; const st = styleOf(state.tpl), v = +t.value;
   const em = t.parentElement.querySelector('em'); if (em) em.textContent = Math.round(((v - +t.min) / (+t.max - +t.min)) * 100);
-  if (t.dataset.pfx === 'op') { st.layers ||= {}; st.layers.op ||= {}; st.layers.op.photo = v; } else (st.photoFx ||= {})[t.dataset.pfx] = v;
+  const sk = selKey(); if (t.dataset.pfx === 'op') { st.layers ||= {}; st.layers.op ||= {}; st.layers.op[sk ? 'p:' + sk : 'photo'] = v; } else if (sk) { st.mfx ||= {}; (st.mfx[sk] ||= {})[t.dataset.pfx] = v; } else (st.photoFx ||= {})[t.dataset.pfx] = v;
   if (t.dataset.pfx === 'sat') { const bw = $('[data-bw]'); if (bw) bw.checked = v === 0; }
   save(); soon();
 });

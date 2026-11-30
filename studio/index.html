@@ -8,7 +8,7 @@
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<link rel="stylesheet" href="studio.css?v=76">
+<link rel="stylesheet" href="studio.css?v=78">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -90,19 +90,24 @@
         <div class="pane" data-pane="photo" role="tabpanel" hidden>
           <div class="psel-row" data-psel></div>
           <div class="slots" data-slots></div>
-          <div class="row2" data-one-photo>
-            <label class="btn file-btn">Upload photo<input type="file" accept="image/*" data-ed-image hidden></label>
-            <label class="btn btn--line file-btn">Add another image<input type="file" accept="image/*" data-add-img hidden></label>
+          <div class="add-own" data-one-photo>
+            <label class="btn btn--line file-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add image<input type="file" accept="image/*" data-add-img hidden></label>
+            <p class="hint">A new picture on top of the design. Move it, round its corners and adjust it in Layers.</p>
           </div>
-          <div class="group">
+          <p class="g-title" data-photo-pos-t>Selected photo</p>
+          <div class="group" data-photo-pos>
             <label class="range"><span>Left – right</span><input type="range" min="0" max="100" step="1" data-st="ix"></label>
             <label class="range"><span>Up – down</span><input type="range" min="0" max="100" step="1" data-st="iy"></label>
             <label class="range"><span>Zoom</span><input type="range" min="1" max="2.5" step=".01" data-st="iz"></label>
             <label class="range"><span>Overlay</span><input type="range" min="0" max="1" step=".01" data-st="ov"></label>
-            <label class="range"><span>Logo size</span><input type="range" min=".4" max="3" step=".05" data-st="ls"></label>
           </div>
           <div class="group photofx" data-photo-fx></div>
-          <button type="button" class="btn btn--line" data-reset="photo">Reset photo</button>
+          <button type="button" class="btn btn--line" data-reset="photo">Reset photos</button>
+          <p class="g-title logo-t">Logo</p>
+          <div class="group logo-grp">
+            <label class="check small"><input type="checkbox" data-logo-show checked> Show logo</label>
+            <label class="range"><span>Logo size</span><input type="range" min=".4" max="3" step=".05" data-st="ls"></label>
+          </div>
         </div>
 
         <div class="pane" data-pane="layers" role="tabpanel" hidden>
@@ -392,6 +397,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=74"></script>
+<script type="module" src="studio.js?v=77"></script>
 </body>
 </html>

@@ -1660,5 +1660,24 @@ a.logo, a.logo:hover, a.logo:focus { opacity: 1; color: inherit; text-decoration
 @media (prefers-reduced-motion: reduce) { .pf-cover-links a:hover, .pf-links a:hover { transform: none; } }
 
 /* editor photo tab: the two photo buttons share one row */
-[data-one-photo] { grid-template-columns: 1fr 1fr; }
-[data-one-photo] > .file-btn { grid-column: auto !important; width: 100%; justify-content: center; text-align: center; }
+
+/* photo rows: the row selects the photo, only the button replaces it */
+.slot { transition: background-color .2s, color .2s, border-color .2s; }
+.slot-rep { font-weight: 500; font-size: 12px; padding: 6px 12px; border-radius: 99px; background: var(--ink); color: var(--on-ink); cursor: pointer; transition: opacity .2s; }
+.slot-rep:hover { opacity: .85; }
+.slot.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.slot.on .slot-rep { background: var(--bg); color: var(--ink); }
+.slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.logo-t { margin-top: 18px; }
+.logo-grp .check { margin-bottom: 6px; }
+
+/* photo tab: background, template photos, your images */
+.slots .g-title { margin-top: 14px; } .slots .g-title:first-child { margin-top: 0; }
+.bg-add { width: 100%; justify-content: center; }
+.slot-acts { display: flex; align-items: center; gap: 6px; }
+.slot-del { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--soft); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.slot-del svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.slot img[data-main-thumb]:not([src]) { visibility: hidden; }
+.bg-slot { grid-template-columns: 48px 1fr auto; }
+.add-own { display: grid; gap: 6px; margin: 8px 0 14px; } .add-own .file-btn { width: 100%; justify-content: center; gap: 6px; } .add-own svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.add-own .hint { font-size: 12px; color: var(--muted); margin: 0; }

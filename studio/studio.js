@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=45';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=46';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -49,7 +49,7 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); retu
 async function hash(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('brandit:' + s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 
 const newBrand = (o = {}) => ({ id: uid(), ...brandDefaults, logo: '', useLogo: true, colors: { bg: '#0b0b0b', ink: '#ffffff', accent: '#e8401c', g1: '#e8401c', g2: '#0b0b0b' }, fonts: { d: '', t: '', m: '' }, ...o });
-const freshState = (name) => ({ name, tpl: 'mo-crosshair', format: 'portrait', custom: { w: 1080, h: 1350 }, libFormat: 'portrait', libPal: 'own', cat: 'All', set: 'Launch week', setFormat: 'portrait', fields: {}, styles: {}, pal: {}, brands: [newBrand({ name: 'north.', short: 'NO' })], brand: null, userFonts: [], muted: false, fx: true, snap: true, rulers: true, mirror: true, guides: { v: [], h: [] }, myPalettes: [], projects: [{ id: uid(), name: 'My first series', posts: [] }], project: null, editing: null });
+const freshState = (name) => ({ name, tpl: 'mo-crosshair', format: 'portrait', custom: { w: 1080, h: 1350 }, libFormat: 'portrait', libPal: 'own', libCols: 2, cat: 'All', set: 'Launch week', setFormat: 'portrait', fields: {}, styles: {}, pal: {}, brands: [newBrand({ name: 'north.', short: 'NO' })], brand: null, userFonts: [], muted: false, fx: true, snap: true, rulers: true, mirror: true, guides: { v: [], h: [] }, myPalettes: [], projects: [{ id: uid(), name: 'My first series', posts: [] }], project: null, editing: null });
 let user = null, state = null, image = null, picked = null;
 const slotImgs = {};
 /* ---------------- showcase: random photos and colours on every refresh ---------------- */
@@ -232,16 +232,17 @@ document.addEventListener('click', (e) => { const a = e.target.closest('.dock a,
 /* ---------------- Library ---------------- */
 function drawLibrary(animate, skeleton) { mobileNote();
   // on small screens only All, Minimal and Gradient show; the dots open the rest as a grid
-  const catBtn = (c, k) => `<button type="button" class="chip${k > 2 ? ' cat-x' : ''}" data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
+  const catBtn = (c, k) => `<button type="button" class="chip${k > 2 ? ' cat-x' : ''}"${k > 2 ? ` style="--i:${k - 3}"` : ''} data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
   const cats = ['All', ...categories], catsEl = $('[data-cats]'), wasOpen = catsEl.classList.contains('open');
-  catsEl.innerHTML = cats.slice(0, 3).map(catBtn).join('') + `<button type="button" class="chip cat-more" data-cat-more aria-expanded="${wasOpen}" aria-label="More styles" title="More styles"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>` + cats.slice(3).map((c, k) => catBtn(c, k + 3)).join('');
+  catsEl.innerHTML = cats.slice(0, 3).map(catBtn).join('') + `<button type="button" class="chip cat-more" data-cat-more aria-expanded="${wasOpen}" aria-label="${wasOpen ? 'Close styles' : 'More styles'}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><b>Close</b></button>` + cats.slice(3).map((c, k) => catBtn(c, k + 3)).join('');
   dd('lib-format', formatItems(), state.libFormat, (v) => { state.libFormat = v; save(); drawLibrary(true); });
   { const ls = $('[data-lib-size]'); const on = state.libFormat === 'custom'; if (ls.hidden === on) { ls.hidden = !on; if (on) ls.animate?.([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
     $$('[data-lsize]', ls).forEach((i) => { if (document.activeElement !== i) i.value = state.custom[i.dataset.lsize]; }); }
   dd('lib-pal', [{ value: 'own', label: 'Each its own' }, ...palList().slice(1).map(([k, l]) => ({ value: k, label: l, swatch: palSwatch(k) }))], state.libPal, (v) => { state.libPal = v; save(); drawLibrary(true); });
   $('[data-sc-note]').textContent ||= ownPool ? `${pool.length} of your photos · shuffled on every refresh` : '';
   $('[data-sc-clear]').hidden = !ownPool;
-  const grid = $('[data-lib-grid]');
+  const grid = $('[data-lib-grid]'); grid.classList.toggle('cols-1', state.libCols === 1); lfDot();
+  if (lf.open) { lf.dirty = true; return; }
   const paint = () => {
     grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
   };
@@ -262,6 +263,47 @@ $('[data-sc-folder]').onchange = async (e) => {
   pool = out; ownPool = true; try { await poolSave(out); note.textContent = `${out.length} photos saved in this browser. They shuffle on every refresh.`; } catch { note.textContent = `${out.length} photos loaded for this visit (the browser has no room to keep them).`; }
   image = null; reshuffle(); drawLibrary(true);
 };
+/* ---------------- Library filters on phones: a floating button opens a full-screen sheet ---------------- */
+const lf = { open: false, dirty: false, snap: null, cols: 2, homes: [] };
+function lfDot() { const d = $('[data-lib-fab-dot]'); if (d) d.hidden = state.cat === 'All' && state.libFormat === 'portrait' && state.libPal === 'own' && (state.libCols || 2) === 2; }
+function lfColsUI() { $$('[data-lf-cols]').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.lfCols === lf.cols))); }
+function lfMove(node, slot) { if (!node) return; const mark = document.createComment('lf'); node.before(mark); lf.homes.push([node, mark]); $(`[data-lf-slot="${slot}"]`).append(node); }
+function lfOpen() {
+  if (lf.open) return; lf.open = true; lf.dirty = false; lf.cols = state.libCols || 2;
+  lf.snap = { cat: state.cat, libFormat: state.libFormat, libPal: state.libPal, custom: { ...state.custom } };
+  const cats = $('[data-cats]'); lf.catsWasOpen = cats.classList.contains('open'); cats.classList.add('open', 'in-sheet');
+  lfMove(cats, 'cats'); lfMove($('[data-dd="lib-format"]'), 'format'); lfMove($('[data-lib-size]'), 'format'); lfMove($('[data-dd="lib-pal"]'), 'pal');
+  lfMove($('.lib-photo'), 'preview'); lfMove($('[data-sc-shuffle]'), 'preview');
+  lfColsUI();
+  const sh = $('[data-lib-sheet]'); sh.hidden = false; document.documentElement.classList.add('lf-lock');
+  requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('in')));
+  click('tap');
+}
+function lfClose(apply) {
+  if (!lf.open) return;
+  const changed = lf.dirty || lf.cols !== (state.libCols || 2);
+  if (!apply && lf.snap) { Object.assign(state, { cat: lf.snap.cat, libFormat: lf.snap.libFormat, libPal: lf.snap.libPal, custom: lf.snap.custom }); save(); }
+  if (apply) { state.libCols = lf.cols; save(); }
+  const sh = $('[data-lib-sheet]'); sh.classList.remove('in');
+  const done = () => {
+    sh.hidden = true; document.documentElement.classList.remove('lf-lock');
+    lf.homes.reverse().forEach(([n, m]) => { m.replaceWith(n); }); lf.homes = [];
+    const cats = $('[data-cats]'); cats.classList.remove('in-sheet'); cats.classList.toggle('open', lf.catsWasOpen);
+    lf.open = false;
+    if (apply && changed) { const g = $('[data-lib-grid]'); const y = g.getBoundingClientRect().top + scrollY - 90; if (scrollY > y) scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); drawLibrary(true, true); }
+    else drawLibrary(false);
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 300);
+  click(apply ? 'ok' : 'tap');
+}
+$('[data-lib-fab]').onclick = lfOpen;
+$('[data-lf-close]').onclick = () => lfClose(false);
+$('[data-lf-apply]').onclick = () => lfClose(true);
+$('[data-lib-sheet]').addEventListener('click', (e) => { const b = e.target.closest('[data-lf-cols]'); if (b) { lf.cols = +b.dataset.lfCols; lf.dirty = true; lfColsUI(); click('tap'); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && lf.open && !document.querySelector('.dd.open, .dd [aria-expanded="true"]')) lfClose(false); });
+matchMedia('(max-width: 720px)').addEventListener('change', (e) => { if (!e.matches && lf.open) lfClose(true); });
+addEventListener('hashchange', () => { if (lf.open) lfClose(false); });
+
 $('[data-sc-shuffle]').onclick = () => { reshuffle(); drawLibrary(true, true); };
 $('[data-sc-clear]').onclick = async () => { if (!(await ask('Remove the showcase photos?', 'They are deleted from this browser. Your own uploads and projects stay.'))) return; ownPool = false; try { await poolSave([]); } catch {} pool = await builtinPool(); reshuffle(); drawLibrary(true); $('[data-sc-note]').textContent = 'Your photos were removed. The built-in showcase is back.'; };
 $('[data-lib-image]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; image = await shrink(await readFile(f)); click('ok'); drawLibrary(true); };
@@ -273,7 +315,7 @@ $('[data-lib-grid]').addEventListener('click', (e) => {
   const st = state.styles[id] ||= {}; if (!st.fd && !st.ft && !st.fm) Object.assign(st, baseFonts(id)); st.sf = 2;
   save();
 });
-$('[data-cats]').addEventListener('click', (e) => { const m = e.target.closest('[data-cat-more]'); if (m) { const box = $('[data-cats]'), on = !box.classList.contains('open'); box.classList.toggle('open', on); m.setAttribute('aria-expanded', String(on)); click('tap'); return; } const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
+$('[data-cats]').addEventListener('click', (e) => { const m = e.target.closest('[data-cat-more]'); if (m) { const box = $('[data-cats]'), on = !box.classList.contains('open'), h0 = box.offsetHeight; box.classList.toggle('open', on); m.setAttribute('aria-expanded', String(on)); m.setAttribute('aria-label', on ? 'Close styles' : 'More styles'); const h1 = box.offsetHeight; if (h0 !== h1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { box.style.overflow = 'hidden'; box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 300 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { box.style.overflow = ''; }; } click('tap'); return; } const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
 
 /* ---------------- Editor ---------------- */
 const FONT_KIND = { Serif: ['serif', 'dmserif', 'young', 'gloock', 'bodoni', 'garamond', 'caslon', 'fraunces'], Mono: ['mono', 'jet', 'spacemono', 'dmmono', 'rubikmono'], Display: ['wide', 'black', 'condensed', 'unbounded', 'michroma', 'syne', 'bebas', 'oswald', 'barlow', 'shoulders', 'chakra', 'orbitron', 'monoton', 'pixel', 'dot'] };
@@ -1566,6 +1608,18 @@ function postCard(p, i, mine) {
     : `<button type="button" class="pf-ic pf-like" data-pf-like="${p.id}" aria-pressed="${liked}" aria-label="Like" title="Like">${ICON.heart}<em>${p.likes + (liked ? 1 : 0)}</em></button><button type="button" class="pf-ic" data-pf-save="${p.id}" aria-pressed="${saved}" aria-label="Save" title="Save">${ICON.save}</button>`;
   return `<li class="pf-post" style="--i:${i}"><button type="button" class="pf-open" data-pf-use="${p.id}" aria-label="Open “${esc(getTemplate(p.tpl)?.name || 'this design')}” in the editor">${postAd(p)}</button><div class="post-bar">${by}${tools}<button type="button" class="p-edit" data-pf-use="${p.id}">${mine ? 'Edit' : 'Use'}</button></div></li>`;
 }
+// removing a design from Saved: the card shrinks away, the rest glide into its place
+function unsaveOut(li) {
+  const cnt = $('[data-pf-tab="saved"] span'); if (cnt) cnt.textContent = prof().saved.length;
+  if (!li || matchMedia('(prefers-reduced-motion: reduce)').matches) return drawProfile();
+  const grid = li.parentElement, sibs = [...grid.children].filter((x) => x !== li), before = new Map(sibs.map((x) => [x, x.getBoundingClientRect()]));
+  li.style.pointerEvents = 'none';
+  li.animate([{ opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(.9)', filter: 'blur(4px)' }], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => {
+    li.remove();
+    if (!grid.querySelector('.pf-post')) return drawProfile();
+    sibs.forEach((x) => { const a = before.get(x), b = x.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top; if (dx || dy) x.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+  };
+}
 function drawProfile(handle) {
   const pf = prof(), mineH = myHandle(), other = handle && handle !== mineH ? community.find((u) => u.handle === handle) : null;
   const me = { name: state.name || user, handle: mineH, bio: pf.bio, colors: ['#e8401c', '#720004'], avatar: pf.avatar };
@@ -1632,7 +1686,7 @@ $('#profile').addEventListener('click', async (e) => {
   }
   const fo = e.target.closest('[data-pf-follow]'); if (fo) { const h = fo.dataset.pfFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); click('ok'); drawProfile(h); return; }
   const lk = e.target.closest('[data-pf-like]'); if (lk) { const id = lk.dataset.pfLike, i = pf.liked.indexOf(id); if (i < 0) pf.liked.push(id); else pf.liked.splice(i, 1); save(); const p = findPost(id); lk.setAttribute('aria-pressed', String(i < 0)); lk.querySelector('em').textContent = p.likes + (i < 0 ? 1 : 0); if (i < 0) { likeBurst(lk); likeSound(); } return; }
-  const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); if (pfTab === 'saved' && !location.hash.split('/')[2]) drawProfile(); return; }
+  const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); if (pfTab === 'saved' && !location.hash.split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
   const sh = e.target.closest('[data-pf-share]'); if (sh) { copyLink(`#/profile/${myHandle()}`); return; }
   if (e.target.closest('[data-pf-sharep]')) { const h = location.hash.split('/')[2] || myHandle(); openShare(`#/profile/${h}`, h); return; }
   const un = e.target.closest('[data-pf-unpub]'); if (un) { if (await ask('Remove from your profile?', 'The post stays in its project. Only the published copy goes away.')) { pf.published = pf.published.filter((p) => p.id !== un.dataset.pfUnpub); save(); drawProfile(); } return; }
@@ -1702,18 +1756,20 @@ const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 
 function editBio() {
   const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'), btn = $('[data-pf-bio-edit]'); if (!t || bio.classList.contains('bio-on')) return;
   const w = Math.max(t.getBoundingClientRect().width, 160), h = t.getBoundingClientRect().height;
-  const ta = document.createElement('textarea'); ta.className = 'pf-bio-t pf-bio-in'; ta.dataset.pfBioT = ''; ta.maxLength = 160; ta.rows = 1;
+  const ta = document.createElement('textarea'); ta.className = 'pf-bio-t pf-bio-in'; ta.dataset.pfBioT = ''; ta.maxLength = 250; ta.rows = 1;
   ta.value = prof().bio || ''; ta.placeholder = 'Add a line about you'; ta.setAttribute('aria-label', 'A line about you');
-  ta.style.width = w + 'px'; ta.style.minHeight = h + 'px';
+  ta.style.minHeight = h + 'px';
   bio.classList.add('bio-on'); bio.dataset.before = prof().bio || ''; t.replaceWith(ta);
   btn.innerHTML = CHECK; btn.setAttribute('aria-label', 'Save the line about you'); btn.title = 'Save'; btn.classList.add('is-check');
   const cx = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(t); cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   const maxW = Math.min(innerWidth * .78, parseFloat(cs.fontSize) * 30);
   // the field widens with the longest line (up to the usual width of the text), then wraps
-  const grow = () => { const lw = Math.max(...ta.value.split('\n').map((l) => cx.measureText(l).width)) + 16; ta.style.width = Math.round(Math.min(maxW, Math.max(w, lw))) + 'px'; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }; grow(); ta.addEventListener('input', grow);
+  const cnt = document.createElement('span'); cnt.className = 'pf-bio-count'; cnt.setAttribute('aria-live', 'polite'); bio.append(cnt);
+  const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; cnt.textContent = `${ta.value.length} / 250`; cnt.classList.toggle('near', ta.value.length > 230); }; grow(); ta.addEventListener('input', grow);
   const sy = scrollY; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); if (scrollY !== sy) scrollTo(0, sy);
 }
 function endBio(keep) {
+  $('.pf-bio-count')?.remove();
   const bio = $('[data-pf-bio]'), ta = $('.pf-bio-in'); if (!ta || !bio.classList.contains('bio-on')) return;
   bio.classList.remove('bio-on');
   if (keep) {
@@ -2231,3 +2287,4 @@ document.addEventListener('input', (e) => {
   clearTimeout(i._t); i._t = setTimeout(() => drawLibrary(true), 250);
 });
 document.addEventListener('change', (e) => { const i = e.target.closest?.('[data-lsize]'); if (!i) return; const v = Math.max(200, Math.min(4000, Math.round(+i.value) || state.custom[i.dataset.lsize])); i.value = v; state.custom[i.dataset.lsize] = v; save(); drawLibrary(true); });
+{ const setTopH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); }; setTopH(); addEventListener('resize', setTopH); }

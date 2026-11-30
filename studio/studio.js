@@ -1425,7 +1425,8 @@ function drawLayers() {
   if (layerSel && layerSel !== 'photo' && !keys.includes(layerSel)) layerSel = null;
   const lsel = selKey() ? 'p:' + selKey() : layerSel;
   // the same layers as before: only move the highlight, so it can glide instead of the list being rebuilt
-  const sig = keys.join('|') + '#' + Object.keys(hide).join('|') + '#' + keys.map(layerName).join('|');
+  const fp = (u) => u ? u.length + u.slice(-32) : ''; // a replaced picture must refresh its thumbnail
+  const sig = keys.join('|') + '#' + Object.keys(hide).join('|') + '#' + keys.map(layerName).join('|') + '#' + (st.extra || []).map((q) => fp(q.src)).join('|') + '#' + canvasSrcs().map(fp).join('|');
   if (box.dataset.sig === sig) { $$('.layer', box).forEach((li) => li.classList.toggle('on', li.dataset.layer === lsel)); drawLayerProps(); return; }
   box.dataset.sig = sig;
   box.innerHTML = keys.slice().reverse().map((k, i, a) => {

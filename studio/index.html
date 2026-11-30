@@ -8,7 +8,7 @@
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<link rel="stylesheet" href="studio.css?v=79">
+<link rel="stylesheet" href="studio.css?v=80">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -73,18 +73,6 @@
           <div class="reveal" data-onefont-wrap><div><div class="dd full" data-dd="onefont" data-label="Font"></div></div></div>
           <div data-fields class="fields"></div>
           <div class="row2"><button type="button" class="btn btn--line" data-reset="text">Back to example</button><button type="button" class="btn btn--line" data-reset="nudge">Reset positions</button></div>
-          <div class="mover">
-            <p class="flabel">Move the selected text</p>
-            <label class="check small"><input type="checkbox" data-snap checked> Snap to grid and centre, keep inside the edges</label>
-            <p class="hint" data-picked hidden></p>
-            <div class="pad" data-nudge aria-label="Move text">
-              <button type="button" class="u" data-move="0,-1" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
-              <button type="button" class="l" data-move="-1,0" aria-label="Move left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-              <button type="button" class="c" data-move="center" aria-label="Centre horizontally"><i></i></button>
-              <button type="button" class="r" data-move="1,0" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-              <button type="button" class="d" data-move="0,1" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-            </div>
-          </div>
         </div>
 
         <div class="pane" data-pane="photo" role="tabpanel" hidden>
@@ -111,6 +99,17 @@
         </div>
 
         <div class="pane" data-pane="layers" role="tabpanel" hidden>
+          <div class="mover mover-top">
+            <label class="check small"><input type="checkbox" data-snap checked> Snap to grid and centre, keep inside the edges</label>
+            <p class="hint" data-picked hidden></p>
+            <div class="pad" data-nudge aria-label="Move text">
+              <button type="button" class="u" data-move="0,-1" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+              <button type="button" class="l" data-move="-1,0" aria-label="Move left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <button type="button" class="c" data-move="center" aria-label="Centre horizontally"><i></i></button>
+              <button type="button" class="r" data-move="1,0" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+              <button type="button" class="d" data-move="0,1" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            </div>
+          </div>
           <div class="layers-ui" data-layers-ui>
           <div class="layers-head"><p class="label">Layers</p><label class="btn btn--line file-btn add-img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add image<input type="file" accept="image/*" data-add-img hidden></label></div>
           <ol class="layers" data-layers></ol>
@@ -397,6 +396,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=78"></script>
+<script type="module" src="studio.js?v=79"></script>
 </body>
 </html>

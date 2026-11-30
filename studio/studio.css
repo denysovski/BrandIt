@@ -1705,3 +1705,7 @@ a.logo, a.logo:hover, a.logo:focus { opacity: 1; color: inherit; text-decoration
 .layers.dragging .layer:not(.drag):hover { background: transparent; }
 .layers.dragging .layer.on:not(.drag) { background: var(--ink); }
 body.no-select, body.no-select * { cursor: grabbing !important; user-select: none !important; }
+/* smooth light / dark switch */
+html.theme-vt::view-transition-old(root), html.theme-vt::view-transition-new(root) { animation-duration: .55s; animation-timing-function: cubic-bezier(.4,0,.2,1); }
+html.theme-vt::view-transition-group(*) { animation-duration: .55s; }
+html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after { transition: background-color .5s ease, color .5s ease, border-color .5s ease, fill .5s ease, stroke .5s ease, box-shadow .5s ease !important; }

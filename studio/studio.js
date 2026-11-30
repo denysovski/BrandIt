@@ -1147,9 +1147,15 @@ document.addEventListener('pointerdown', (e) => {
   const r = document.createElement('span'); r.className = 'ripple'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
   document.body.appendChild(r); setTimeout(() => r.remove(), 700);
 });
+// switching between light and dark crossfades the whole page instead of flipping at once
 function applyTheme(t) {
   try { localStorage.setItem('brandit.theme', t); } catch { /* blocked */ }
-  document.documentElement.dataset.theme = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+  const root = document.documentElement, next = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+  const swap = () => { root.dataset.theme = next; };
+  if (root.dataset.theme && root.dataset.theme !== next && fxOn()) {
+    if (document.startViewTransition) { root.classList.add('theme-vt'); const vt = document.startViewTransition(swap); vt.finished.finally(() => root.classList.remove('theme-vt')); }
+    else { root.classList.add('theme-fade'); swap(); clearTimeout(applyTheme.t); applyTheme.t = setTimeout(() => root.classList.remove('theme-fade'), 560); }
+  } else swap();
   $$('[data-theme-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeV === t)));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if ((localStorage.getItem('brandit.theme') || 'system') === 'system') applyTheme('system'); });

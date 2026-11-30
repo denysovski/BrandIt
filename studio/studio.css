@@ -1696,3 +1696,12 @@ a.logo, a.logo:hover, a.logo:focus { opacity: 1; color: inherit; text-decoration
 [data-pf-tab] span { display: inline-block; }
 :root .mover.mover-top { display: grid; grid-template-columns: minmax(0,1fr) !important; justify-items: start; gap: 12px; margin-bottom: 22px; padding: 0; background: none; }
 .mover.mover-top .pad { margin: 0; }
+/* layers: drag and drop */
+.layers .layer { user-select: none; -webkit-user-select: none; }
+@media (pointer: fine) { .layers .layer { cursor: grab; } }
+.layers.dragging .layer { transition: transform .22s cubic-bezier(.22,1,.36,1), background .15s; }
+.layers.dragging .layer.drag { transition: none; position: relative; z-index: 2; cursor: grabbing; box-shadow: 0 12px 28px -10px rgb(0 0 0 / .45); background: var(--surface); }
+.layers.dragging .layer.drag.on { background: var(--ink); }
+.layers.dragging .layer:not(.drag):hover { background: transparent; }
+.layers.dragging .layer.on:not(.drag) { background: var(--ink); }
+body.no-select, body.no-select * { cursor: grabbing !important; user-select: none !important; }

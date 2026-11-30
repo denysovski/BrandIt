@@ -1429,6 +1429,7 @@ function drawLayers() {
   const sig = keys.join('|') + '#' + Object.keys(hide).join('|') + '#' + keys.map(layerName).join('|') + '#' + (st.extra || []).map((q) => fp(q.src)).join('|') + '#' + canvasSrcs().map(fp).join('|');
   if (box.dataset.sig === sig) { $$('.layer', box).forEach((li) => li.classList.toggle('on', li.dataset.layer === lsel)); drawLayerProps(); return; }
   box.dataset.sig = sig;
+  const was = layerNoFlip ? null : new Map([...box.children].map((li) => [li.dataset.layer, li.getBoundingClientRect().top])); layerNoFlip = false;
   box.innerHTML = keys.slice().reverse().map((k, i, a) => {
     const x = k.startsWith('x:') && (st.extra || []).find((q) => 'x:' + q.id === k);
     const pu = k.startsWith('p:') ? canvasSrcs().find((u) => srcKey(u) === k.slice(2)) : null;
@@ -1438,7 +1439,56 @@ function drawLayers() {
       <button type="button" class="lb" data-lmove="${k},1" aria-label="Bring forward" title="Bring forward"${i === 0 ? ' disabled' : ''}>${IC.up}</button>
       <button type="button" class="lb" data-lmove="${k},-1" aria-label="Send backward" title="Send backward"${i === a.length - 1 ? ' disabled' : ''}>${IC.down}</button></li>`;
   }).join('');
+  // reordered with the arrows or buttons: rows glide to their new place
+  if (was?.size && fxOn()) [...box.children].forEach((li) => { const y = was.get(li.dataset.layer); if (y == null) return; const d = y - li.getBoundingClientRect().top; if (Math.abs(d) > 1) li.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' }); });
   drawLayerProps();
+}
+let layerNoFlip = false;
+/* drag & drop the layer rows with the mouse: the row follows the pointer, the others slide aside, the new order is saved on release */
+{
+  let d = null, swallow = false;
+  const box = () => $('[data-layers]');
+  document.addEventListener('pointerdown', (e) => {
+    const li = e.target.closest('[data-layers] .layer'); if (!li || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button, input, label')) return;
+    d = { li, y0: e.clientY, s0: box().scrollTop, id: e.pointerId, on: false };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const b = box(); let dy = e.clientY - d.y0 + (b.scrollTop - d.s0);
+    if (!d.on) {
+      if (Math.abs(dy) < 5) return;
+      d.on = true; d.items = [...b.children]; d.idx = d.items.indexOf(d.li); d.tops = d.items.map((n) => n.offsetTop);
+      d.step = d.items.length > 1 ? d.tops[1] - d.tops[0] : d.li.offsetHeight; d.to = d.idx;
+      b.classList.add('dragging'); d.li.classList.add('drag'); document.body.classList.add('no-select');
+      try { d.li.setPointerCapture(e.pointerId); } catch {}
+    }
+    e.preventDefault();
+    const min = d.tops[0] - d.tops[d.idx], max = d.tops.at(-1) - d.tops[d.idx];
+    dy = Math.max(min, Math.min(max, dy));
+    d.li.style.transform = `translateY(${dy}px) scale(1.02)`;
+    const to = Math.max(0, Math.min(d.items.length - 1, Math.round(d.idx + dy / d.step)));
+    if (to !== d.to) { d.to = to; click('tap'); }
+    d.items.forEach((n, j) => { if (n === d.li) return; const sh = j > d.idx && j <= to ? -d.step : j < d.idx && j >= to ? d.step : 0; n.style.transform = sh ? `translateY(${sh}px)` : ''; });
+    // near the top or bottom edge of a scrolling list, scroll it
+    const R = b.getBoundingClientRect(); if (e.clientY < R.top + 24) b.scrollTop -= 8; else if (e.clientY > R.bottom - 24) b.scrollTop += 8;
+    d.dy = dy;
+  }, { passive: false });
+  const end = (e) => {
+    if (!d || (e && e.pointerId !== d.id)) return; const g = d; d = null;
+    if (!g.on) return;
+    swallow = true; setTimeout(() => { swallow = false; }, 0);
+    const b = box(); b.classList.remove('dragging'); g.li.classList.remove('drag'); document.body.classList.remove('no-select');
+    g.items.forEach((n) => { n.style.transform = ''; });
+    if (g.to !== g.idx) {
+      const ref = g.items.filter((n) => n !== g.li)[g.to] || null; b.insertBefore(g.li, ref);
+    }
+    // settle the dropped row from where it was let go into its slot
+    const off = (g.dy || 0) - (g.to - g.idx) * g.step;
+    if (fxOn() && Math.abs(off) > 1) g.li.animate([{ transform: `translateY(${off}px) scale(1.02)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });
+    if (g.to !== g.idx) { const disp = [...b.children].map((n) => n.dataset.layer); layerNoFlip = true; setOrder((o) => { o.splice(0, o.length, ...disp.reverse()); }); click('ok'); }
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  document.addEventListener('click', (e) => { if (swallow && e.target.closest('[data-layers]')) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
 }
 // Swap the content of a panel and animate its height, so opening, closing and switching between
 // layers grows and shrinks smoothly instead of jumping.
@@ -1446,6 +1496,8 @@ function morph(box, html) {
   if (box.dataset.html === html) return;
   const from = box.offsetHeight;
   if (!html && from && fxOn()) { box.dataset.html = ''; box.getAnimations().forEach((a) => a.cancel()); box.style.overflow = 'hidden'; box.animate([{ height: from + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = () => { if (box.dataset.html === '') box.innerHTML = ''; box.style.overflow = ''; }; return; }
+  const shape = (h) => (h || '').replace(/"[^"]*"/g, '""').replace(/>[^<]*</g, '><');
+  if (html && box.dataset.html && box.innerHTML && shape(html) === shape(box.dataset.html)) { box.dataset.html = html; box.innerHTML = html; return; }
   box.dataset.html = html; box.innerHTML = html;
   if (!fxOn()) return;
   const to = box.offsetHeight;

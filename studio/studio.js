@@ -1657,9 +1657,19 @@ function postCard(p, i, mine) {
     : `<button type="button" class="pf-ic pf-like" data-pf-like="${p.id}" aria-pressed="${liked}" aria-label="Like" title="Like">${ICON.heart}<em>${p.likes + (liked ? 1 : 0)}</em></button><button type="button" class="pf-ic" data-pf-save="${p.id}" aria-pressed="${saved}" aria-label="Save" title="Save">${ICON.save}</button>`;
   return `<li class="pf-post" style="--i:${i}"><button type="button" class="pf-open" data-pf-use="${p.id}" aria-label="Open “${esc(getTemplate(p.tpl)?.name || 'this design')}” in the editor">${postAd(p)}</button><div class="post-bar">${by}${tools}<button type="button" class="p-edit" data-pf-use="${p.id}">${mine ? 'Edit' : 'Use'}</button></div></li>`;
 }
+// tab counters update in place (no redraw, no scroll jump); the number ticks over
+function pfCounts() {
+  const pf = prof(); if (!pf) return;
+  const n = { saved: pf.saved.length, following: community.filter((u) => pf.following.includes(u.handle)).reduce((a, u) => a + u.posts.length, 0), published: pf.published.length };
+  for (const [k, v] of Object.entries(n)) {
+    const sp = $(`[data-pf-tab="${k}"] span`); if (!sp || sp.textContent === String(v)) continue;
+    const up = v > +sp.textContent; sp.textContent = v;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) sp.animate([{ transform: `translateY(${up ? 6 : -6}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
+}
 // removing a design from Saved: the card shrinks away, the rest glide into its place
 function unsaveOut(li) {
-  const cnt = $('[data-pf-tab="saved"] span'); if (cnt) cnt.textContent = prof().saved.length;
+  pfCounts();
   if (!li || matchMedia('(prefers-reduced-motion: reduce)').matches) return drawProfile();
   const grid = li.parentElement, sibs = [...grid.children].filter((x) => x !== li), before = new Map(sibs.map((x) => [x, x.getBoundingClientRect()]));
   li.style.pointerEvents = 'none';
@@ -1735,7 +1745,7 @@ $('#profile').addEventListener('click', async (e) => {
   }
   const fo = e.target.closest('[data-pf-follow]'); if (fo) { const h = fo.dataset.pfFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); click('ok'); drawProfile(h); return; }
   const lk = e.target.closest('[data-pf-like]'); if (lk) { const id = lk.dataset.pfLike, i = pf.liked.indexOf(id); if (i < 0) pf.liked.push(id); else pf.liked.splice(i, 1); save(); const p = findPost(id); lk.setAttribute('aria-pressed', String(i < 0)); lk.querySelector('em').textContent = p.likes + (i < 0 ? 1 : 0); if (i < 0) { likeBurst(lk); likeSound(); } return; }
-  const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); if (pfTab === 'saved' && !location.hash.split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
+  const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); pfCounts(); if (pfTab === 'saved' && !location.hash.split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
   const sh = e.target.closest('[data-pf-share]'); if (sh) { copyLink(`#/profile/${myHandle()}`); return; }
   if (e.target.closest('[data-pf-sharep]')) { const h = location.hash.split('/')[2] || myHandle(); openShare(`#/profile/${h}`, h); return; }
   const un = e.target.closest('[data-pf-unpub]'); if (un) { if (await ask('Remove from your profile?', 'The post stays in its project. Only the published copy goes away.')) { pf.published = pf.published.filter((p) => p.id !== un.dataset.pfUnpub); save(); drawProfile(); } return; }
@@ -1800,37 +1810,71 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-pf-setti
 /* the line about you: edited only after pressing the pencil */
 const PENCIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-// The line about you: the pencil turns into a check, the text becomes a field of the same size, so nothing on the page moves.
-// Enter starts a new line; the check (or Ctrl+Enter, or clicking away) saves; Escape cancels.
+const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+// The line about you: the pencil turns into a check (save) and a cross (discard); the text becomes a field of the same size.
+// The field keeps its focused look until one of them is pressed: clicking elsewhere does not close it. Ctrl+Enter saves, Escape discards.
+const BIO_EASE = 'cubic-bezier(.22,1,.36,1)';
 function editBio() {
   const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'), btn = $('[data-pf-bio-edit]'); if (!t || bio.classList.contains('bio-on')) return;
-  const w = Math.max(t.getBoundingClientRect().width, 160), h = t.getBoundingClientRect().height;
+  const h = t.getBoundingClientRect().height;
   const ta = document.createElement('textarea'); ta.className = 'pf-bio-t pf-bio-in'; ta.dataset.pfBioT = ''; ta.maxLength = 250; ta.rows = 1;
   ta.value = prof().bio || ''; ta.placeholder = 'Add a line about you'; ta.setAttribute('aria-label', 'A line about you');
   ta.style.minHeight = h + 'px';
   bio.classList.add('bio-on'); bio.dataset.before = prof().bio || ''; t.replaceWith(ta);
   btn.innerHTML = CHECK; btn.setAttribute('aria-label', 'Save the line about you'); btn.title = 'Save'; btn.classList.add('is-check');
-  const cx = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(t); cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const maxW = Math.min(innerWidth * .78, parseFloat(cs.fontSize) * 30);
-  // the field widens with the longest line (up to the usual width of the text), then wraps
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'pf-bio-x'; x.dataset.pfBioX = ''; x.innerHTML = CROSS;
+  x.setAttribute('aria-label', 'Discard changes'); x.title = 'Discard changes'; btn.after(x);
   const cnt = document.createElement('span'); cnt.className = 'pf-bio-count'; cnt.setAttribute('aria-live', 'polite'); bio.append(cnt);
   const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; cnt.textContent = `${ta.value.length} / 250`; cnt.classList.toggle('near', ta.value.length > 230); }; grow(); ta.addEventListener('input', grow);
+  ta._grow = grow;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    ta.animate([{ backgroundColor: 'transparent', boxShadow: '0 0 0 0 var(--ink)' }, {}], { duration: 320, easing: BIO_EASE });
+    btn.animate([{ transform: 'scale(.55) rotate(-25deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.22,1.3,.36,1)' });
+    x.animate([{ transform: 'scale(.55) rotate(25deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: 60, fill: 'backwards', easing: 'cubic-bezier(.22,1.3,.36,1)' });
+    cnt.animate([{ opacity: 0, translate: '0 -4px' }, { opacity: 1, translate: '0 0' }], { duration: 260, delay: 100, fill: 'backwards', easing: BIO_EASE });
+  }
   const sy = scrollY; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); if (scrollY !== sy) scrollTo(0, sy);
 }
-function endBio(keep) {
-  $('.pf-bio-count')?.remove();
-  const bio = $('[data-pf-bio]'), ta = $('.pf-bio-in'); if (!ta || !bio.classList.contains('bio-on')) return;
+let bioBusy = false;
+async function endBio(keep) {
+  const bio = $('[data-pf-bio]'), ta = $('.pf-bio-in'); if (!ta || !bio.classList.contains('bio-on') || bioBusy) return;
+  bioBusy = true;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const btn = $('[data-pf-bio-edit]'), x = $('[data-pf-bio-x]'), cnt = $('.pf-bio-count'), before = bio.dataset.before || '';
+  let v = before;
+  if (keep) v = ta.value.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').split('\n').map((l) => l.trim()).join('\n').trim().slice(0, 250);
+  else if (ta.value !== before && !calm) {
+    // discard: the edited text fades out and the previous text slides back in, the field eases to its old height
+    await ta.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(3px)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).finished;
+    const h0 = ta.offsetHeight; ta.value = before; ta._grow?.(); const h1 = ta.offsetHeight;
+    ta.getAnimations().forEach((a) => a.cancel());
+    const a1 = ta.animate([{ opacity: 0, filter: 'blur(3px)', transform: 'translateY(4px)', height: h0 + 'px' }, { opacity: 1, filter: 'blur(0)', transform: 'none', height: h1 + 'px' }], { duration: 300, easing: BIO_EASE });
+    await a1.finished; await new Promise((r) => setTimeout(r, 140));
+  }
+  // close: the field's ring and fill fade away, the buttons shrink out, then the plain text takes its place without moving
+  if (!calm) {
+    const out = { duration: 220, easing: 'ease-in', fill: 'forwards' };
+    const anims = [
+      ta.animate([{}, { backgroundColor: 'transparent', boxShadow: '0 0 0 0 var(--ink)' }], { duration: 260, easing: BIO_EASE, fill: 'forwards' }),
+      btn?.animate([{}, { transform: 'scale(.55)', opacity: 0 }], out),
+      x?.animate([{}, { transform: 'scale(.55)', opacity: 0 }], out),
+      cnt?.animate([{}, { opacity: 0, translate: '0 -4px' }], { duration: 180, fill: 'forwards' }),
+    ].filter(Boolean);
+    await Promise.all(anims.map((a) => a.finished));
+  }
   bio.classList.remove('bio-on');
-  if (keep) {
-    const v = ta.value.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').split('\n').map((l) => l.trim()).join('\n').trim().slice(0, 160);
-    const changed = v !== (bio.dataset.before || ''); prof().bio = v;
-    if (changed) { save(); click('ok'); bubble('Your changes were saved.'); }
-  } else prof().bio = bio.dataset.before || '';
+  prof().bio = v;
+  if (keep && v !== before) { save(); click('ok'); bubble('Your changes were saved.'); }
   drawProfile();
+  const nb = $('[data-pf-bio-edit]');
+  if (!calm && nb) nb.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1.3,.36,1)' });
+  bioBusy = false;
 }
-document.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-pf-bio-edit].is-check')) e.preventDefault(); }); // keep focus, so the click saves once
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-pf-bio-edit]'); if (!b) return; e.preventDefault(); if (b.classList.contains('is-check')) endBio(true); else editBio(); });
-document.addEventListener('focusout', (e) => { if (e.target.matches?.('.pf-bio-in')) setTimeout(() => { if (document.activeElement !== e.target) endBio(true); }, 0); });
+document.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-pf-bio-edit].is-check, [data-pf-bio-x]')) e.preventDefault(); }); // keep focus in the field
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-pf-bio-x]')) { e.preventDefault(); endBio(false); return; }
+  const b = e.target.closest('[data-pf-bio-edit]'); if (!b) return; e.preventDefault(); if (b.classList.contains('is-check')) endBio(true); else editBio();
+});
 document.addEventListener('keydown', (e) => {
   if (!e.target.matches?.('.pf-bio-in')) return;
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); endBio(true); }

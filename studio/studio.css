@@ -1681,3 +1681,16 @@ a.logo, a.logo:hover, a.logo:focus { opacity: 1; color: inherit; text-decoration
 .bg-slot { grid-template-columns: 48px 1fr auto; }
 .add-own { display: grid; gap: 6px; margin: 8px 0 14px; } .add-own .file-btn { width: 100%; justify-content: center; gap: 6px; } .add-own svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .add-own .hint { font-size: 12px; color: var(--muted); margin: 0; }
+
+/* bio editing: stays looking focused until saved or discarded; check and cross side by side */
+:root .pf-bio.bio-on .pf-bio-in, :root .pf-bio.bio-on .pf-bio-in:focus { background: var(--soft); box-shadow: 0 0 0 2px var(--ink); animation: none; }
+.pf-bio .pf-bio-x { position: absolute; left: 100%; top: 50%; translate: 40px -50%; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; transition: background .2s, border-color .2s; }
+.pf-bio .pf-bio-x:hover, .pf-bio .pf-bio-x:focus-visible { background: var(--soft); border-color: var(--ink); }
+.pf-bio .pf-bio-x svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+:root .pf-bio-edit.is-check { animation: none; }
+@media (max-width: 600px) {
+  .pf-bio.bio-on .pf-bio-edit { left: auto; right: 50%; top: calc(100% + 26px); translate: -4px 0; }
+  .pf-bio.bio-on .pf-bio-x { left: 50%; top: calc(100% + 26px); translate: 4px 0; }
+  .pf-bio.bio-on { margin-bottom: 64px; }
+}
+[data-pf-tab] span { display: inline-block; }

@@ -734,7 +734,7 @@ addEventListener('keydown', (e) => {
 });
 $('[data-slots]').addEventListener('change', async (e) => { const i = e.target.dataset.slot; const f = e.target.files?.[0]; if (i == null || !f) return; (slotImgs[state.tpl] ||= [...slotsFor(state.tpl)])[+i] = await shrink(await readFile(f)); drawEditor(); });
 $('[data-ed-image]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; image = await shrink(await readFile(f)); click('ok'); drawEditor(); status('Photo added. Drag it in the preview to move it.'); };
-$('[data-ed-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawEditor(); status(`Logo saved to ${b.name}.`); };
+if ($('[data-ed-logo]')) $('[data-ed-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawEditor(); status(`Logo saved to ${b.name}.`); };
 $('[data-font-file]').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   const name = f.name.replace(/\.[^.]+$/, '').replace(/[^\w -]/g, '').slice(0, 30) || 'My font';
@@ -1959,7 +1959,7 @@ function drawPhotoFx() {
   const box = $('[data-photo-fx]'); if (!box || !state?.tpl) return; const tpl = getTemplate(state.tpl);
   if (!hasPhoto(tpl)) { box.hidden = true; return; } box.hidden = false;
   const st = styleOf(state.tpl), f = st.photoFx || (!image && shuf.fx[state.tpl]) || {}, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = st.layers?.op?.photo ?? f.op ?? 1;
-  box.innerHTML = `<label class="check small"><input type="checkbox" data-bw${sat === 0 ? ' checked' : ''}> Black and white</label>${rng('data-pfx', 'sat', 'Saturation', 0, 2, .01, sat)}${rng('data-pfx', 'br', 'Brightness', .2, 2, .01, f.br ?? 1)}${rng('data-pfx', 'ct', 'Contrast', .2, 2, .01, f.ct ?? 1)}${rng('data-pfx', 'bl', 'Blur', 0, 6, .1, f.bl ?? 0)}${rng('data-pfx', 'op', 'Opacity', 0, 1, .01, op)}`;
+  box.innerHTML = `${rng('data-pfx', 'sat', 'Saturation', 0, 2, .01, sat)}${rng('data-pfx', 'br', 'Brightness', .2, 2, .01, f.br ?? 1)}${rng('data-pfx', 'ct', 'Contrast', .2, 2, .01, f.ct ?? 1)}${rng('data-pfx', 'bl', 'Blur', 0, 6, .1, f.bl ?? 0)}${rng('data-pfx', 'op', 'Opacity', 0, 1, .01, op)}`;
 }
 $('[data-pane="photo"]').addEventListener('input', (e) => {
   const t = e.target; if (!t.dataset.pfx) return; const st = styleOf(state.tpl), v = +t.value;

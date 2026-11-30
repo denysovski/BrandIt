@@ -1658,3 +1658,7 @@ a.logo, a.logo:hover, a.logo:focus { opacity: 1; color: inherit; text-decoration
 .pf-cover-links a:hover, .pf-cover-links a:focus-visible { transform: scale(1.08); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
 .pf-links a:hover, .pf-links a:focus-visible { transform: scale(1.08); }
 @media (prefers-reduced-motion: reduce) { .pf-cover-links a:hover, .pf-links a:hover { transform: none; } }
+
+/* editor photo tab: the two photo buttons share one row */
+[data-one-photo] { grid-template-columns: 1fr 1fr; }
+[data-one-photo] > .file-btn { grid-column: auto !important; width: 100%; justify-content: center; text-align: center; }

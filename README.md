@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="studio/brand/icon-512.png" alt="BrandIt Studio logo" width="96" height="96">
+
 # BrandIt Studio
 
 **Clean ads for every feed. Pick a look, add your photo and logo, export every format.**

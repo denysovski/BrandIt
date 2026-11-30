@@ -1587,3 +1587,7 @@ a.pf-by:hover span, a.pf-by:focus-visible span { background-size: 100% 1px; }
 .field.is-empty .f-empty { display: block; animation: em-in .2s ease both; }
 .field.f-out { overflow: hidden; animation: f-out .32s cubic-bezier(.4,0,.2,1) forwards; }
 @keyframes f-out { to { opacity: 0; height: 0; margin: 0; padding: 0; translate: -8px 0; } }
+
+/* brand mark */
+.logo-mark { width: 20px; height: 21px; fill: currentColor; display: inline-block; vertical-align: -5px; margin-right: 9px; pointer-events: none; }
+a.logo, a.logo:hover, a.logo:focus { opacity: 1; color: inherit; text-decoration: none; transform: none; background: none; }

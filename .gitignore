@@ -1,3 +1,6 @@
 
 _tk.html
 _audit.html
+.env
+.env.*
+!.env.example

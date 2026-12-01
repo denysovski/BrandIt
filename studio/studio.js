@@ -11,8 +11,10 @@ const BLENDS = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Scre
 const topH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--toph', t.offsetHeight + 'px'); };
 addEventListener('resize', topH); addEventListener('hashchange', topH); setTimeout(topH, 0);
 if (document.querySelector('.top')) new ResizeObserver(topH).observe(document.querySelector('.top'));
+// forms that only hold controls never navigate (no inline handlers, so the page can run under a strict CSP)
+document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-form], [data-kit], [data-pfs-form]')) e.preventDefault(); }, true);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const uid = () => Math.random().toString(36).slice(2, 9);
+const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 9) : Math.random().toString(36).slice(2, 9));
 const readFile = (file, as = 'dataURL') => new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; as === 'buffer' ? fr.readAsArrayBuffer(file) : fr.readAsDataURL(file); });
 
 /* ---------------- sounds: short synthesised clicks, off with the speaker toggle ---------------- */
@@ -230,6 +232,10 @@ addEventListener('hashchange', () => show());
 document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === location.hash) { e.preventDefault(); show(); } });
 
 /* ---------------- Library ---------------- */
+let libPaintToken = 0;
+const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 120 }) : setTimeout(fn, 16));
+// pictures in long grids load only when they come near the screen
+const lazyImg = (html) => html.replace(/<img (?![^>]*loading=)/g, '<img loading="lazy" ');
 function drawLibrary(animate, skeleton) { mobileNote();
   // on small screens only All, Minimal and Gradient show; the dots open the rest as a grid
   const catBtn = (c, k) => `<button type="button" class="chip${k > 2 ? ' cat-x' : ''}"${k > 2 ? ` style="--i:${k - 3}"` : ''} data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
@@ -244,7 +250,19 @@ function drawLibrary(animate, skeleton) { mobileNote();
   const grid = $('[data-lib-grid]'); grid.classList.toggle('cols-1', state.libCols === 1); lfDot();
   if (lf.open) { lf.dirty = true; return; }
   const paint = () => {
-    grid.innerHTML = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).map((t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal })}<span class="name">${esc(t.name)}<span>${t.cat}</span></span></a></li>`).join('') + `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
+    // the first screens of cards are built at once, the rest in small batches while the phone is idle, so filtering never freezes it
+    const list = templates.filter((t) => state.cat === 'All' || t.cat === state.cat), token = (libPaintToken = (libPaintToken || 0) + 1);
+    const card = (t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal }))}<span class="name"><b>${esc(t.name)}</b><span>${t.cat}</span></span></a></li>`;
+    const FIRST = 16, STEP = 24;
+    const soon = () => `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
+    grid.innerHTML = list.slice(0, FIRST).map(card).join('') + (list.length <= FIRST ? soon() : '');
+    let at = FIRST;
+    const more = () => {
+      if (token !== libPaintToken || at >= list.length) return;
+      grid.insertAdjacentHTML('beforeend', list.slice(at, at + STEP).map((t, k) => card(t, at + k)).join('') + (at + STEP >= list.length ? soon() : ''));
+      at += STEP; idle(more);
+    };
+    idle(more);
   };
   if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
   if (skeleton) {
@@ -265,25 +283,38 @@ $('[data-sc-folder]').onchange = async (e) => {
 };
 /* ---------------- Library filters on phones: a floating button opens a full-screen sheet ---------------- */
 const lf = { open: false, dirty: false, snap: null, cols: 2, homes: [] };
-function lfDot() { const d = $('[data-lib-fab-dot]'); if (d) d.hidden = state.cat === 'All' && state.libFormat === 'portrait' && state.libPal === 'own' && (state.libCols || 2) === 2; }
-function lfColsUI() { $$('[data-lf-cols]').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.lfCols === lf.cols))); }
+function lfDot() { const d = $('[data-lib-fab-dot]'); if (d) d.hidden = state.cat === 'All' && state.libFormat === 'portrait' && state.libPal === 'own'; colsUI(); }
+// one or two posts per row (phones): the grid fades, switches and keeps the post you were looking at in place
+function colsUI() { const n = state.libCols || 2; $$('[data-lib-cols]').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.libCols === n))); const bar = $('.lib-colsbar'); if (bar) bar.dataset.on = n; }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-lib-cols]'); if (!b) return;
+  const n = +b.dataset.libCols; if (n === (state.libCols || 2)) return;
+  state.libCols = n; save(); colsUI(); click('tap');
+  const grid = $('[data-lib-grid]'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const top = (document.querySelector('.top:not(.top-hide)')?.offsetHeight || 0) + 70;
+  const anchor = [...grid.children].find((li) => li.getBoundingClientRect().bottom > top);
+  if (!calm) await grid.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.985)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished;
+  grid.classList.toggle('cols-1', n === 1);
+  if (anchor && scrollY > 200) scrollTo(0, anchor.getBoundingClientRect().top + scrollY - top);
+  grid.getAnimations().forEach((a) => a.cancel());
+  if (!calm) grid.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' });
+});
 function lfMove(node, slot) { if (!node) return; const mark = document.createComment('lf'); node.before(mark); lf.homes.push([node, mark]); $(`[data-lf-slot="${slot}"]`).append(node); }
 function lfOpen() {
-  if (lf.open) return; lf.open = true; lf.dirty = false; lf.cols = state.libCols || 2;
+  if (lf.open) return; lf.open = true; lf.dirty = false;
   lf.snap = { cat: state.cat, libFormat: state.libFormat, libPal: state.libPal, custom: { ...state.custom } };
   const cats = $('[data-cats]'); lf.catsWasOpen = cats.classList.contains('open'); cats.classList.add('open', 'in-sheet');
   lfMove(cats, 'cats'); lfMove($('[data-dd="lib-format"]'), 'format'); lfMove($('[data-lib-size]'), 'format'); lfMove($('[data-dd="lib-pal"]'), 'pal');
   lfMove($('.lib-photo'), 'preview'); lfMove($('[data-sc-shuffle]'), 'preview');
-  lfColsUI();
   const sh = $('[data-lib-sheet]'); sh.hidden = false; document.documentElement.classList.add('lf-lock');
   requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('in')));
   click('tap');
 }
 function lfClose(apply) {
   if (!lf.open) return;
-  const changed = lf.dirty || lf.cols !== (state.libCols || 2);
+  const changed = lf.dirty;
   if (!apply && lf.snap) { Object.assign(state, { cat: lf.snap.cat, libFormat: lf.snap.libFormat, libPal: lf.snap.libPal, custom: lf.snap.custom }); save(); }
-  if (apply) { state.libCols = lf.cols; save(); }
+  if (apply) save();
   const sh = $('[data-lib-sheet]'); sh.classList.remove('in');
   const done = () => {
     sh.hidden = true; document.documentElement.classList.remove('lf-lock');
@@ -299,7 +330,6 @@ function lfClose(apply) {
 $('[data-lib-fab]').onclick = lfOpen;
 $('[data-lf-close]').onclick = () => lfClose(false);
 $('[data-lf-apply]').onclick = () => lfClose(true);
-$('[data-lib-sheet]').addEventListener('click', (e) => { const b = e.target.closest('[data-lf-cols]'); if (b) { lf.cols = +b.dataset.lfCols; lf.dirty = true; lfColsUI(); click('tap'); } });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && lf.open && !document.querySelector('.dd.open, .dd [aria-expanded="true"]')) lfClose(false); });
 matchMedia('(max-width: 720px)').addEventListener('change', (e) => { if (!e.matches && lf.open) lfClose(true); });
 addEventListener('hashchange', () => { if (lf.open) lfClose(false); });
@@ -444,7 +474,8 @@ function rulerHtml(axis, len, total) {
 }
 function drawCanvas(light) {
   const f = fmt(state.format), canvas = $('[data-canvas]'), R = state.rulers !== false ? 22 : 0;
-  const avail = Math.max(200, canvas.clientWidth - 24 - 44), maxH = Math.max(260, innerHeight * (innerWidth < 1100 ? (innerWidth >= 600 ? .62 : .5) : .8) - 130);
+  const phone = innerWidth <= 720; // phones: the picture takes most of the width and about half the screen; the tools sit under it
+  const avail = Math.max(200, canvas.clientWidth - (phone ? 16 + R : 24 + 44)), maxH = phone ? Math.max(220, innerHeight * .44 - R - 16) : Math.max(260, innerHeight * (innerWidth < 1100 ? .62 : .8) - 130);
   const base = Math.min(avail, 720 * Math.min(1.7, f.w / f.h), maxH * (f.w / f.h)); const H1 = Math.round(base * f.h / f.w);
   const W = Math.round(base * zoom), H = Math.round(W * f.h / f.w);
   const g = state.guides || { v: [], h: [] };
@@ -461,7 +492,7 @@ function drawCanvas(light) {
   canvas.innerHTML = `<div class="cv-tools">
       <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="Show or hide rulers"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg><span>${R ? 'Hide rulers' : 'Rulers'}</span></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="${gr ? 'Hide the guides' : 'Choose guides'}"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>${gr ? 'Hide guides' : 'Guides'}</span></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear" title="Clear guides" aria-label="Clear guides"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear guides</span></button>' : ''}` : ''}</div>
       <div class="cv-r"><button type="button" class="tb ic" data-cv="reset" aria-label="Reset template" title="Reset template"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button></div><div class="cv-r2"><button type="button" class="tb" data-cv="hist" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg><span>History</span></button></div></div>
-    <div class="cv-scroll" style="height:${H1 + 44 + 8}px"><div class="cv-wrap" style="--R:22px">
+    <div class="cv-scroll" style="height:${H1 + (phone ? R + 16 : 52)}px"><div class="cv-wrap" style="--R:22px">
       ${R ? `<div class="ruler x" data-ruler="h" style="width:${W}px">${rulerHtml('x', W, f.w)}</div><div class="ruler y" data-ruler="v" style="height:${H}px">${rulerHtml('y', H, f.h)}</div><i class="ruler-c"></i>` : ''}
       <div class="cv-art" style="width:${W}px;height:${H}px">${ad(state.tpl, { format: state.format, full: true })}
         ${gr ? `<div class="cv-grid" style="background-size:${gx}px ${gy}px"></div>` : ''}
@@ -815,7 +846,7 @@ function drawProjStart(pr) {
   const key = pr ? pr.id : 'none'; if (box.dataset.for === key) return; box.dataset.for = key;
   const pick = templates.slice().sort(() => Math.random() - .5).slice(0, 4);
   box.innerHTML = `<div class="ps-text"><p class="ps-t">${pr ? 'You have not saved any templates yet.' : 'No projects yet.'}</p><p class="ps-s">Pick one of these, make it yours in the Editor.</p></div>
-    <ul class="grid ps-grid">${pick.map((t, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${t.id}">${ad(t.id, { format: 'portrait', palette: palFor(t.id) })}<span class="name">${esc(t.name)}<span>${esc(t.cat)}</span></span></a></li>`).join('')}</ul>`;
+    <ul class="grid ps-grid">${pick.map((t, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: 'portrait', palette: palFor(t.id) }))}<span class="name"><b>${esc(t.name)}</b><span>${esc(t.cat)}</span></span></a></li>`).join('')}</ul>`;
 }
 const postStyle = (pr, p) => { const st = JSON.parse(JSON.stringify(p.style || {})); if (st.pager && st.pager.kind && st.pager.kind !== 'none') { st.pager.i = pr.posts.indexOf(p) + 1; st.pager.n = pr.posts.length; } return st; };
 function drawProjects() {
@@ -1006,7 +1037,7 @@ function drawSets(animate) {
   dd('set-format', formatItems(), state.setFormat, (v) => { state.setFormat = v; save(); drawSets(true); });
   dd('set-pal', [{ value: 'pack', label: 'Pack colours' }, { value: 'brand', label: 'My brand colours' }], state.setPal === 'brand' ? 'brand' : 'pack', (v) => { state.setPal = v; save(); drawSets(true); });
   const look = packLook(pk), grid = $('[data-set-grid]');
-  const paint = () => { grid.innerHTML = pk.ids.map((id, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${id}" data-pack-open="${id}">${ad(id, { format: state.setFormat, ...look })}<span class="name">${esc(getTemplate(id).name)}<span>${esc(getTemplate(id).cat)}</span></span></a></li>`).join(''); };
+  const paint = () => { grid.innerHTML = pk.ids.map((id, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${id}" data-pack-open="${id}">${lazyImg(ad(id, { format: state.setFormat, ...look }))}<span class="name"><b>${esc(getTemplate(id).name)}</b><span>${esc(getTemplate(id).cat)}</span></span></a></li>`).join(''); };
   if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
   grid.classList.add('is-swapping');
   setTimeout(() => { paint(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, 220);
@@ -1222,9 +1253,18 @@ const DECK = ['stat-poster', 'year-mark', 'wordmark-photo', 'book-call', 'mo-bra
 const SHOW = ['mo-crosshair', 'x-lime-statement', 'mo-aura', 'y-focus-window', 'x-big-stat', 'z-colour-cards', 'mo-ribbon', 'y-stacked-accent'];
 const thumb = (id, im) => `<div class="ad" style="--ar:4/5">${render(id, { palette: 'own', image: im })}</div>`;
 const rnd = (a) => (a && a.length ? a[Math.floor(Math.random() * a.length)] : undefined);
+// sign-in backdrop: a tilted wall of real templates, each column drifting slowly up or down (endless: every column holds its cards twice)
 function drawOrbit() {
   const o = $('[data-orbit]'); if (!o || o.childElementCount) return;
-  builtinPool().then((ph) => { o.innerHTML = SHOW.map((id, i) => `<div class="orb-card" style="--i:${i};--n:${SHOW.length}">${thumb(id, rnd(ph))}</div>`).join(''); });
+  const pick = templates.filter((t) => t.photo !== false).map((t) => t.id).sort(() => Math.random() - .5);
+  const cols = innerWidth < 720 ? 3 : 5, per = 5;
+  builtinPool().then((ph) => {
+    o.innerHTML = Array.from({ length: cols }, (_, c) => {
+      const cards = pick.slice(c * per, c * per + per).map((id) => `<div class="am-card">${thumb(id, rnd(ph))}</div>`).join('');
+      return `<div class="am-col" style="--d:${44 + c * 7}s;--dir:${c % 2 ? 'reverse' : 'normal'}"><div class="am-track">${cards}${cards}</div></div>`;
+    }).join('');
+    requestAnimationFrame(() => o.classList.add('in'));
+  });
 }
 function playLoader(done) {
   if (!fxOn()) return done();
@@ -1246,28 +1286,42 @@ function playLoader(done) {
 
 /* ---------------- sign in ---------------- */
 let mode = 'in';
+const authErr = (t) => { const w = $('[data-auth-errw]'); if (t) $('[data-auth-err]').textContent = t; w.classList.toggle('on', !!t); };
 function authMode(m) {
   mode = m;
   $('[data-auth-title]').textContent = m === 'in' ? 'Sign in' : 'Create an account';
-  $('[data-auth-submit]').textContent = m === 'in' ? 'Sign in' : 'Create account';
+  $('[data-auth-label]').textContent = m === 'in' ? 'Sign in' : 'Create account';
   $('[data-auth-switch]').textContent = m === 'in' ? 'No account yet? Create one' : 'Have an account? Sign in';
-  $('[data-name-row]').hidden = m === 'in';
-  $('[data-auth-err]').textContent = '';
+  // the name field slides open and closed instead of popping
+  const row = $('[data-name-row]'); row.classList.toggle('on', m !== 'in'); $('input', row).tabIndex = m === 'in' ? -1 : 0;
+  authErr('');
+  $$('.auth-card input').forEach((i) => i.removeAttribute('aria-invalid'));
 }
 $('[data-auth-switch]').onclick = () => { authMode(mode === 'in' ? 'up' : 'in'); click('tap'); };
+$('[data-auth-form]').addEventListener('input', (e) => { e.target.removeAttribute?.('aria-invalid'); if ($('[data-auth-errw]').classList.contains('on')) authErr(''); });
 $('[data-auth-form]').onsubmit = async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target), email = String(fd.get('email')).trim().toLowerCase(), pass = String(fd.get('password')), name = String(fd.get('name') || '').trim();
-  const err = (t) => { $('[data-auth-err]').textContent = t; };
-  if (!/^\S+@\S+\.\S+$/.test(email)) return err('Enter an email address like name@studio.cz.');
-  if (pass.length < 4) return err('Use at least 4 characters for the password.');
+  const form = e.target, btn = $('[data-auth-submit]'), card = $('.auth-card');
+  if (btn.classList.contains('busy')) return;
+  const fd = new FormData(form), email = String(fd.get('email')).trim().toLowerCase(), pass = String(fd.get('password')), name = String(fd.get('name') || '').trim();
+  const fail = (t, field) => {
+    btn.classList.remove('busy'); authErr(t);
+    if (field) { const i = form.elements[field]; i.setAttribute('aria-invalid', 'true'); i.focus({ preventScroll: true }); }
+    if (fxOn()) card.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.36,.07,.19,.97)' });
+  };
+  btn.classList.add('busy');
+  await new Promise((r) => setTimeout(r, fxOn() ? 420 : 0)); // a short beat so the press reads as "working"
+  if (!/^\S+@\S+\.\S+$/.test(email)) return fail('Enter an email address like name@studio.cz.', 'email');
+  if (pass.length < 4) return fail('Use at least 4 characters for the password.', 'password');
   const users = load(LS.users, {}), h = await hash(pass);
   if (mode === 'up') {
-    if (users[email]) return err('This email already has an account here. Sign in instead.');
+    if (users[email]) return fail('This email already has an account here. Sign in instead.', 'email');
     users[email] = { name: name || email.split('@')[0], pass: h, data: freshState(name || email.split('@')[0]) };
-    if (!store(LS.users, users)) return err('This browser blocks storage, so the account cannot be saved.');
-  } else if (!users[email] || users[email].pass !== h) return err('Email or password does not match an account in this browser.');
-  store(LS.session, email); click('ok'); start(email);
+    if (!store(LS.users, users)) return fail('This browser blocks storage, so the account cannot be saved.');
+  } else if (!users[email] || users[email].pass !== h) return fail('Email or password does not match an account in this browser.', 'password');
+  store(LS.session, email); click('ok');
+  $('#auth').classList.add('auth-out');
+  setTimeout(() => { btn.classList.remove('busy'); $('#auth').classList.remove('auth-out'); start(email); }, fxOn() ? 380 : 0);
 };
 async function start(email, quiet) {
   const users = load(LS.users, {});
@@ -1306,6 +1360,25 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !xlist.h
 const edMq = matchMedia('(max-width: 1100px)');
 const placeBar = () => { const bar = $('.ed-bar'); (edMq.matches ? $('.stage') : $('.variants')).insertAdjacentElement(edMq.matches ? 'beforeend' : 'afterbegin', bar); };
 edMq.addEventListener('change', placeBar); placeBar();
+/* phones: saving and downloading sit behind one round button in the top-right corner of the canvas */
+{
+  const phone = matchMedia('(max-width: 720px)'), bar = $('.ed-bar'), stage = $('#editor .stage');
+  const fab = document.createElement('button'); fab.type = 'button'; fab.className = 'ed-fab'; fab.setAttribute('aria-haspopup', 'menu'); fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-label', 'Save and download'); fab.title = 'Save and download';
+  fab.innerHTML = '<svg class="ic-d" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg><svg class="ic-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+  const setOpen = (v) => {
+    if (!phone.matches) v = false;
+    bar.classList.toggle('open', v); fab.setAttribute('aria-expanded', String(v)); fab.classList.toggle('on', v);
+    if (v) { const f = fmt(state.format); $('[data-xs="png"]').textContent = `${f.w} × ${f.h}`; $('[data-xs="png2"]').textContent = `${f.w * 2} × ${f.h * 2}`; }
+  };
+  const mode = () => { const on = phone.matches; bar.classList.toggle('ed-pop', on); if (on) stage.append(fab); else { fab.remove(); setOpen(false); } };
+  fab.addEventListener('click', () => { setOpen(!bar.classList.contains('open')); click('tap'); });
+  document.addEventListener('pointerdown', (e) => { if (bar.classList.contains('open') && !e.target.closest('.ed-bar, .ed-fab, .dd-list')) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar.classList.contains('open')) { setOpen(false); fab.focus(); } });
+  bar.addEventListener('click', (e) => { if (bar.classList.contains('ed-pop') && e.target.closest('[data-export], [data-publish]')) setTimeout(() => setOpen(false), 120); });
+  addEventListener('hashchange', () => setOpen(false));
+  phone.addEventListener('change', mode); mode();
+  new ResizeObserver(() => document.documentElement.style.setProperty('--stageh', stage.offsetHeight + 'px')).observe(stage);
+}
 
 /* loader cards: CSS alone slides the hovered card out like a cigarette from a pack */
 
@@ -2317,17 +2390,25 @@ async function fitMarkup(markup, w, h) {
   });
 })();
 
-/* small screens: the top bar slides away while you scroll down and comes back as soon as you scroll up (not in the editor) */
+/* small screens: the top bar is fixed; it slides away after a clear scroll down and comes back after a clear scroll up (not in the editor).
+   Small jitters of the finger never move it, and nothing else on the page moves with it. */
 (() => {
-  const top = document.querySelector('.top'); if (!top) return; let lastY = scrollY, acc = 0;
+  const top = document.querySelector('.top'); if (!top) return; let lastY = scrollY, acc = 0, raf = 0;
+  const mq = matchMedia('(max-width: 720px)');
+  const set = (hide) => { if (top.classList.contains('top-hide') !== hide) top.classList.toggle('top-hide', hide); };
   addEventListener('scroll', () => {
-    const y = scrollY, d = y - lastY; lastY = y;
-    if (!matchMedia('(max-width: 720px)').matches || location.hash.startsWith('#/editor')) { top.classList.remove('top-hide'); return; }
-    if (y < 60) { top.classList.remove('top-hide'); acc = 0; return; }
-    acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
-    if (acc > 24) top.classList.add('top-hide'); else if (acc < -6) top.classList.remove('top-hide');
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0; const y = Math.max(0, scrollY), d = y - lastY; lastY = y;
+      if (!mq.matches || location.hash.startsWith('#/editor') || document.documentElement.classList.contains('lf-lock')) { set(false); acc = 0; return; }
+      if (y < 80) { set(false); acc = 0; return; }
+      acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
+      if (acc > 40) set(true); else if (acc < -60) set(false);
+    });
   }, { passive: true });
-  addEventListener('hashchange', () => top.classList.remove('top-hide'));
+  addEventListener('hashchange', () => { set(false); acc = 0; });
+  // leaving the phone layout (a rotated tablet, a resized window): drop every phone-only state so nothing stays cut off
+  mq.addEventListener('change', () => { set(false); acc = 0; requestAnimationFrame(() => { topH(); if (location.hash.startsWith('#/editor')) scrollTo(0, 0); }); });
 })();
 
 /* phones: one short note, two seconds after the library first opens, that the studio is made for desktop */
@@ -2340,7 +2421,10 @@ function mobileNote() {
     setTimeout(() => {
       if (!(location.hash === '' || location.hash.startsWith('#/library'))) { mnoteDone = false; return; }
       const d = $('[data-mnote]'); if (!d) return; d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-mn-ok]', d).focus({ preventScroll: true });
-      const end = () => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 260); d.onclick = null; removeEventListener('keydown', key); try { localStorage.setItem('brandit-mnote', '1'); } catch {} };
+      // nothing behind the notice can scroll or move while it is open
+      const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+      document.documentElement.classList.add('mn-lock'); addEventListener('touchmove', stop, { passive: false }); addEventListener('wheel', stop, { passive: false });
+      const end = () => { d.classList.remove('open'); setTimeout(() => { d.hidden = true; }, 300); d.onclick = null; removeEventListener('keydown', key); removeEventListener('touchmove', stop); removeEventListener('wheel', stop); document.documentElement.classList.remove('mn-lock'); try { localStorage.setItem('brandit-mnote', '1'); } catch {} };
       const key = (e) => { if (e.key === 'Escape') end(); };
       addEventListener('keydown', key);
       d.onclick = (e) => { if (e.target.closest('[data-mn-ok]') || e.target === d) end(); };

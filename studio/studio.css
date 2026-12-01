@@ -1933,3 +1933,17 @@ html.mn-lock, html.mn-lock body { overflow: hidden; overscroll-behavior: none; }
 :root[data-theme="dark"] .auth-card { --glass: rgb(22 22 26 / .42); --glass-2: rgb(22 22 26 / .22); }
 .auth-card .logo span { margin-left: .28em; }
 .auth-sub, .auth-card .link { color: color-mix(in srgb, var(--ink) 68%, transparent); }
+/* sign-in button: calm hover. A soft light sweeps across once, the button lifts a hair; both ease in and back out */
+.auth-go { filter: none !important; box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--accent) 70%, transparent) !important; transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s cubic-bezier(.22,1,.36,1), background-color .35s ease !important; }
+.auth-go::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .3) 50%, transparent 70%); transform: translateX(-110%); transition: transform .7s cubic-bezier(.22,1,.36,1); }
+.auth-go::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: rgb(255 255 255 / .08); opacity: 0; transition: opacity .35s ease; }
+@media (hover: hover) {
+  .auth-go:hover { filter: none !important; transform: translateY(-1px); box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--accent) 75%, transparent) !important; }
+  .auth-go:hover::after { transform: translateX(110%); }
+  .auth-go:hover::before { opacity: 1; }
+}
+.auth-go:active { transform: translateY(0) scale(.98); transition-duration: .12s !important; }
+.auth-go > span, .auth-go .auth-spin { position: relative; z-index: 1; }
+.auth-go .auth-spin { position: absolute; }
+/* Email / Password labels: full ink (white in dark mode) */
+.auth-card label { color: var(--ink) !important; font-weight: 500; font-size: 13px; }

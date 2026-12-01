@@ -1947,3 +1947,8 @@ html.mn-lock, html.mn-lock body { overflow: hidden; overscroll-behavior: none; }
 .auth-go .auth-spin { position: absolute; }
 /* Email / Password labels: full ink (white in dark mode) */
 .auth-card label { color: var(--ink) !important; font-weight: 500; font-size: 13px; }
+/* the Name row is animated from script (height, fade, slide); no CSS grid trick that could fight it */
+.auth-row, .auth-row.on { display: block; grid-template-rows: none; opacity: 1; margin: 0; transition: none; }
+.auth-row[hidden] { display: none !important; }
+.auth-row > label { overflow: visible; }
+.auth-card [data-auth-title], .auth-card [data-auth-sub], .auth-card [data-auth-switch], .auth-card [data-auth-label] { will-change: opacity, transform; }

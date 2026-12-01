@@ -1287,18 +1287,46 @@ function playLoader(done) {
 /* ---------------- sign in ---------------- */
 let mode = 'in';
 const authErr = (t) => { const w = $('[data-auth-errw]'); if (t) $('[data-auth-err]').textContent = t; w.classList.toggle('on', !!t); };
-function authMode(m) {
+const AUTH_TXT = {
+  in: { t: 'Sign in', s: 'Welcome back. Your templates, brands and projects are waiting.', b: 'Sign in', l: 'No account yet? Create one' },
+  up: { t: 'Create an account', s: 'Make your own posts and ads in a minute. It all stays in this browser.', b: 'Create account', l: 'Have an account? Sign in' },
+};
+let authBusy = false;
+// switching between sign in and create account: the words cross-fade, the Name field glides open or shut and the card eases to its new height
+async function authMode(m, animate) {
   mode = m;
-  $('[data-auth-title]').textContent = m === 'in' ? 'Sign in' : 'Create an account';
-  $('[data-auth-sub]').textContent = m === 'in' ? 'Welcome back. Your templates, brands and projects are waiting.' : 'Make your own posts and ads in a minute. Everything stays in this browser.';
-  $('[data-auth-label]').textContent = m === 'in' ? 'Sign in' : 'Create account';
-  $('[data-auth-switch]').textContent = m === 'in' ? 'No account yet? Create one' : 'Have an account? Sign in';
-  // the name field slides open and closed instead of popping
-  const row = $('[data-name-row]'); row.classList.toggle('on', m !== 'in'); $('input', row).tabIndex = m === 'in' ? -1 : 0;
-  authErr('');
-  $$('.auth-card input').forEach((i) => i.removeAttribute('aria-invalid'));
+  const T = AUTH_TXT[m === 'in' ? 'in' : 'up'], row = $('[data-name-row]'), inp = $('input', row), card = $('.auth-card');
+  const words = [$('[data-auth-title]'), $('[data-auth-sub]'), $('[data-auth-label]'), $('[data-auth-switch]')];
+  const setWords = () => { words[0].textContent = T.t; words[1].textContent = T.s; words[2].textContent = T.b; words[3].textContent = T.l; };
+  authErr(''); $$('.auth-card input').forEach((i) => i.removeAttribute('aria-invalid'));
+  inp.tabIndex = m === 'in' ? -1 : 0;
+  if (!animate || !fxOn()) { setWords(); row.hidden = m === 'in'; row.classList.toggle('on', m !== 'in'); return; }
+  if (authBusy) { setWords(); row.hidden = m === 'in'; row.classList.toggle('on', m !== 'in'); return; }
+  authBusy = true;
+  const ease = 'cubic-bezier(.22,1,.36,1)';
+  card.getAnimations().forEach((x) => x.cancel());
+  const h0 = card.offsetHeight;
+  await Promise.all(words.map((w) => w.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished));
+  setWords();
+  const opening = m !== 'in';
+  if (opening) { row.hidden = false; row.classList.add('on'); }
+  const rh = row.scrollHeight;
+  if (!opening) { row.classList.remove('on'); }
+  // the card itself glides between the two heights while the row grows or shrinks inside it
+  const h1 = opening ? card.offsetHeight : h0 - rh - 12;
+  card.style.overflow = 'hidden'; row.style.overflow = 'hidden';
+  const ca = card.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 380, easing: ease });
+  const ra = row.animate(opening
+    ? [{ height: '0px', opacity: 0, marginBottom: '-12px', transform: 'translateY(-6px)' }, { height: rh + 'px', opacity: 1, marginBottom: '0px', transform: 'none' }]
+    : [{ height: rh + 'px', opacity: 1, marginBottom: '0px', transform: 'none' }, { height: '0px', opacity: 0, marginBottom: '-12px', transform: 'translateY(-6px)' }], { duration: 380, easing: ease });
+  words.forEach((w, i) => { w.getAnimations().forEach((x) => x.cancel()); w.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 40 + i * 30, easing: ease, fill: 'backwards' }); });
+  await Promise.all([ca.finished, ra.finished]).catch(() => {});
+  if (!opening) row.hidden = true;
+  card.style.overflow = ''; row.style.overflow = '';
+  if (opening) inp.focus({ preventScroll: true });
+  authBusy = false;
 }
-$('[data-auth-switch]').onclick = () => { authMode(mode === 'in' ? 'up' : 'in'); click('tap'); };
+$('[data-auth-switch]').onclick = () => { authMode(mode === 'in' ? 'up' : 'in', true); click('tap'); };
 $('[data-auth-form]').addEventListener('input', (e) => { e.target.removeAttribute?.('aria-invalid'); if ($('[data-auth-errw]').classList.contains('on')) authErr(''); });
 $('[data-auth-form]').onsubmit = async (e) => {
   e.preventDefault();

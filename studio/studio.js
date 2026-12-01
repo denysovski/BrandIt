@@ -1290,6 +1290,7 @@ const authErr = (t) => { const w = $('[data-auth-errw]'); if (t) $('[data-auth-e
 function authMode(m) {
   mode = m;
   $('[data-auth-title]').textContent = m === 'in' ? 'Sign in' : 'Create an account';
+  $('[data-auth-sub]').textContent = m === 'in' ? 'Welcome back. Your templates, brands and projects are waiting.' : 'Make your own posts and ads in a minute. Everything stays in this browser.';
   $('[data-auth-label]').textContent = m === 'in' ? 'Sign in' : 'Create account';
   $('[data-auth-switch]').textContent = m === 'in' ? 'No account yet? Create one' : 'Have an account? Sign in';
   // the name field slides open and closed instead of popping

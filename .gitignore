@@ -4,3 +4,4 @@ _audit.html
 .env
 .env.*
 !.env.example
+studio/_preview.html

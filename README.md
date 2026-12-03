@@ -6,7 +6,7 @@
 
 **Clean ads for every feed. Pick a look, add your photo and logo, export every format.**
 
-A browser studio for social media and web ads: 517 templates, 13 formats, 40 fonts, a full editor with rulers and guides, packs of matching posts and projects for planning a series. No framework, no build step, no server.
+A browser studio for social media and web ads: 517 templates, 13 formats, 86 fonts, a full editor with layers, rulers and guides, 36 packs of matching posts (19 of them premium campaigns), My packs for your edited copies and projects for planning a series. No framework, no build step, no server.
 
 [**Open the studio**](https://denysovski.github.io/BrandIt/studio/) &nbsp;·&nbsp; [Library](https://denysovski.github.io/BrandIt/studio/#/library) &nbsp;·&nbsp; [Packs](https://denysovski.github.io/BrandIt/studio/#/sets) &nbsp;·&nbsp; [Marketing guide](https://denysovski.github.io/BrandIt/studio/#/guide)
 
@@ -27,9 +27,9 @@ A browser studio for social media and web ads: 517 templates, 13 formats, 40 fon
 | **Templates** | 517 designs in fifteen styles: Minimal, Gradient, Professional, Data & stats, Bold photo, Brand identity, Shapes, Swiss, Carousel, Event, Editorial, Sport, Music, Fashion and Documents. Each design sits in one style only. Every one is a photo and text, so your own picture finishes it. |
 | **Formats** | 13 sizes for Instagram, stories, Pinterest, YouTube, X, Facebook, banners and print, plus any custom size. Layouts adapt with container queries. |
 | **Editor** | Text, photo, colours, type, size and series tabs. Rulers, mirrored magnetic guides, zoom to the pointer, drag to pan, and text you drag straight in the preview. |
-| **Type** | 40 self-hosted fonts in four groups (sans, display, serif, mono), or import your own. The library pairs two fonts at random on every refresh. |
+| **Type** | 86 self-hosted fonts in five groups (sans, display, serif, mono, pixel and experimental), or import your own. The library pairs two fonts at random on every refresh. |
 | **Colour** | 38 palettes, 12 photo gradients, a custom colour picker with opacity, and your own saved palettes. |
-| **Packs** | Seventeen packs of ten or more posts that share fonts, colours and components. Switch one to your brand and save it as a project. |
+| **Packs** | 36 packs of ten to fourteen posts that share fonts, colours and components: 17 free packs and 19 premium campaigns such as a fashion drop, a sneaker collab, a marathon week, a music tour, business documents and a SaaS launch. Open a pack, flip through it with the arrows and save it to *My packs*; every post you edit there stays the way you left it. |
 | **Profile** | Your own page with a cover, a photo, a short line about you and your numbers. Publish posts from your projects, copy a link to them, and browse a small simulated community: follow people, like and save their designs, and open any of them in the editor as your own copy. Everything stays in this browser. |
 | **Projects** | Plan a series, drag the posts into order, edit them later and export them all at once. |
 | **Brands** | Name, logo, colours and fonts per brand. Switch the brand and the whole library follows. |
@@ -66,7 +66,7 @@ Plan a series before you post it. Press *Save* in the editor, or save a whole pa
 ## What comes next
 
 - **Packs from your own photos.** Load a folder and BrandIt groups the photos by colour, light and subject, then builds a pack whose posts share that look, so a whole series feels like one shoot.
-- **More packs and templates.** New styles for restaurants, real estate, fashion drops and events, each as a pack of ten.
+- **More packs and templates.** New styles for restaurants, cafés and hotels, each as a pack of ten.
 - **Carousel export.** One ZIP for Instagram and one PDF for LinkedIn carousels, numbered in order.
 - **Motion.** Short animated versions of the templates as MP4 and GIF for stories and reels.
 - **Brand from a link.** Paste a website or upload a logo and get a first brand kit with its colours and fonts.
@@ -98,7 +98,8 @@ python3 -m http.server 8000
 | `studio/` | The app: `index.html`, `studio.js`, `studio.css` and the built-in photos. |
 | `lib/brandit.js` | Rendering, formats, palettes, gradients, SVG and PNG export. |
 | `lib/motion.js`, `lib/more*.js` | The templates and their CSS, plus the font list. |
-| `fonts/` | 40 self-hosted WOFF2 families with their licence files. |
+| `fonts/` | 86 self-hosted WOFF2 families with their licence files. |
+| `studio/vendor/` | [Lenis](https://github.com/darkroomengineering/lenis) (MIT) for smooth wheel scrolling on desktop. Phones and *reduce motion* keep the browser's own scrolling. |
 
 ## Licence
 

@@ -1,6 +1,7 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=48';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=49';
+import Lenis from './vendor/lenis.mjs?v=1';
 
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
@@ -13,6 +14,22 @@ addEventListener('resize', topH); addEventListener('hashchange', topH); setTimeo
 if (document.querySelector('.top')) new ResizeObserver(topH).observe(document.querySelector('.top'));
 // forms that only hold controls never navigate (no inline handlers, so the page can run under a strict CSP)
 document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-form], [data-kit], [data-pfs-form]')) e.preventDefault(); }, true);
+/* Smooth wheel scrolling for the whole page (Lenis). Only for a mouse or trackpad: touch keeps the phone's own scrolling,
+   and "reduce motion" keeps the browser's. Inner scroll areas (lists, menus, panels, the canvas) scroll on their own. */
+const LENIS_SKIP = '.pkv-track, .dd-list, [data-layers], .lib-sheet, .lf-body, .confirm, .mnote, .ed-pop, .xlist, textarea, select, .panel, .variants, .cv-scroll, [data-crop-frame], .hist-list, .pfs, .sheet, [data-lenis-prevent]';
+let lenis = null;
+try {
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    lenis = new Lenis({ autoRaf: true, lerp: 0.11, wheelMultiplier: 1, smoothWheel: true, syncTouch: false, anchors: false, allowNestedScroll: true, autoToggle: true, stopInertiaOnNavigate: true,
+      prevent: (node) => !!node?.closest?.(LENIS_SKIP) });
+  }
+} catch { lenis = null; }
+// every scroll the app makes itself goes through here, so Lenis and the page never pull in two directions
+function pageTo(y, smooth = false, done) {
+  y = Math.max(0, Math.round(y));
+  if (lenis) lenis.scrollTo(y, { immediate: !smooth, force: true, duration: smooth ? .8 : undefined, onComplete: done });
+  else { scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' }); if (done) smooth ? setTimeout(done, 600) : done(); }
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const uid = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 9) : Math.random().toString(36).slice(2, 9));
 const readFile = (file, as = 'dataURL') => new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = j; as === 'buffer' ? fr.readAsArrayBuffer(file) : fr.readAsDataURL(file); });
@@ -64,8 +81,8 @@ async function loadMine() { try { const list = await (await fetch('photos/mine/m
 async function builtinPool() { if (builtin) return builtin; try { const list = await (await fetch('photos/manifest.json')).json(); builtin = list.map((n) => new URL('photos/' + n, location.href).href); } catch { builtin = []; } return builtin; }
 const shuf = { photo: {}, slots: {}, pal: {}, font: {}, fx: {} };
 // fonts that hold up in every layout; a poster gets a headline font and a text font, never more than two
-const HEAD_FONTS = ['tight', 'grotesk', 'space', 'manrope', 'sora', 'figtree', 'onest', 'bricolage', 'schibsted', 'familjen', 'redhat', 'lexend', 'garamond', 'fraunces', 'dmserif', 'young'];
-const TEXT_FONTS = ['grotesk', 'tight', 'manrope', 'figtree', 'onest', 'schibsted', 'space', 'redhat', 'dmmono'];
+const HEAD_FONTS = ['tight', 'grotesk', 'space', 'manrope', 'sora', 'figtree', 'onest', 'bricolage', 'schibsted', 'familjen', 'redhat', 'lexend', 'garamond', 'fraunces', 'dmserif', 'young', 'inter', 'geist', 'hanken', 'instrsans', 'funnel', 'dmsans', 'playfair', 'newsreader'];
+const TEXT_FONTS = ['grotesk', 'tight', 'manrope', 'figtree', 'onest', 'schibsted', 'space', 'redhat', 'dmmono', 'inter', 'geist', 'hanken', 'instrsans', 'dmsans', 'geistmono'];
 const idb = () => new Promise((res, rej) => { const r = indexedDB.open('brandit-showcase', 1); r.onupgradeneeded = () => r.result.createObjectStore('photos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 async function poolLoad() { try { const db = await idb(); return await new Promise((res) => { const q = db.transaction('photos').objectStore('photos').get(user); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }); } catch { return []; } }
 async function poolSave(list) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put(list, user); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
@@ -120,6 +137,7 @@ function saveNow() {
   if (!user) return;
   const users = load(LS.users, {});
   if (!users[user]) return;
+  try { syncPackEdit(); } catch { /* never block saving */ }
   users[user].data = state;
   const ok = store(LS.users, users); if (!ok) status('Storage is full: remove a big logo or font so changes keep saving.');
   return ok;
@@ -203,8 +221,9 @@ function drawTop() {
     if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR', logo: randMark(), useLogo: true }); state.brands.push(b); state.brand = b.id; save(); location.hash = '/brands'; drawTop(); show(); return; }
     state.brand = v; save(); click('ok'); drawTop(); show(true);
   });
-  dd('user', [{ value: 'profile', label: 'My profile' }, { value: 'projects', label: 'My projects' }, { value: 'settings', label: 'Settings' }, { value: 'out', label: 'Sign out' }], null, (v) => {
+  dd('user', [{ value: 'profile', label: 'My profile' }, { value: 'projects', label: 'My projects' }, { value: 'mypacks', label: 'My packs' }, { value: 'settings', label: 'Settings' }, { value: 'out', label: 'Sign out' }], null, (v) => {
     if (v === 'projects') location.hash = '/projects';
+    if (v === 'mypacks') location.hash = '/mypacks';
     if (v === 'profile') location.hash = '/profile';
     if (v === 'settings') openSettings();
     if (v === 'backup') backup();
@@ -214,19 +233,21 @@ function drawTop() {
 }
 
 /* ---------------- screens ---------------- */
-const screens = ['library', 'editor', 'sets', 'projects', 'brands', 'guide', 'profile'];
+const screens = ['library', 'editor', 'sets', 'projects', 'brands', 'guide', 'profile', 'mypacks'];
 let lastScreen = '';
 function show(keepScroll) {
   const [name, arg] = (location.hash.replace(/^#\/?/, '') || 'library').split('/');
   const s = screens.includes(name) ? name : 'library';
   if (s === 'editor' && arg && templates.some((t) => t.id === arg)) { if (state.tpl !== arg) { picked = null; layerSel = null; } state.tpl = arg; }
+  // a saved pack's post stays linked only while that post's template is the one open
+  if (state.editing?.mp && s === 'editor' && packEdit()?.p.tpl !== state.tpl) state.editing = null;
   if (s === 'editor' && lastScreen !== 'editor') { zoom = 1; pan = null; }
   if (s === 'editor') histMark();
   screens.forEach((n) => { $('#' + n).hidden = n !== s; });
-  $$('[data-screen]').forEach((a) => (a.dataset.screen === s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  $$('[data-screen]').forEach((a) => (a.dataset.screen === (s === 'mypacks' ? 'sets' : s) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   lastScreen = s;
-  ({ library: drawLibrary, editor: drawEditor, sets: drawSets, projects: drawProjects, brands: drawBrands, guide: () => {}, profile: () => drawProfile(arg) })[s]();
-  if (!keepScroll) scrollTo(0, 0);
+  ({ library: drawLibrary, editor: drawEditor, sets: () => drawSets(false, arg), projects: drawProjects, brands: drawBrands, guide: () => {}, profile: () => drawProfile(arg), mypacks: () => drawMyPacks(arg) })[s]();
+  if (!keepScroll) pageTo(0);
 }
 addEventListener('hashchange', () => show());
 document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === location.hash) { e.preventDefault(); show(); } });
@@ -295,7 +316,7 @@ document.addEventListener('click', async (e) => {
   const anchor = [...grid.children].find((li) => li.getBoundingClientRect().bottom > top);
   if (!calm) await grid.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.985)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' }).finished;
   grid.classList.toggle('cols-1', n === 1);
-  if (anchor && scrollY > 200) scrollTo(0, anchor.getBoundingClientRect().top + scrollY - top);
+  if (anchor && scrollY > 200) pageTo(anchor.getBoundingClientRect().top + scrollY - top);
   grid.getAnimations().forEach((a) => a.cancel());
   if (!calm) grid.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' });
 });
@@ -321,7 +342,7 @@ function lfClose(apply) {
     lf.homes.reverse().forEach(([n, m]) => { m.replaceWith(n); }); lf.homes = [];
     const cats = $('[data-cats]'); cats.classList.remove('in-sheet'); cats.classList.toggle('open', lf.catsWasOpen);
     lf.open = false;
-    if (apply && changed) { const g = $('[data-lib-grid]'); const y = g.getBoundingClientRect().top + scrollY - 90; if (scrollY > y) scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); drawLibrary(true, true); }
+    if (apply && changed) { const g = $('[data-lib-grid]'); const y = g.getBoundingClientRect().top + scrollY - 90; if (scrollY > y) pageTo(y, fxOn()); drawLibrary(true, true); }
     else drawLibrary(false);
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 300);
@@ -349,9 +370,9 @@ $('[data-lib-grid]').addEventListener('click', (e) => {
 $('[data-cats]').addEventListener('click', (e) => { const m = e.target.closest('[data-cat-more]'); if (m) { const box = $('[data-cats]'), on = !box.classList.contains('open'), h0 = box.offsetHeight; box.classList.toggle('open', on); m.setAttribute('aria-expanded', String(on)); m.setAttribute('aria-label', on ? 'Close styles' : 'More styles'); const h1 = box.offsetHeight; if (h0 !== h1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { box.style.overflow = 'hidden'; box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 300 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { box.style.overflow = ''; }; } click('tap'); return; } const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
 
 /* ---------------- Editor ---------------- */
-const FONT_KIND = { Serif: ['serif', 'dmserif', 'young', 'gloock', 'bodoni', 'garamond', 'caslon', 'fraunces'], Mono: ['mono', 'jet', 'spacemono', 'dmmono', 'rubikmono'], Display: ['wide', 'black', 'condensed', 'unbounded', 'michroma', 'syne', 'bebas', 'oswald', 'barlow', 'shoulders', 'chakra', 'orbitron', 'monoton', 'pixel', 'dot'] };
+const FONT_KIND = { Serif: ['serif', 'dmserif', 'young', 'gloock', 'bodoni', 'garamond', 'caslon', 'fraunces', 'playfair', 'cormorant', 'newsreader', 'librebodoni'], Mono: ['mono', 'jet', 'spacemono', 'dmmono', 'rubikmono', 'geistmono', 'martian', 'azeret', 'redhatmono'], Display: ['wide', 'black', 'condensed', 'unbounded', 'michroma', 'syne', 'bebas', 'oswald', 'barlow', 'shoulders', 'chakra', 'orbitron', 'narrow', 'leaguegothic', 'sixcaps', 'alumni', 'dela', 'krona', 'syncopate', 'tiltwarp', 'bowlby', 'climate', 'bungee', 'zendots'], 'Pixel & experimental': ['pixel', 'dot', 'monoton', 'press2p', 'vt323', 'pixelify', 'jersey', 'tiny5', 'micro5', 'sixtyfour', 'handjet', 'dotgothic', 'bytesized', 'workbench', 'glitch', 'majormono'] };
 const fontKind = (k) => Object.keys(FONT_KIND).find((g) => FONT_KIND[g].includes(k)) || 'Sans';
-const fontItems = (lbl) => [...(lbl ? [{ value: '', label: lbl }] : []), ...['Sans', 'Display', 'Serif', 'Mono'].flatMap((g) => [{ group: g }, ...Object.entries(fonts).filter(([k]) => fontKind(k) === g).map(([k, v]) => ({ value: k, label: v.label, font: `'${v.family}'` }))]), ...(state.userFonts.length ? [{ group: 'Imported' }, ...state.userFonts.map((f) => ({ value: f.name, label: f.name, font: `'${f.name}'` }))] : []), { group: ' ' }, { value: '__import', label: '+ Import font (TTF, OTF, WOFF)' }];
+const fontItems = (lbl) => [...(lbl ? [{ value: '', label: lbl }] : []), ...['Sans', 'Display', 'Serif', 'Mono', 'Pixel & experimental'].flatMap((g) => [{ group: g }, ...Object.entries(fonts).filter(([k]) => fontKind(k) === g).map(([k, v]) => ({ value: k, label: v.label, font: `'${v.family}'` }))]), ...(state.userFonts.length ? [{ group: 'Imported' }, ...state.userFonts.map((f) => ({ value: f.name, label: f.name, font: `'${f.name}'` }))] : []), { group: ' ' }, { value: '__import', label: '+ Import font (TTF, OTF, WOFF)' }];
 let fontImportTo = null;
 const withImport = (fn) => (v) => { if (v === '__import') { fontImportTo = fn; $('[data-font-file]').click(); return; } fn(v); };
 function drawEditor() {
@@ -430,8 +451,10 @@ function drawEditor() {
   if (state.projects.length) state.project = projectOf(state.project)?.id || state.projects[0].id; else state.project = '';
   dd('project', [...(state.projects.length ? state.projects.map((p) => ({ value: p.id, label: p.name, note: String(p.posts.length) })) : [{ value: '', label: 'My first series', note: 'new' }]), { value: '+', label: '+ New project' }], state.project, (v) => { if (v === '+') { const pr = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(pr); v = pr.id; } state.project = v; save(); drawEditor(); });
   const ed = state.editing && projectOf(state.editing.pid)?.posts.find((x) => x.id === state.editing.postId);
-  $('[data-editing]').hidden = !ed;
+  const pe = packEdit() && packEdit().p.tpl === state.tpl ? packEdit() : null;
+  $('[data-editing]').hidden = !ed && !pe;
   if (ed) { const pr = projectOf(state.editing.pid); $('[data-editing]').innerHTML = `Editing post ${pr.posts.indexOf(ed) + 1} of “${esc(pr.name)}”. <button type="button" class="link" data-stop-edit>Stop editing</button>`; }
+  else if (pe) { const i = pe.m.posts.indexOf(pe.p), n = pe.m.posts.length; $('[data-editing]').innerHTML = `<span>Post ${i + 1} of ${n} in “${esc(pe.m.name)}” · changes save to My packs</span> <span class="ed-pk-nav"><button type="button" class="link" data-pk-post="-1"${i ? '' : ' disabled'}>‹ Previous</button><button type="button" class="link" data-pk-post="1"${i < n - 1 ? '' : ' disabled'}>Next ›</button><a class="link" href="#/mypacks/${pe.m.id}">Back to pack</a></span>`; }
   $('[data-save-post]').textContent = ed ? 'Update' : 'Save';
   drawCanvas();
   drawLayers();
@@ -655,6 +678,7 @@ $('#editor').addEventListener('click', (e) => {
   const pcb = e.target.closest('[data-pager-cbtn]'); if (pcb) openPicker(pcb, styleOf(state.tpl).pager?.c || '#ffffff', (v) => { styleOf(state.tpl).pager.c = v; pcb.querySelector('i').style.background = v; save(); soon(); });
   if (e.target.closest('[data-save-pal]')) { const st = styleOf(state.tpl); const vals = Object.fromEntries($$('[data-colbtn]').map((b) => [b.dataset.colbtn, b.dataset.v])); const pal = { id: uid(), label: `My palette ${(state.myPalettes || []).length + 1}`, ...vals, ...Object.fromEntries(['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].filter((k) => st[k]).map((k) => [k, st[k]])) }; (state.myPalettes ||= []).push(pal); state.pal[state.tpl] = 'my:' + pal.id; ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].forEach((k) => delete st[k]); save(); drawEditor(); status(`Saved as “${pal.label}”. It is now in every palette list.`); }
   if (e.target.closest('[data-stop-edit]')) { state.editing = null; save(); drawEditor(); }
+  const pkp = e.target.closest('[data-pk-post]'); if (pkp) { const pe = packEdit(); if (pe) { saveNow(); const q = pe.m.posts[pe.m.posts.indexOf(pe.p) + +pkp.dataset.pkPost]; if (q) openPackPost(pe.m, q); } }
 });
 function centreX() {
   const adEl = $('[data-canvas] .bi-ad'), el = $(`[data-canvas] [data-n="${picked}"]`); if (!adEl || !el) return;
@@ -1026,25 +1050,130 @@ const PACKS = [
   { name: 'Shapes', about: 'One photo seen through a star, a flower, an arch or two thick bands. Bold, simple, easy to remember.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['t-star', 't-flower', 't-flower-mark', 't-giant-flower', 't-stripes', 't-arch', 't-quarter', 't-half', 't-circle', 't-plus', 't-blob', 't-pills'] },
   { name: 'Swiss sheets', about: 'Thin rules, big grotesk words, one photo and a lot of white. Grain, grid paper, scan lines and a few symbols of our own.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['u-pass', 'u-index', 'u-burst', 'u-cards', 'u-letter', 'u-workshop', 'u-giant-cols', 'u-house', 'u-grain-word', 'u-glitch', 'u-nodes', 'u-symbols', 'u-stamp', 'u-dot-word'] },
   { name: 'Big type', about: 'Very big numbers and words, a photo and many small parts around them: stats, events, calls, launches, teams and routes.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['v-stat-split', 'v-stat-band', 'v-event-day', 'v-event-ticket', 'v-call-slots', 'v-num-photo', 'v-team-grid', 'v-spec-table', 'v-launch-giant', 'v-car-number', 'v-route-map', 'v-bnp-chart', 'v-grad-word', 'v-max-type'] },
+  // ---- paid packs (Dec 2026): themed campaigns built from the library, one look per pack ----
+  { name: 'Fashion campaign', price: 24, tag: 'Instagram', about: 'A full Instagram campaign for a clothing drop: stacked names, lookbook letters, split words and a noir sheet. Black, white and one sharp accent.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-campaign', 'k-fashion-stack', 'k-fashion-week', 'k-lookbook', 'k-badge-center', 'k-noir-studio', 'k-checker-name', 'k-confidence', 'k-crosshair-sheet', 'k-spec-icons', 'x-shop-drop', 'k-magazine'] },
+  { name: 'Sneaker collab concept', price: 29, tag: 'Product drop', about: 'A two-brand collaboration story from teaser to sold out: product callouts, a giant launch date, the price and an Out now badge.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'mono', ids: ['launch', 'v-launch-giant', 's-callouts', 'k-product-hero', 'k-tech-product', 'mo-crosshair', 'x-acid', 's-speed', 'v-max-price', 'product', 'v-launch-out', 'k-badge-center'] },
+  { name: 'Marathon race week', price: 19, tag: 'Running', about: 'Everything a running brand posts around a race: the countdown, the route, the elevation, split times, the calendar and the recap.', pal: 'own', fd: 'oswald', ft: 'barlow', fm: 'mono', ids: ['v-event-count', 'k-run-numbers', 'v-route-map', 'v-route-elev', 'v-route-splits', 's-route-stats', 'mo-route', 'k-race-time', 'k-run-table', 'k-note-card', 'k-run-stats', 'k-event-recap'] },
+  { name: 'Basketball season', price: 19, tag: 'Sport club', about: 'A club season in posts: partners, the lineup, match day, results, the new coach, the academy and the season numbers.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['court-match', 'court-result', 'y-lineup', 'court-coach', 'court-academy', 'court-contest', 'court-partner', 'k-stat-portrait', 'k-athlete-tile', 'y-red-profile', 'stat-poster'] },
+  { name: 'Gym and training', price: 15, tag: 'Fitness', about: 'Loud, condensed and in motion: training plans, notes, routines and slogans for a gym, a coach or a sport brand.', pal: 'own', fd: 'condensed', ft: 'tight', fm: 'mono', ids: ['y-speed', 'mo-vertical', 'mo-echo', 's-blue-fade', 's-staggered', 'k-grid-title', 's-routine', 'k-slogan-bottom', 'k-repeat-fade', 'k-klutch', 'mo-ghost-stack', 'k-note-card'] },
+  { name: 'Music tour', price: 19, tag: 'Music', about: 'Tour dates, line-ups, club nights and city pairs. For artists, DJs, venues and promoters.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-dj-tour', 'k-star-tour', 'k-mono-dates', 'k-tour-dates', 'k-concert', 'k-club-night', 'k-jazz-bars', 'k-indie-gig', 'k-le-nid', 'k-shallou', 'k-split-city', 'k-make-music'] },
+  { name: 'Album release', price: 15, tag: 'Music', about: 'From the first teaser to release day: chrome, red duotone, neon notes, a receipt cover and a weekly mix.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'mono', ids: ['k-thorn', 'k-receipt', 'mo-duotone', 'q-cinema', 's-neon', 'mo-three-words', 'k-highlighter', 's-lounge', 'k-podcast', 'v-launch-out', 'k-make-music'] },
+  { name: 'Architecture studio', price: 24, tag: 'Portfolio', about: 'Calm Swiss layouts for an architecture or interior studio: projects, structure, white space, addresses and a show.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-architecture', 'k-structure-visible', 'k-space-walls', 'k-balanced-architect', 'k-architect-show', 'k-folio-index', 'u-house', 's-vertical-city', 'k-berlin-type', 'k-address-poster', 'k-white-space', 'u-portfolio'] },
+  { name: 'Real estate listing', price: 19, tag: 'Property', about: 'Sell or rent a home: the open house, a tour, home cards, the price, free viewing slots and a review.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-open-house', 'k-estate-tour', 'k-home-cards', 'k-space-walls', 'u-house', 'z-oval', 'x-price', 'v-call-slots', 'book-call', 'k-review-card', 'k-structure-visible'] },
+  { name: 'Gallery and exhibition', price: 19, tag: 'Culture', about: 'Posters and posts for an exhibition from the first announcement to the last day: openings, artists, talks and fairs.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-exhibition', 'k-opening', 'k-biennale', 'k-archetypes', 'k-artist-series', 'u-index', 'k-metal-fair', 'k-expo-cut', 'k-lime-expo', 'k-escapism', 'k-graphic-dialogue', 'k-two-talks'] },
+  { name: 'Conference and talks', price: 19, tag: 'Event', about: 'Speakers, schedule, tickets, the day number and a countdown. For conferences, symposiums and meetups.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-gesta', 'k-graphic-dialogue', 'k-two-talks', 'k-bill-schedule', 'v-event-ticket', 'v-event-day', 'v-event-cal', 'v-city-list', 'k-countdown', 's-event-dark', 's-event-22', 'k-badges'] },
+  { name: 'Business documents', price: 29, tag: 'Print', about: 'Invoices, a rate card, a proposal, quotations and service guides in one clean system. Print them or send them as PNG.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-invoice-dark', 'k-invoice-paper', 'k-invoice-printer', 'k-rate-card', 'k-proposal', 'k-services-guide', 'k-services-vertical', 'k-portfolio-index', 'k-spec-sheet', 'k-silhouette-quote', 'k-envelope', 'k-monogram-card'] },
+  { name: 'Business cards', price: 24, tag: 'Identity', about: 'Fourteen business card systems: pressed paper, museum, pixel, stencil, rings, swirls and more. Front and back on one post.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-made-visual', 'k-museum-cards', 'k-loud-cards', 'k-nova-cards', 'k-hybrid-cards', 'k-superlab-cards', 'k-pixel-cards', 'k-strive-cards', 'k-puls-cards', 'k-urban-cards', 'k-swirl-cards', 'k-hyper-cards', 'k-coture-cards', 'k-paper-cards'] },
+  { name: 'SaaS launch', price: 24, tag: 'Tech', about: 'Launch a product the way modern software sites look: Geist type, app tiles, features, a timeline, trust and growth.', pal: 'own', fd: 'geist', ft: 'geist', fm: 'geistmono', ids: ['x-app-promo', 'mo-app-tile', 'k-innovate', 'k-website-trust', 'x-features', 'mo-spec-sheet', 'v-launch-line', 'k-plugins-post', 'k-one-agency', 'q-curve', 'k-analytics-card', 'x-kpi'] },
+  { name: 'Year in numbers', price: 19, tag: 'Report', about: 'An annual report for social: big stats, donuts, rings, dot charts, bars and growth lines in one quiet system.', pal: 'own', fd: 'inter', ft: 'inter', fm: 'geistmono', ids: ['x-big-stat', 'q-donut', 'q-dark-metric', 'q-chrome-stat', 'v-stat-grid', 'v-stat-ring', 'v-dot-chart', 'v-num-stack', 'k-report-card', 'x-bar-chart', 'x-growth', 's-roi'] },
+  { name: 'Pixel drop', price: 15, tag: 'Experimental', about: 'Pixel and dot-matrix type, scan lines, glitches and halftones. For a game, a tech drop, a club night or anything a little strange.', pal: 'own', fd: 'pixelify', ft: 'geistmono', fm: 'vt323', ids: ['k-pixel-poem', 'k-pixel-mosaic', 'u-dot-word', 'u-glitch', 'u-scan', 'k-pixel-cards', 's-neon', 'v-dot-photos', 'y-dot-grid', 'u-dot-photo', 'k-disruption', 'k-numbers-grid'] },
+  { name: 'Glass and glow', price: 24, tag: 'Glassmorphism', about: 'Frosted captions, ribbed glass, glowing frames, mist and soft orbs. For apps, beauty, tech and calm premium brands.', pal: 'own', fd: 'funnel', ft: 'instrsans', fm: 'geistmono', ids: ['x-glass-caption', 'k-mood-trend', 's-ribbed', 'r-glow-frame', 'r-mist', 's-grid-glow', 'mo-aura', 'mo-orb', 'v-grad-photo', 's-orb', 'k-one-agency', 'k-plugins-post'] },
+  { name: 'Nature and wellness', price: 15, tag: 'Lifestyle', about: 'Soft serif type, seasons, water and growth. For wellness studios, outdoor brands, retreats and journals.', pal: 'own', fd: 'newsreader', ft: 'tight', fm: 'mono', ids: ['k-bloom', 'k-wander', 'k-free-growth', 'k-life-water', 'k-season-teal', 'k-solar-card', 'k-donghae', 'k-summer-photo', 'k-summer-quotes', 'z-oval', 'k-stoic'] },
+  { name: 'Creator personal brand', price: 15, tag: 'Creator', about: 'Introduce yourself, share tips and quotes and end every carousel with a save slide. For designers, coaches and creators.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['x-profile-card', 'q-portrait-pill', 'z-portrait-card', 'k-portrait-quote', 'k-design-quote', 's-free-fonts', 'k-studio-welcome', 'mo-about', 'r-tips-cover', 'r-tip', 'k-tips-list', 'r-save-end'] },
 ].map((p) => ({ ...p, ids: p.ids.filter((id) => getTemplate(id)) }));
+const slugOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+PACKS.forEach((p) => { p.slug = slugOf(p.name); p.price = p.price || 0; });
+const packBySlug = (sl) => PACKS.find((p) => p.slug === sl);
 const packOf = () => PACKS.find((p) => p.name === state.set) || PACKS[0];
 const packLook = (pk) => ({ palette: state.setPal === 'brand' ? 'brand' : pk.pal, style: { fd: pk.fd, ft: pk.ft, fm: pk.fm } });
-function drawSets(animate) {
-  const pk = packOf(); state.set = pk.name;
-  $('[data-sets]').innerHTML = PACKS.map((p) => `<button type="button" class="chip" data-set="${esc(p.name)}" aria-pressed="${p === pk}">${esc(p.name)}<span>${p.ids.length}</span></button>`).join('');
-  // every pack's text sits in the same cell, so the box is always as tall as the longest one and nothing below moves
-  $('[data-pack-about]').innerHTML = `<div class="pa-stack">${PACKS.map((p) => `<div class="pa${p === pk ? ' on' : ''}"${p === pk ? '' : ' aria-hidden="true"'}><h2>${esc(p.name)}</h2><p>${esc(p.about)}</p></div>`).join('')}</div>`;
-  dd('set-format', formatItems(), state.setFormat, (v) => { state.setFormat = v; save(); drawSets(true); });
-  dd('set-pal', [{ value: 'pack', label: 'Pack colours' }, { value: 'brand', label: 'My brand colours' }], state.setPal === 'brand' ? 'brand' : 'pack', (v) => { state.setPal = v; save(); drawSets(true); });
-  const look = packLook(pk), grid = $('[data-set-grid]');
-  const paint = () => { grid.innerHTML = pk.ids.map((id, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${id}" data-pack-open="${id}">${lazyImg(ad(id, { format: state.setFormat, ...look }))}<span class="name"><b>${esc(getTemplate(id).name)}</b><span>${esc(getTemplate(id).cat)}</span></span></a></li>`).join(''); };
-  if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
-  grid.classList.add('is-swapping');
-  setTimeout(() => { paint(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, 220);
+const priceTxt = (pk) => (pk.price ? `€${pk.price}` : 'Free');
+const myPacks = () => (state.myPacks ||= []);
+const savedOf = (pk) => myPacks().find((m) => m.slug === pk.slug);
+
+/* ---------------- Packs: a grid of themed packs; a pack opens into a slider; saved packs live in My packs ---------------- */
+// a pack card: three posts fanned like a small deck, the name, one line about it, the count and the price
+function packCard(pk, { saved, href } = {}) {
+  const look = packLook(pk);
+  const covers = (saved ? saved.posts.slice(0, 3).map((p) => lazyImg(postAd(p))) : pk.ids.slice(0, 3).map((id) => lazyImg(ad(id, { format: 'portrait', ...look })))).map((h, i) => `<span class="pk-c pk-c${i}">${h}</span>`).join('');
+  const n = saved ? saved.posts.length : pk.ids.length;
+  return `<a class="pk-card" href="${href}"><span class="pk-deck">${covers}</span><span class="pk-meta"><b>${esc(saved ? saved.name : pk.name)}</b><span class="pk-sub">${esc(pk.about)}</span><span class="pk-row"><span>${n} templates${pk.tag ? ` · ${esc(pk.tag)}` : ''}</span>${saved ? '<em class="pk-own">Saved</em>' : `<em class="${pk.price ? 'pk-price' : 'pk-free'}">${priceTxt(pk)}</em>`}</span></span></a>`;
 }
-$('[data-sets]').addEventListener('click', (e) => { const b = e.target.closest('[data-set]'); if (!b) return; state.set = b.dataset.set; save(); click('tap'); drawSets(true); });
-// opening a post from a pack carries the pack's colours, fonts and format into the editor
-$('[data-set-grid]').addEventListener('click', (e) => { const a = e.target.closest('[data-pack-open]'); if (!a) return; const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; save(); });
+function drawSets(_animate, arg) {
+  const grid = $('[data-pk-grid]'), view = $('[data-pk-view]'), intro = $('#sets .intro');
+  const pk = arg && packBySlug(arg);
+  intro.hidden = !!pk; grid.hidden = !!pk; view.hidden = !pk;
+  if (!pk) {
+    if (grid.dataset.drawn !== String(state.setPal)) { grid.innerHTML = [...PACKS.filter((p) => p.price), ...PACKS.filter((p) => !p.price)].map((p, i) => `<li style="--i:${i % 12}">${packCard(p, { href: '#/sets/' + p.slug })}</li>`).join(''); grid.dataset.drawn = String(state.setPal); }
+    return;
+  }
+  state.set = pk.name; drawPackView(pk, null);
+}
+// one viewer for a catalogue pack and for a saved one: header, a slider of posts with arrows and dots, and the actions
+function drawPackView(pk, saved) {
+  const view = saved ? $('[data-mp-view]') : $('[data-pk-view]'), look = packLook(pk);
+  const posts = saved ? saved.posts : pk.ids.map((id) => ({ id, tpl: id }));
+  const has = !saved && savedOf(pk);
+  view.innerHTML = `<a class="pkv-back link" href="${saved ? '#/mypacks' : '#/sets'}">← ${saved ? 'My packs' : 'All packs'}</a>
+    <div class="pkv-head"><div class="pkv-t"><p class="label">${posts.length} templates${pk.tag ? ` · ${esc(pk.tag)}` : ''}${saved ? ' · saved pack' : ` · ${priceTxt(pk)}`}</p><h1>${esc(saved ? saved.name : pk.name)}</h1><p class="pkv-about">${esc(pk.about)}</p></div>
+      <div class="pkv-act">${saved ? `<p class="pkv-note">Open a post to edit it. Every change saves into this pack.</p><button type="button" class="btn btn--line" data-mp-delete>Delete pack</button>` : `<div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div>${has ? `<a class="btn" href="#/mypacks/${has.id}">Open in My packs</a>` : `<button type="button" class="btn pkv-save" data-pk-save>Save pack <span>${priceTxt(pk)}</span></button>`}`}</div></div>
+    <div class="pkv-rail"><button type="button" class="pkv-arr prev" data-pk-step="-1" aria-label="Previous posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <ol class="pkv-track" data-pk-track tabindex="0" aria-label="Posts in this pack">${posts.map((p, i) => `<li class="pkv-slide" style="--i:${i}"><button type="button" class="card" ${saved ? `data-mp-open="${p.id}"` : `data-pack-open="${p.tpl}"`}>${saved ? postAd(p) : lazyImg(ad(p.tpl, { format: state.setFormat, ...look }))}<span class="name"><b>${i + 1}. ${esc(getTemplate(p.tpl)?.name || '')}</b><span>${saved ? 'Edit' : 'Open'}</span></span></button></li>`).join('')}</ol>
+      <button type="button" class="pkv-arr next" data-pk-step="1" aria-label="Next posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="pkv-dots" data-pk-dots>${posts.map((_, i) => `<button type="button" data-pk-dot="${i}" aria-label="Go to post ${i + 1}"></button>`).join('')}</div>`;
+  if (!saved) {
+    dd('set-format', formatItems(), state.setFormat, (v) => { state.setFormat = v; save(); drawPackView(pk, null); });
+    dd('set-pal', [{ value: 'pack', label: 'Pack colours' }, { value: 'brand', label: 'My brand colours' }], state.setPal === 'brand' ? 'brand' : 'pack', (v) => { state.setPal = v === 'brand' ? 'brand' : 'pack'; save(); drawPackView(pk, null); });
+  }
+  railSync(view);
+}
+// the slider: arrows move one screen of posts, the dots follow the scroll and jump to a post
+function railSync(view) {
+  const track = $('[data-pk-track]', view); if (!track) return;
+  const slides = [...track.children], dots = $$('[data-pk-dot]', view);
+  const upd = () => {
+    const x = track.scrollLeft, w = track.clientWidth; let cur = 0;
+    slides.forEach((li, i) => { if (li.offsetLeft - track.offsetLeft <= x + 8) cur = i; });
+    const last = slides.findIndex((li) => li.offsetLeft - track.offsetLeft + li.offsetWidth > x + w + 4);
+    dots.forEach((d, i) => d.classList.toggle('on', i >= cur && (last < 0 || i < last)));
+    $('[data-pk-step="-1"]', view).disabled = x < 4; $('[data-pk-step="1"]', view).disabled = x + w >= track.scrollWidth - 4;
+  };
+  track.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true }); upd(); setTimeout(upd, 300);
+}
+const railGo = (view, step) => { const track = $('[data-pk-track]', view); if (!track) return; const li = track.children[0]; const gap = parseFloat(getComputedStyle(track).columnGap) || 16; const per = Math.max(1, Math.floor((track.clientWidth + gap) / (li.offsetWidth + gap))); track.scrollBy({ left: step * per * (li.offsetWidth + gap), behavior: fxOn() ? 'smooth' : 'auto' }); };
+document.addEventListener('click', (e) => {
+  const st = e.target.closest('[data-pk-step]'); if (st) { railGo(st.closest('[data-pk-view], [data-mp-view]'), +st.dataset.pkStep); click('tap'); return; }
+  const dt = e.target.closest('[data-pk-dot]'); if (dt) { const view = dt.closest('[data-pk-view], [data-mp-view]'), track = $('[data-pk-track]', view), li = track.children[+dt.dataset.pkDot]; track.scrollTo({ left: li.offsetLeft - track.offsetLeft, behavior: fxOn() ? 'smooth' : 'auto' }); return; }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea, [contenteditable]') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const view = [$('[data-pk-view]'), $('[data-mp-view]')].find((v) => v && !v.hidden && v.offsetParent); if (!view) return;
+  e.preventDefault(); railGo(view, e.key === 'ArrowLeft' ? -1 : 1);
+});
+// opening a post from a catalogue pack carries the pack's colours, fonts and format into the editor
+$('[data-pk-view]').addEventListener('click', async (e) => {
+  const a = e.target.closest('[data-pack-open]');
+  if (a) { const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; state.editing = null; save(); location.hash = '/editor/' + id; return; }
+  if (e.target.closest('[data-pk-save]')) {
+    const pk = packOf(), look = packLook(pk);
+    const m = { id: uid(), slug: pk.slug, name: pk.name, saved: Date.now(), posts: pk.ids.map((id) => ({ id: uid(), tpl: id, format: state.setFormat, custom: { ...state.custom }, palette: look.palette, style: { ...(state.styles[id] || {}), ...look.style }, fields: { ...(state.fields[id] || {}) }, image: photoFor(id), images: [...slotsFor(id)] })) };
+    myPacks().unshift(m); saveNow(); click('ok');
+    toast(`“${pk.name}” is in My packs. Open it from your name, top right.`, { ok: true });
+    drawPackView(pk, null);
+  }
+});
+/* My packs: saved copies; every post opens in the editor and its changes are written back to the pack as you work */
+function drawMyPacks(arg) {
+  const grid = $('[data-mp-grid]'), view = $('[data-mp-view]'), intro = $('#mypacks .intro'), empty = $('[data-mp-empty]');
+  const m = arg && myPacks().find((x) => x.id === arg);
+  intro.hidden = !!m; view.hidden = !m;
+  if (m) { grid.hidden = true; empty.hidden = true; drawPackView(packBySlug(m.slug) || { name: m.name, about: '', tag: '' }, m); return; }
+  grid.hidden = !myPacks().length; empty.hidden = !!myPacks().length;
+  grid.innerHTML = myPacks().map((x, i) => `<li style="--i:${i % 12}">${packCard(packBySlug(x.slug) || { name: x.name, about: '', ids: [] }, { saved: x, href: '#/mypacks/' + x.id })}</li>`).join('');
+}
+function openPackPost(m, p) {
+  state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom };
+  state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...(p.fields || {}) };
+  image = p.image || null; slotImgs[p.tpl] = [...(p.images || [])];
+  state.editing = { mp: m.id, postId: p.id }; saveNow(); location.hash = '/editor/' + p.tpl;
+}
+$('[data-mp-view]').addEventListener('click', async (e) => {
+  const m = myPacks().find((x) => location.hash.endsWith('/' + x.id)); if (!m) return;
+  const o = e.target.closest('[data-mp-open]'); if (o) { openPackPost(m, m.posts.find((p) => p.id === o.dataset.mpOpen)); return; }
+  if (e.target.closest('[data-mp-delete]')) { if (await ask(`Delete “${m.name}”?`, `Your edits to its ${m.posts.length} posts go with it. The pack itself stays in Packs.`, { yes: 'Delete pack' })) { state.myPacks = myPacks().filter((x) => x !== m); saveNow(); location.hash = '/mypacks'; } }
+});
+// while a saved pack's post is open, every change is copied back into that post
+const packEdit = () => { const ed = state?.editing; if (!ed?.mp) return null; const m = myPacks().find((x) => x.id === ed.mp), p = m?.posts.find((x) => x.id === ed.postId); return p ? { m, p } : null; };
+function syncPackEdit() { const pe = packEdit(); if (!pe || pe.p.tpl !== state.tpl || !location.hash.startsWith('#/editor')) return; const keep = pe.p.id; Object.assign(pe.p, snapshot(), { id: keep }); }
 /* ---------------- Brands ---------------- */
 function drawBrands() {
   const none = !state.brands.length, wrap = $('#brands .brands'), empty = $('[data-brand-empty]');
@@ -1500,7 +1629,9 @@ const canvasSrcs = () => { const adEl = $('[data-canvas] .bi-ad'); return adEl ?
 function markPhoto() { const art = $('[data-canvas] .cv-art'); if (!art) return; syncPhotoSliders(); if (markPhoto.k !== selKey()) { markPhoto.k = selKey(); drawPhotoFx(); } art.classList.toggle('photo-picked', layerSel === 'photo' && photoSel === 'photo'); $$('[data-canvas] .bi-media.media-picked').forEach((n) => n.classList.remove('media-picked')); if (layerSel === 'photo' && photoSel?.startsWith('photo:')) $$('[data-canvas] .bi-media').filter((n) => srcKey(n.getAttribute('src')) === photoSel.slice(6)).forEach((n) => n.classList.add('media-picked')); }
 const layerKeys = () => {
   const tpl = getTemplate(state.tpl), st = styleOf(state.tpl);
-  const texts = $$('[data-canvas] .bi-ad [data-n]').map((n) => 't' + n.dataset.n);
+  // empty spacer paragraphs that belong to no field are layout, not layers
+  const mapped = new Set(Object.values(fieldMap(state.tpl) || {}).flat().map(String));
+  const texts = $$('[data-canvas] .bi-ad [data-n]').filter((n) => n.textContent.trim() || n.querySelector('img,svg') || mapped.has(String(n.dataset.n))).map((n) => 't' + n.dataset.n);
   const srcs = canvasSrcs(), photos = !hasPhoto(tpl) ? [] : srcs.length > 1 ? srcs.map((u) => 'p:' + srcKey(u)) : ['photo'];
   const covers = (st.extra || []).filter((x) => x.cover).map((x) => 'x:' + x.id);
   const keys = [...photos, ...texts, ...(st.extra || []).map((x) => 'x:' + x.id)];
@@ -1899,8 +2030,9 @@ $('#profile').addEventListener('click', async (e) => {
     if (scrollY > y + 4) {
       grid.style.minHeight = grid.offsetHeight + 'px';
       const go = () => { removeEventListener('scrollend', go); clearTimeout(t); drawProfile(); setTimeout(() => { grid.style.minHeight = ''; }, 300); };
-      const t = setTimeout(go, 700); addEventListener('scrollend', go, { once: true });
-      scrollTo({ top: Math.max(0, y), behavior: fxOn() ? 'smooth' : 'auto' });
+      let fired = false; const once = () => { if (!fired) { fired = true; go(); } };
+      const t = setTimeout(once, 900);
+      pageTo(y, fxOn(), once);
     } else drawProfile();
     return;
   }
@@ -1994,7 +2126,7 @@ function editBio() {
     x.animate([{ transform: 'scale(.55) rotate(25deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: 60, fill: 'backwards', easing: 'cubic-bezier(.22,1.3,.36,1)' });
     cnt.animate([{ opacity: 0, translate: '0 -4px' }, { opacity: 1, translate: '0 0' }], { duration: 260, delay: 100, fill: 'backwards', easing: BIO_EASE });
   }
-  const sy = scrollY; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); if (scrollY !== sy) scrollTo(0, sy);
+  const sy = scrollY; ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); if (scrollY !== sy) pageTo(sy);
 }
 let bioBusy = false;
 async function endBio(keep) {
@@ -2345,11 +2477,27 @@ function drawProfileStats() { const h = location.hash.split('/')[2]; const key =
    they are measured first with the template's own fonts. */
 // last line of defence for legibility: a colour choice must never make a text vanish into a plain panel behind it
 const _lum = (c) => { const m = String(c).match(/[\d.]+/g); if (!m || m.length < 3) return null; const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return { L: .2126 * r + .7152 * g + .0722 * b, a: m[3] == null ? 1 : +m[3] }; };
+function paintUnder(p, adEl) {
+  const r = p.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 24);
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || !document.elementsFromPoint) return null;
+  for (const e of document.elementsFromPoint(x, y)) {
+    if (e === p || p.contains(e)) continue;
+    if (!adEl.contains(e)) return null;
+    if (e.matches('img, video, canvas, svg') || e.closest('svg')) return 'photo';
+    const c = getComputedStyle(e); if (c.backgroundImage && c.backgroundImage !== 'none') return 'photo';
+    const b = _lum(c.backgroundColor); if (b && b.a > .5) return b;
+  }
+  return null;
+}
 function inkGuard(adEl) {
   for (const p of adEl.querySelectorAll('[data-n]')) {
     if (!p.textContent.trim() || p.dataset.inkFix) continue; const cs = getComputedStyle(p), fc = _lum(cs.color); if (!fc || fc.a < .3) continue;
     const pr = p.getBoundingClientRect(); if (pr.width < 1) continue;
     let e = p, bg = null, photo = false;
+    // first ask the page what is really drawn under the middle of the text (a square, a card or a band is often a sibling, not a parent)
+    const under = paintUnder(p, adEl);
+    if (under === 'photo') continue;
+    if (under) { bg = under; e = null; }
     while (e) {
       const c = getComputedStyle(e); if (c.backgroundImage && c.backgroundImage !== 'none') { photo = true; break; }
       const b = _lum(c.backgroundColor); if (b && b.a > .5) { bg = b; break; }
@@ -2437,7 +2585,7 @@ async function fitMarkup(markup, w, h) {
   }, { passive: true });
   addEventListener('hashchange', () => { set(false); acc = 0; });
   // leaving the phone layout (a rotated tablet, a resized window): drop every phone-only state so nothing stays cut off
-  mq.addEventListener('change', () => { set(false); acc = 0; requestAnimationFrame(() => { topH(); if (location.hash.startsWith('#/editor')) scrollTo(0, 0); }); });
+  mq.addEventListener('change', () => { set(false); acc = 0; requestAnimationFrame(() => { topH(); if (location.hash.startsWith('#/editor')) pageTo(0); }); });
 })();
 
 /* phones: one short note, two seconds after the library first opens, that the studio is made for desktop */

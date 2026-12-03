@@ -21,7 +21,7 @@
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<link rel="stylesheet" href="studio.css?v=89">
+<link rel="stylesheet" href="studio.css?v=93">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -182,13 +182,17 @@
 
   <!-- Sets -->
   <section class="screen" id="sets" aria-labelledby="set-h" hidden>
-    <div class="intro"><p class="label">Packs</p><h1 id="set-h" class="statement">Ten posts that share one look: the same fonts, colours and components. Pick a pack, switch it to your brand and save it as a project.</h1></div>
-    <div class="bar">
-      <div class="chips" role="group" aria-label="Pack" data-sets></div>
-      <div class="bar-right"><div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div></div>
-    </div>
-    <div class="pack-head"><div data-pack-about></div></div>
-    <ul class="grid" data-set-grid></ul>
+    <div class="intro"><p class="label">Packs</p><h1 id="set-h" class="statement">Ready-made campaigns. Every pack is ten or more posts in one look. Open a pack, flip through it and save it to My packs to make it yours.</h1></div>
+    <ul class="pk-grid" data-pk-grid></ul>
+    <div class="pkv" data-pk-view hidden></div>
+  </section>
+
+  <!-- My packs -->
+  <section class="screen" id="mypacks" aria-labelledby="mp-h" hidden>
+    <div class="intro"><p class="label">My packs</p><h1 id="mp-h" class="statement">The packs you saved. Open one, edit any post and it stays here the way you left it.</h1></div>
+    <ul class="pk-grid" data-mp-grid></ul>
+    <div class="mp-empty" data-mp-empty hidden><p>No saved packs yet.</p><a class="btn" href="#/sets">Browse packs</a></div>
+    <div class="pkv" data-mp-view hidden></div>
   </section>
 
   <!-- Projects -->
@@ -410,6 +414,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=86"></script>
+<script type="module" src="studio.js?v=90"></script>
 </body>
 </html>

@@ -2226,3 +2226,10 @@ img { -webkit-user-drag: none; }
 .cp:not(.bi-ad *), .dd-list, .xlist, .confirm, .toast, .lib-sheet { will-change: transform, opacity; isolation: isolate; }
 @media (max-width: 720px) { .dd-list { top: calc(100% + 6px) !important; bottom: auto !important; } }
 @media (max-width: 720px) { .dd-list { min-width: min(240px, calc(100vw - 16px)) !important; } }
+/* middle-click autoscroll marker */
+.as-mark { position: fixed; z-index: 2147483000; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--surface) 85%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px var(--line), 0 8px 24px -10px rgba(0,0,0,.6); color: var(--ink); pointer-events: none; opacity: 0; transform: scale(.6); transition: opacity .2s, transform .25s var(--ease); }
+.as-mark.on { opacity: 1; transform: none; }
+.as-mark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
+.as-mark[data-dir="up"] svg { transform: translateY(-2px); } .as-mark[data-dir="down"] svg { transform: translateY(2px); }
+.as-mark[data-dir="up"], .as-mark[data-dir="down"] { color: var(--accent); }
+html.as-on, html.as-on * { cursor: ns-resize !important; }

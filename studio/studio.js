@@ -223,6 +223,45 @@ addEventListener('wheel', (e) => {
   const up = e.deltaY < 0, can = m.scrollHeight > m.clientHeight + 1 && (up ? m.scrollTop > 0 : m.scrollTop + m.clientHeight < m.scrollHeight - 1);
   e.stopPropagation(); if (!can) e.preventDefault();
 }, { passive: false, capture: true });
+/* ---------------- middle-click autoscroll that works with the smooth scroll ----------------
+   The browser's own autoscroll fights Lenis, so the studio draws its own: press the wheel, move the mouse up or down,
+   and the page (or the sidebar under the mouse) glides that way, faster the further you move; click again or press Esc to stop. */
+(() => {
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  let on = false, ax = 0, ay = 0, my = 0, v = 0, box = null, raf = 0, moved = false, held = false;
+  const mark = document.createElement('div'); mark.className = 'as-mark'; mark.setAttribute('aria-hidden', 'true');
+  mark.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/><circle cx="12" cy="12" r="1.6"/></svg>';
+  const scroller = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (/(auto|scroll)/.test(c.overflowY) && e.scrollHeight > e.clientHeight + 2) return e; } return null; };
+  const stop = () => { if (!on) return; on = false; cancelAnimationFrame(raf); mark.classList.remove('on'); document.documentElement.classList.remove('as-on'); setTimeout(() => mark.remove(), 200); };
+  const tick = () => {
+    if (!on) return;
+    const d = my - ay, dead = 14, target = Math.abs(d) < dead ? 0 : Math.sign(d) * Math.pow(Math.abs(d) - dead, 1.25) * .09;
+    v += (target - v) * .14; // eased speed, so start and stop feel soft
+    if (Math.abs(v) > .05) {
+      if (box) box.scrollTop += v;
+      else if (lenis && !document.documentElement.classList.contains('ed-lock')) lenis.scrollTo(lenis.targetScroll + v, { immediate: true });
+      else scrollBy(0, v);
+    }
+    mark.dataset.dir = Math.abs(d) < dead ? '' : d < 0 ? 'up' : 'down';
+    raf = requestAnimationFrame(tick);
+  };
+  addEventListener('mousedown', (e) => {
+    if (on) { e.preventDefault(); stop(); return; }
+    if (e.button !== 1 || e.target.closest('a, input, textarea, select, [contenteditable], .canvas .ad')) return;
+    e.preventDefault();
+    on = true; moved = false; held = true; ax = e.clientX; ay = my = e.clientY; v = 0;
+    box = scroller(e.target); if (box === document.documentElement || box === document.scrollingElement) box = null;
+    mark.style.left = ax + 'px'; mark.style.top = ay + 'px'; document.body.appendChild(mark);
+    requestAnimationFrame(() => mark.classList.add('on')); document.documentElement.classList.add('as-on');
+    raf = requestAnimationFrame(tick);
+  }, true);
+  addEventListener('mousemove', (e) => { if (!on) return; my = e.clientY; if (Math.abs(e.clientY - ay) > 10) moved = true; }, { passive: true });
+  addEventListener('mouseup', (e) => { if (on && e.button === 1) { held = false; if (moved) stop(); } }, true);
+  addEventListener('auxclick', (e) => { if (e.button === 1 && (on || !held)) e.preventDefault(); }, true);
+  addEventListener('keydown', (e) => { if (on && e.key === 'Escape') stop(); });
+  addEventListener('wheel', () => stop(), { passive: true });
+  addEventListener('blur', stop);
+})();
 /* ---------------- menus never open outside the window ----------------
    Every drop-down and pop-up menu is measured when it opens: if it would run past the bottom of the window (or under the dock),
    it opens upwards when there is more room above, otherwise it gets a shorter scrolling list; it is also kept inside the left and right edges. */

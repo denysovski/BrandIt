@@ -286,6 +286,14 @@ function drawTop() {
 /* ---------------- screens ---------------- */
 const screens = ['library', 'editor', 'sets', 'projects', 'brands', 'guide', 'profile', 'mypacks'];
 let lastScreen = '';
+function dockOpen(on) {
+  const d = document.documentElement, b = $('[data-dock-tog]'); if (!b) return;
+  d.classList.toggle('dock-open', on); b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-label', on ? 'Hide screens menu' : 'Show screens menu');
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-dock-tog]')) { dockOpen(!document.documentElement.classList.contains('dock-open')); click('tap'); return; }
+  if (document.documentElement.classList.contains('dock-open') && !e.target.closest('[data-dock]')) dockOpen(false);
+});
 function show(keepScroll) {
   const [name, arg] = (location.hash.replace(/^#\/?/, '') || 'library').split('/');
   const s = screens.includes(name) ? name : 'library';
@@ -297,6 +305,8 @@ function show(keepScroll) {
   screens.forEach((n) => { $('#' + n).hidden = n !== s; });
   $$('[data-screen]').forEach((a) => (a.dataset.screen === (s === 'mypacks' ? 'sets' : s) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   lastScreen = s;
+  // phone editor: the screens menu folds into a small round button, so a tap on the canvas never lands on Library or Packs
+  document.documentElement.classList.toggle('ed-mob', s === 'editor'); dockOpen(false);
   // the desktop editor fills the window: the page itself never scrolls there, only the two sidebars do
   const lock = s === 'editor' && matchMedia('(min-width: 1101px)').matches;
   if (lock !== document.documentElement.classList.contains('ed-lock')) { document.documentElement.classList.toggle('ed-lock', lock); if (lock) { scrollTo(0, 0); try { lenis?.scrollTo(0, { immediate: true, force: true }); lenis?.stop(); } catch {} } else { try { lenis?.start(); } catch {} } }

@@ -325,9 +325,11 @@ const lazyImg = (html) => html.replace(/<img (?![^>]*loading=)([^>]*)>/g, (m, re
 document.addEventListener('load', (e) => { const im = e.target; if (im.tagName !== 'IMG' || !im.closest('.card, .pk-card, .pf-grid') || matchMedia('(prefers-reduced-motion: reduce)').matches) return; im.animate?.([{ opacity: 0 }, { opacity: getComputedStyle(im).opacity }], { duration: 380, easing: 'ease-out' }); }, true);
 function drawLibrary(animate, skeleton) { mobileNote();
   // on small screens only All, Minimal and Gradient show; the dots open the rest as a grid
-  const catBtn = (c, k) => `<button type="button" class="chip${k > 2 ? ' cat-x' : ''}"${k > 2 ? ` style="--i:${k - 3}"` : ''} data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
+  // phones show the styles up to Swiss and a "See more" chip after them; it opens the rest and turns into "Close". Wider screens show every style.
   const cats = ['All', ...categories], catsEl = $('[data-cats]'), wasOpen = catsEl.classList.contains('open');
-  catsEl.innerHTML = cats.slice(0, 3).map(catBtn).join('') + `<button type="button" class="chip cat-more" data-cat-more aria-expanded="${wasOpen}" aria-label="${wasOpen ? 'Close styles' : 'More styles'}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><b>Close</b></button>` + cats.slice(3).map((c, k) => catBtn(c, k + 3)).join('');
+  const cut = Math.max(3, cats.indexOf('Swiss') + 1 || 9);
+  const catBtn = (c, k) => `<button type="button" class="chip${k >= cut ? ' cat-x' : ''}"${k >= cut ? ` style="--i:${k - cut}"` : ''} data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
+  catsEl.innerHTML = cats.slice(0, cut).map(catBtn).join('') + `<button type="button" class="chip cat-more" data-cat-more aria-expanded="${wasOpen}" aria-label="${wasOpen ? 'Show fewer styles' : 'Show more styles'}"><span class="cm-t cm-more">See more</span><span class="cm-t cm-close">Close</span></button>` + cats.slice(cut).map((c, k) => catBtn(c, k + cut)).join('');
   dd('lib-format', formatItems(), state.libFormat, (v) => { state.libFormat = v; save(); drawLibrary(true); });
   { const ls = $('[data-lib-size]'); const on = state.libFormat === 'custom'; if (ls.hidden === on) { ls.hidden = !on; if (on) ls.animate?.([{ opacity: 0, transform: 'translateX(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
     $$('[data-lsize]', ls).forEach((i) => { if (document.activeElement !== i) i.value = state.custom[i.dataset.lsize]; }); }
@@ -412,7 +414,7 @@ function lfMove(node, slot) { if (!node) return; const mark = document.createCom
 function lfOpen() {
   if (lf.open) return; lf.open = true; lf.dirty = false;
   lf.snap = { cat: state.cat, libFormat: state.libFormat, libPal: state.libPal, custom: { ...state.custom } };
-  const cats = $('[data-cats]'); lf.catsWasOpen = cats.classList.contains('open'); cats.classList.add('open', 'in-sheet');
+  const cats = $('[data-cats]'); lf.catsWasOpen = cats.classList.contains('open'); cats.classList.add('in-sheet'); cats.classList.remove('open'); $('[data-cat-more]', cats)?.setAttribute('aria-expanded', 'false');
   lfMove(cats, 'cats'); lfMove($('[data-dd="lib-format"]'), 'format'); lfMove($('[data-lib-size]'), 'format'); lfMove($('[data-dd="lib-pal"]'), 'pal');
   lfMove($('.lib-photo'), 'preview'); lfMove($('[data-sc-shuffle]'), 'preview');
   const sh = $('[data-lib-sheet]'); sh.hidden = false; document.documentElement.classList.add('lf-lock');
@@ -455,7 +457,7 @@ $('[data-lib-grid]').addEventListener('click', (e) => {
   const st = state.styles[id] ||= {}; if (!st.fd && !st.ft && !st.fm) Object.assign(st, baseFonts(id)); st.sf = 2;
   save();
 });
-$('[data-cats]').addEventListener('click', (e) => { const m = e.target.closest('[data-cat-more]'); if (m) { const box = $('[data-cats]'), on = !box.classList.contains('open'), h0 = box.offsetHeight; box.classList.toggle('open', on); m.setAttribute('aria-expanded', String(on)); m.setAttribute('aria-label', on ? 'Close styles' : 'More styles'); const h1 = box.offsetHeight; if (h0 !== h1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { box.style.overflow = 'hidden'; box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 300 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { box.style.overflow = ''; }; } click('tap'); return; } const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
+$('[data-cats]').addEventListener('click', (e) => { const m = e.target.closest('[data-cat-more]'); if (m) { const box = $('[data-cats]'), on = !box.classList.contains('open'), h0 = box.offsetHeight; box.classList.toggle('open', on); m.setAttribute('aria-expanded', String(on)); m.setAttribute('aria-label', on ? 'Show fewer styles' : 'Show more styles'); const h1 = box.offsetHeight; if (h0 !== h1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) { box.style.overflow = 'hidden'; box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: on ? 300 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => { box.style.overflow = ''; }; } click('tap'); return; } const b = e.target.closest('.chip'); if (!b) return; state.cat = b.dataset.c; save(); click('tap'); drawLibrary(true); });
 
 /* ---------------- Editor ---------------- */
 const FONT_KIND = { Serif: ['serif', 'dmserif', 'young', 'gloock', 'bodoni', 'garamond', 'caslon', 'fraunces', 'playfair', 'cormorant', 'newsreader', 'librebodoni'], Mono: ['mono', 'jet', 'spacemono', 'dmmono', 'rubikmono', 'geistmono', 'martian', 'azeret', 'redhatmono'], Display: ['wide', 'black', 'condensed', 'unbounded', 'michroma', 'syne', 'bebas', 'oswald', 'barlow', 'shoulders', 'chakra', 'orbitron', 'narrow', 'leaguegothic', 'sixcaps', 'alumni', 'dela', 'krona', 'syncopate', 'tiltwarp', 'bowlby', 'climate', 'bungee', 'zendots'], 'Pixel & experimental': ['pixel', 'dot', 'monoton', 'press2p', 'vt323', 'pixelify', 'jersey', 'tiny5', 'micro5', 'sixtyfour', 'handjet', 'dotgothic', 'bytesized', 'workbench', 'glitch', 'majormono'] };

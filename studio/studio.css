@@ -2124,3 +2124,28 @@ img { -webkit-user-drag: none; }
 .pk-grid > li { transition: opacity .3s ease, transform .45s var(--ease); }
 .pk-grid.is-swapping > li { opacity: 0; transform: translateY(14px); }
 @media (max-width: 720px) { .pk-filter { padding: 0 16px 20px; } }
+
+/* ---------------- Library styles: "See more" after Swiss on phones, everything inline on wider screens ---------------- */
+@media (min-width: 721px) {
+  .bar .chips .cat-more { display: none !important; }
+  .bar .chips .cat-x { display: inline-flex !important; animation: none !important; }
+}
+@media (max-width: 720px) {
+  .bar .chips:not(.open), .lib-sheet .chips.in-sheet { flex-wrap: wrap !important; }
+  .bar .chips:not(.open) .chip:not(.cat-more) { flex: 0 0 auto; overflow: visible; }
+  .bar .chips .cat-more, .lib-sheet .chips.in-sheet .cat-more { display: inline-grid !important; place-items: center; width: auto; min-width: 96px; padding: 0 16px; height: 40px; order: 0; background: var(--soft); color: var(--ink); border-color: transparent; transition: background-color .3s var(--ease), color .3s var(--ease); }
+  .bar .chips.open .cat-more, .lib-sheet .chips.in-sheet.open .cat-more { order: 99; width: auto; background: var(--accent); color: #fff; }
+  .cat-more .cm-t { grid-area: 1 / 1; font-size: 13px; font-weight: 500; transition: opacity .25s var(--ease), transform .3s var(--ease), filter .25s; }
+  .cat-more .cm-close { opacity: 0; transform: translateY(6px); filter: blur(2px); }
+  .chips.open .cat-more .cm-more { opacity: 0; transform: translateY(-6px); filter: blur(2px); }
+  .chips.open .cat-more .cm-close { opacity: 1; transform: none; filter: none; }
+  .bar .chips .cat-x, .lib-sheet .chips.in-sheet .cat-x { display: none !important; }
+  .bar .chips .cat-x[aria-pressed="true"], .lib-sheet .chips.in-sheet .cat-x[aria-pressed="true"] { display: inline-flex !important; }
+  .bar .chips.open .cat-x, .lib-sheet .chips.in-sheet.open .cat-x { display: inline-flex !important; animation: cat-in .26s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 16ms); }
+  /* an open menu inside the filter sheet sits above the sections that follow it */
+  .lib-sheet .lf-sec:has(.dd.open) { position: relative; z-index: 30; }
+  .lib-sheet .dd-list { z-index: 31; }
+}
+@media (prefers-reduced-motion: reduce) { .cat-more .cm-t { transition: none; } }
+/* phones: menus are shorter and scroll inside */
+@media (max-width: 720px) { .dd-list { max-height: min(280px, 44vh); overscroll-behavior: contain; } .lib-sheet .dd-list { max-height: min(250px, 40vh); } }

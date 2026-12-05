@@ -72,6 +72,10 @@ async function hash(s) { const b = await crypto.subtle.digest('SHA-256', new Tex
 const newBrand = (o = {}) => ({ id: uid(), ...brandDefaults, logo: '', useLogo: true, colors: { bg: '#0b0b0b', ink: '#ffffff', accent: '#e8401c', g1: '#e8401c', g2: '#0b0b0b' }, fonts: { d: '', t: '', m: '' }, ...o });
 const freshState = (name) => ({ name, tpl: 'mo-crosshair', format: 'portrait', custom: { w: 1080, h: 1350 }, libFormat: 'portrait', libPal: 'own', libCols: 2, cat: 'All', set: 'Launch week', setFormat: 'portrait', fields: {}, styles: {}, pal: {}, brands: [newBrand({ name: 'north.', short: 'NO' })], brand: null, userFonts: [], muted: false, fx: true, snap: true, rulers: true, mirror: true, guides: { v: [], h: [] }, myPalettes: [], projects: [{ id: uid(), name: 'My first series', posts: [] }], project: null, editing: null });
 let user = null, state = null, image = null, picked = null;
+// `image` is only the photo picked with "Preview with my photo" (it shows on every template);
+// a photo that belongs to one template (a saved post, a pack post, one added in the editor) lives in tplImg and stays on that template
+const tplImg = {};
+const ownImg = (id) => tplImg[id] || image;
 const slotImgs = {};
 /* ---------------- showcase: random photos and colours on every refresh ---------------- */
 // Photos from a folder the user picks, kept in IndexedDB in this browser only (never uploaded).
@@ -121,7 +125,7 @@ function reshuffle() {
     shuf.pal[t.id] = t.pool === 'mine' ? 'own' : Math.random() < .4 ? 'own' : pick(photo ? lightInk : any);
   }
 }
-const photoFor = (id) => image || shuf.photo[id];
+const photoFor = (id) => tplImg[id] || image || shuf.photo[id];
 const slotsFor = (id) => slotImgs[id] || shuf.slots[id] || [];
 const palFor = (id) => state.pal[id] ?? shuf.pal[id] ?? 'own';
 // one calm look everywhere: Inter Tight on about seven in ten templates, never a serif, and never more than two families
@@ -139,7 +143,7 @@ const styleFor = (id) => {
   const st = state.styles[id] || {}, bf = (state.brands.find((b) => b.id === state.brand) || state.brands[0])?.fonts || {};
   const out = st.fd || st.ft || st.fm ? { ...st } : { ...baseFonts(id), ...st };
   if (bf.d && !st.fdOwn) out.fd = bf.d; if (bf.t && !st.ftOwn) out.ft = bf.t;
-  if (!st.photoFx && shuf.fx[id] && !image) out.photoFx = shuf.fx[id];
+  if (!st.photoFx && shuf.fx[id] && !ownImg(id)) out.photoFx = shuf.fx[id];
   return out;
 };
 
@@ -761,7 +765,7 @@ $('#editor').addEventListener('click', (e) => {
   const fcp = e.target.closest('[data-fcp]'); if (fcp) { const k = fcp.dataset.fcp; openPicker(fcp, fcp.dataset.v, (v) => { (fieldMap(state.tpl)[k] || []).forEach((n) => { elOf(n).c = v; }); fcp.querySelector('i').style.background = v; save(); soon(); }); }
   const pcb = e.target.closest('[data-pager-cbtn]'); if (pcb) openPicker(pcb, styleOf(state.tpl).pager?.c || '#ffffff', (v) => { styleOf(state.tpl).pager.c = v; pcb.querySelector('i').style.background = v; save(); soon(); });
   if (e.target.closest('[data-save-pal]')) { const st = styleOf(state.tpl); const vals = Object.fromEntries($$('[data-colbtn]').map((b) => [b.dataset.colbtn, b.dataset.v])); const pal = { id: uid(), label: `My palette ${(state.myPalettes || []).length + 1}`, ...vals, ...Object.fromEntries(['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].filter((k) => st[k]).map((k) => [k, st[k]])) }; (state.myPalettes ||= []).push(pal); state.pal[state.tpl] = 'my:' + pal.id; ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].forEach((k) => delete st[k]); save(); drawEditor(); status(`Saved as “${pal.label}”. It is now in every palette list.`); }
-  if (e.target.closest('[data-stop-edit]')) { state.editing = null; save(); drawEditor(); }
+  if (e.target.closest('[data-stop-edit]')) { delete tplImg[state.tpl]; delete slotImgs[state.tpl]; state.editing = null; save(); drawEditor(); }
   const pkp = e.target.closest('[data-pk-post]'); if (pkp) { const pe = packEdit(); if (pe) { saveNow(); const q = pe.m.posts[pe.m.posts.indexOf(pe.p) + +pkp.dataset.pkPost]; if (q) openPackPost(pe.m, q); } }
 });
 function centreX() {
@@ -890,7 +894,7 @@ $('[data-slots]').addEventListener('keydown', (e) => { if ((e.key === 'Enter' ||
 $('[data-slots]').addEventListener('change', async (e) => { const i = e.target.dataset.slot; const f = e.target.files?.[0]; if (i == null || !f) return; (slotImgs[state.tpl] ||= [...slotsFor(state.tpl)])[+i] = await shrink(await readFile(f)); drawEditor(); });
 const onMainImage = async (e) => { const f = e.target.files[0]; if (!f) return; e.target.value = '';
   if (!hasPhoto(getTemplate(state.tpl))) { const st = styleOf(state.tpl), src = await shrink(await readFile(f), 1600); st.extra = (st.extra || []).filter((x) => !x.cover); const id = uid(); st.extra.unshift({ id, src, cover: true, px: 50, py: 50 }); if (st.layers?.order) st.layers.order = ['x:' + id, ...st.layers.order.filter((k) => !k.startsWith('x:') || st.extra.some((x) => 'x:' + x.id === k))]; save(); click('ok'); drawEditor(); status('Photo set as the background. Remove it in Layers.'); return; }
-  image = await shrink(await readFile(f)); click('ok'); drawEditor(); status('Photo added. Drag it in the preview to move it.'); };
+  tplImg[state.tpl] = await shrink(await readFile(f)); click('ok'); drawEditor(); status('Photo added. Drag it in the preview to move it.'); };
 $('[data-slots]').addEventListener('change', (e) => { if (e.target.matches('[data-ed-image]')) onMainImage(e); });
 // the background colour can always be swapped for a picture; it sits at the very back
 $('[data-slots]').addEventListener('change', async (e) => {
@@ -938,7 +942,7 @@ function flipOut(li) {
 }
 
 /* ---------------- Projects: save designs, order them, number them ---------------- */
-const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify({ ...(!image && shuf.fx[state.tpl] ? { photoFx: shuf.fx[state.tpl] } : {}), ...(state.styles[state.tpl] || {}) })), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
+const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify({ ...(!ownImg(state.tpl) && shuf.fx[state.tpl] ? { photoFx: shuf.fx[state.tpl] } : {}), ...(state.styles[state.tpl] || {}) })), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
 function savePost() {
   if (!state.projects.length) { const n = { id: uid(), name: 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; }
   const pr = projectOf(state.project) || state.projects[0]; state.project = pr.id;
@@ -977,7 +981,7 @@ $('#projects').addEventListener('click', async (e) => {
   if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: state.projects.length ? `Project ${state.projects.length + 1}` : 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; newProj = n.id; save(); click('ok'); drawProjects(); newProj = null; }
   const mv = e.target.closest('[data-pmove]'); if (mv) { const [id, d] = mv.dataset.pmove.split(','); const i = pr.posts.findIndex((x) => x.id === id), j = i + +d; if (j >= 0 && j < pr.posts.length) { [pr.posts[i], pr.posts[j]] = [pr.posts[j], pr.posts[i]]; save(); drawProjects(); } }
   const del = e.target.closest('[data-pdel]'); if (del && await ask('Remove this post?', 'It is taken out of this project. This cannot be undone.')) { const id = del.dataset.pdel; await flipOut($(`[data-proj-grid] [data-post="${id}"]`)); pr.posts = pr.posts.filter((x) => x.id !== id); save(); drawProjects(); }
-  const op = e.target.closest('[data-popen]'); if (op) { const p = pr.posts.find((x) => x.id === op.dataset.popen); state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom }; state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...p.fields }; image = p.image || null; slotImgs[p.tpl] = [...(p.images || [])]; state.editing = { pid: pr.id, postId: p.id }; state.project = pr.id; save(); location.hash = '/editor/' + p.tpl; }
+  const op = e.target.closest('[data-popen]'); if (op) { const p = pr.posts.find((x) => x.id === op.dataset.popen); state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom }; state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...p.fields }; (p.image ? (tplImg[p.tpl] = p.image) : delete tplImg[p.tpl]); slotImgs[p.tpl] = [...(p.images || [])]; state.editing = { pid: pr.id, postId: p.id }; state.project = pr.id; save(); location.hash = '/editor/' + p.tpl; }
   if (e.target.closest('[data-proj-set]')) { const m = $('[data-proj-menu]'); m.hidden = !m.hidden; $('[data-proj-set]').setAttribute('aria-expanded', String(!m.hidden)); }
   if (e.target.closest('[data-proj-delete]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (await ask(`Delete “${pr.name}”?`, `The project and its ${pr.posts.length} saved post${pr.posts.length === 1 ? '' : 's'} are removed. This cannot be undone.`)) { state.projects = state.projects.filter((x) => x.id !== pr.id); state.project = null; save(); drawProjects(); } }
   if (e.target.closest('[data-proj-rename],[data-proj-pic]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); openProjEdit(pr, !!e.target.closest('[data-proj-rename]')); }
@@ -1325,7 +1329,7 @@ function drawMyPacks(arg) {
 function openPackPost(m, p) {
   state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom };
   state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...(p.fields || {}) };
-  image = p.image || null; slotImgs[p.tpl] = [...(p.images || [])];
+  (p.image ? (tplImg[p.tpl] = p.image) : delete tplImg[p.tpl]); slotImgs[p.tpl] = [...(p.images || [])];
   state.editing = { mp: m.id, postId: p.id }; saveNow(); location.hash = '/editor/' + p.tpl;
 }
 $('[data-mp-view]').addEventListener('click', async (e) => {
@@ -2304,7 +2308,7 @@ function copyLink(hash) {
 function useDesign(p) {
   state.tpl = p.tpl; state.format = formats[p.format] || p.format === 'custom' ? p.format : 'portrait'; if (p.custom) state.custom = { ...p.custom };
   state.pal[p.tpl] = p.palette || 'own'; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...(p.fields || {}) };
-  image = p.image || pPhoto(p.photo || 1); slotImgs[p.tpl] = p.images?.length ? [...p.images] : [2, 5, 9].map((k) => pPhoto(((p.photo || 1) + k) % 40 + 1));
+  tplImg[p.tpl] = p.image || pPhoto(p.photo || 1); slotImgs[p.tpl] = p.images?.length ? [...p.images] : [2, 5, 9].map((k) => pPhoto(((p.photo || 1) + k) % 40 + 1));
   state.editing = null; save(); location.hash = '/editor/' + p.tpl;
   toast(p.by ? 'This is your own copy now. Change anything, then press Save.' : 'Editing your design.');
 }
@@ -2615,7 +2619,7 @@ function syncPhotoSliders() {
 function drawPhotoFx() {
   const box = $('[data-photo-fx]'); if (!box || !state?.tpl) return; const tpl = getTemplate(state.tpl);
   if (!hasPhoto(tpl)) { box.hidden = true; return; } box.hidden = false;
-  const st = styleOf(state.tpl), sk = selKey(), f0 = st.photoFx || (!image && shuf.fx[state.tpl]) || {}, f = sk ? { ...f0, ...(st.mfx?.[sk] || {}) } : f0, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = (sk ? st.layers?.op?.['p:' + sk] : null) ?? st.layers?.op?.photo ?? f.op ?? 1;
+  const st = styleOf(state.tpl), sk = selKey(), f0 = st.photoFx || (!ownImg(state.tpl) && shuf.fx[state.tpl]) || {}, f = sk ? { ...f0, ...(st.mfx?.[sk] || {}) } : f0, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = (sk ? st.layers?.op?.['p:' + sk] : null) ?? st.layers?.op?.photo ?? f.op ?? 1;
   box.innerHTML = `${rng('data-pfx', 'sat', 'Saturation', 0, 2, .01, sat)}${rng('data-pfx', 'br', 'Brightness', .2, 2, .01, f.br ?? 1)}${rng('data-pfx', 'ct', 'Contrast', .2, 2, .01, f.ct ?? 1)}${rng('data-pfx', 'bl', 'Blur', 0, 6, .1, f.bl ?? 0)}${rng('data-pfx', 'op', 'Opacity', 0, 1, .01, op)}`;
 }
 $('[data-pane="photo"]').addEventListener('input', (e) => {

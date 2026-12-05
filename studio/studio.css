@@ -2014,3 +2014,21 @@ html.mn-lock, html.mn-lock body { overflow: hidden; overscroll-behavior: none; }
   .pkv-slide { flex-basis: 74%; }
   .pkv-arr { display: none; }
 }
+
+/* ---------------- Library: posts arrive row by row while scrolling ---------------- */
+.grid:not(.bi-ad *) > .lib-sentinel { grid-column: 1 / -1; height: 1px; margin-top: -1px; pointer-events: none; }
+.grid:not(.bi-ad *) > li.is-pop { animation: lib-pop .55s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(min(var(--i, 0), 11) * 28ms); }
+@keyframes lib-pop { from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(6px); } }
+.grid:not(.bi-ad *) > li.sk { animation: sk-in .35s ease-out both; animation-delay: calc(min(var(--i, 0), 11) * 18ms); }
+@keyframes sk-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .grid:not(.bi-ad *) > li.is-pop, .grid:not(.bi-ad *) > li.sk { animation: none; } }
+/* packs: wireframe cards while the next rows load */
+.pk-grid > li.is-pop { animation: lib-pop .55s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(min(var(--i, 0), 11) * 40ms); }
+.pk-grid > li.sk { animation: sk-in .35s ease-out both; display: grid; gap: 10px; align-content: start; }
+.pk-grid > .lib-sentinel { grid-column: 1 / -1; height: 1px; margin-top: -34px; }
+.pk-sk-deck { position: relative; display: block; aspect-ratio: 5 / 4; border-radius: 20px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.pk-sk-deck i { position: absolute; top: 14%; width: 30%; aspect-ratio: 4 / 5; border-radius: 6px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.pk-sk-deck i:nth-child(1) { left: 14%; rotate: -6deg; } .pk-sk-deck i:nth-child(2) { left: 35%; top: 10%; } .pk-sk-deck i:nth-child(3) { left: 56%; rotate: 6deg; }
+.pk-sk-deck::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--surface) 70%, transparent) 50%, transparent 70%); background-size: 250% 100%; animation: shimmer 1.4s linear infinite; }
+.sk-l2 { width: 72%; height: 8px; opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .pk-grid > li.is-pop, .pk-grid > li.sk { animation: none; } .pk-sk-deck::after { animation: none; } }

@@ -76,8 +76,13 @@ const slotImgs = {};
 let pool = [], ownPool = false;
 // Built-in showcase photos (shipped with the site) are used until the user loads their own folder.
 let builtin = null;
-let minePool = [];
+let minePool = [], sportPool = [], tints = {};
 async function loadMine() { try { const list = await (await fetch('photos/mine/manifest.json')).json(); minePool = list.map((n) => new URL('photos/mine/' + n, location.href).href); } catch { minePool = []; } return minePool; }
+// sport photos for the Sport templates (and now and then a bold photo, fashion or event poster); tints are each photo's average colour, shown while it loads
+async function loadSport() { try { const [list, tn] = await Promise.all([(await fetch('photos/sport/manifest.json')).json(), fetch('photos/tints.json').then((r) => r.json()).catch(() => ({}))]); sportPool = list.map((n) => new URL('photos/sport/' + n, location.href).href); tints = tn; } catch { sportPool = []; } return sportPool; }
+// does the poster actually show its main photo? (checked once by rendering it with a marker)
+const photoUse = {};
+const usesPhoto = (t) => (photoUse[t.id] ??= (() => { try { return render(t.id, { image: 'https://x/__p__.jpg', images: (t.slots || []).map(() => 'https://x/__p__.jpg'), fields: {}, brand: {} }).includes('__p__'); } catch { return false; } })());
 async function builtinPool() { if (builtin) return builtin; try { const list = await (await fetch('photos/manifest.json')).json(); builtin = list.map((n) => new URL('photos/' + n, location.href).href); } catch { builtin = []; } return builtin; }
 const shuf = { photo: {}, slots: {}, pal: {}, font: {}, fx: {} };
 // fonts that hold up in every layout; a poster gets a headline font and a text font, never more than two
@@ -96,11 +101,18 @@ function reshuffle() {
   // the studio's own photo set goes to the templates made for it; most of them run black and white
   const mbag = ownPool ? [] : [...minePool].sort(() => Math.random() - .5); let mk = 0;
   const nextMine = () => mbag[mk++ % mbag.length];
+  // every sport photo is used on each refresh: Sport templates take them first, a few other photo posters share the rest
+  const sbag = ownPool ? [] : [...sportPool].sort(() => Math.random() - .5); let sk = 0;
+  const nextSport = () => sbag[sk++ % sbag.length];
+  const sportIds = new Set(sbag.length ? [...templates.filter((t) => t.cat === 'Sport'), ...templates.filter((t) => ['Bold photo', 'Fashion', 'Event'].includes(t.cat) && Math.random() < .3)].filter(usesPhoto).map((t) => t.id) : []);
+  for (const id of sportIds) { const t = getTemplate(id); shuf.photo[id] = nextSport(); if (t.slots) shuf.slots[id] = t.slots.map(() => nextSport()); }
+  const sporty = (t) => sportIds.has(t.id);
   // palettes with light text stay readable over photos; all palettes are fine on flat backgrounds
   const lightInk = Object.keys(palettes).filter((p) => lum(palettes[p].ink) > .7);
   const any = Object.keys(palettes);
   for (const t of templates) {
-    if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); shuf.fx[t.id] = { sat: Math.random() < .78 ? 0 : 1 }; }
+    if (sporty(t)) {}
+    else if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); shuf.fx[t.id] = { sat: Math.random() < .78 ? 0 : 1 }; }
     else if (pool.length) { shuf.photo[t.id] = next(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => next()); }
     const photo = !!(t.art || t.photo || t.slots);
     // the photo-led templates keep their own colours: several have fixed light or dark panels, and a random palette could hide their text
@@ -209,7 +221,7 @@ const palObj = (k) => (typeof k === 'string' && k.startsWith('my:') ? (state.myP
 const palSwatch = (k) => { const p = k === 'brand' ? brand().colors : typeof k === 'string' && k.startsWith('my:') ? palObj(k) : palettes[k]; return p ? `linear-gradient(135deg,${p.bg} 50%,${p.accent} 50%)` : 'conic-gradient(#e8401c,#1f3fe0,#c6f432,#e8401c)'; };
 const styleOf = (id) => (state.styles[id] ||= {});
 // small WebP copies of the built-in photos for previews; the editor and exports use the full photo
-const thumbOf = (u) => (typeof u !== 'string' ? u : /\/photos\/photo-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/(photo-\d+)\.jpg$/, '/photos/thumb/$1.webp') : /\/photos\/mine\/mine-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/mine\/(mine-\d+)\.jpg$/, '/photos/mine/thumb/$1.webp') : u);
+const thumbOf = (u) => (typeof u !== 'string' ? u : /\/photos\/photo-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/(photo-\d+)\.jpg$/, '/photos/thumb/$1.webp') : /\/photos\/(mine|sport)\/(mine|sport)-\d+\.jpg$/.test(u) ? u.replace(/\/photos\/(mine|sport)\/((?:mine|sport)-\d+)\.jpg$/, '/photos/$1/thumb/$2.webp') : u);
 const ad = (id, { format, palette, image: im, fields, style, full } = {}) => {
   const f = fmt(format), t = full ? (u) => u : thumbOf;
   return `<div class="ad" style="--ar:${f.w}/${f.h}">${render(id, { palette: palObj(palette ?? palFor(id)), style: style ?? styleFor(id), fields: fields || state.fields[id] || {}, brand: brandForRender(), image: im ?? t(photoFor(id)), images: slotsFor(id).map(t) })}</div>`;
@@ -253,10 +265,13 @@ addEventListener('hashchange', () => show());
 document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === location.hash) { e.preventDefault(); show(); } });
 
 /* ---------------- Library ---------------- */
-let libPaintToken = 0;
+let libPaintToken = 0, libIO = null;
 const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 120 }) : setTimeout(fn, 16));
 // pictures in long grids load only when they come near the screen
-const lazyImg = (html) => html.replace(/<img (?![^>]*loading=)/g, '<img loading="lazy" ');
+const lazyImg = (html) => html.replace(/<img (?![^>]*loading=)([^>]*)>/g, (m, rest) => { const k = (rest.match(/src="[^"]*\/((?:photo|mine|sport)-\d+)\.(?:jpg|webp)"/) || [])[1], c = k && tints[k];
+  return `<img loading="lazy" decoding="async" ${c && !/\bstyle=/.test(rest) ? `style="background-color:${c}" ` : ''}${rest}>`; });
+// a picture that arrives late fades in instead of popping (its own opacity from the template is kept)
+document.addEventListener('load', (e) => { const im = e.target; if (im.tagName !== 'IMG' || !im.closest('.card, .pk-card, .pf-grid') || matchMedia('(prefers-reduced-motion: reduce)').matches) return; im.animate?.([{ opacity: 0 }, { opacity: getComputedStyle(im).opacity }], { duration: 380, easing: 'ease-out' }); }, true);
 function drawLibrary(animate, skeleton) { mobileNote();
   // on small screens only All, Minimal and Gradient show; the dots open the rest as a grid
   const catBtn = (c, k) => `<button type="button" class="chip${k > 2 ? ' cat-x' : ''}"${k > 2 ? ` style="--i:${k - 3}"` : ''} data-c="${c}" aria-pressed="${c === state.cat}">${c}<span>${c === 'All' ? templates.length : templates.filter((t) => t.cat === c).length}</span></button>`;
@@ -271,23 +286,45 @@ function drawLibrary(animate, skeleton) { mobileNote();
   const grid = $('[data-lib-grid]'); grid.classList.toggle('cols-1', state.libCols === 1); lfDot();
   if (lf.open) { lf.dirty = true; return; }
   const paint = () => {
-    // the first screens of cards are built at once, the rest in small batches while the phone is idle, so filtering never freezes it
+    // only the first screens of cards are built; when the reader nears the end, grey wireframes appear and turn into the next posts
     const list = templates.filter((t) => state.cat === 'All' || t.cat === state.cat), token = (libPaintToken = (libPaintToken || 0) + 1);
-    const card = (t, i) => `<li style="--i:${i % 12}"><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal }))}<span class="name"><b>${esc(t.name)}</b><span>${t.cat}</span></span></a></li>`;
-    const FIRST = 16, STEP = 24;
+    const card = (t, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal }))}<span class="name"><b>${esc(t.name)}</b><span>${t.cat}</span></span></a></li>`;
     const soon = () => `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
-    grid.innerHTML = list.slice(0, FIRST).map(card).join('') + (list.length <= FIRST ? soon() : '');
-    let at = FIRST;
-    const more = () => {
-      if (token !== libPaintToken || at >= list.length) return;
-      grid.insertAdjacentHTML('beforeend', list.slice(at, at + STEP).map((t, k) => card(t, at + k)).join('') + (at + STEP >= list.length ? soon() : ''));
-      at += STEP; idle(more);
+    const per = () => Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    // whole rows: enough for about two screens first, then three rows at a time
+    const rowsOf = (n) => Math.ceil(n / per()) * per();
+    let at = Math.min(list.length, Math.max(rowsOf(12), rowsOf(Math.ceil((innerHeight * 2) / 260) * per())));
+    grid.innerHTML = list.slice(0, at).map((t, i) => card(t, i)).join('') + (at >= list.length ? soon() : '<li class="lib-sentinel" aria-hidden="true"></li>');
+    if (at >= list.length) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, f = fmt(state.libFormat);
+    const sk = (i) => `<li class="sk" style="--i:${i % 12}" aria-hidden="true"><div class="ad sk-ad" style="--ar:${f.w}/${f.h}"><i></i><i></i><i></i></div><span class="name"><i class="sk-l"></i></span></li>`;
+    let busy = false;
+    const near = () => { const s = grid.querySelector('.lib-sentinel'); return s && s.getBoundingClientRect().top < innerHeight + 320; };
+    const batch = () => {
+      if (busy || token !== libPaintToken || at >= list.length) return;
+      busy = true;
+      const from = at, n = Math.min(list.length - at, rowsOf(per() * 3)), sent = grid.querySelector('.lib-sentinel');
+      at += n;
+      sent.insertAdjacentHTML('beforebegin', Array.from({ length: n }, (_, k) => sk(from + k)).join(''));
+      const fill = () => {
+        if (token !== libPaintToken) return;
+        const sks = [...grid.querySelectorAll(':scope > li.sk')];
+        const tmp = document.createElement('template');
+        tmp.innerHTML = list.slice(from, from + n).map((t, k) => card(t, k, !calm)).join('');
+        sks.forEach((el, k) => tmp.content.firstElementChild && el.replaceWith(tmp.content.firstElementChild));
+        if (at >= list.length) { sent.outerHTML = soon(); io.disconnect(); }
+        busy = false;
+        if (near()) requestAnimationFrame(batch);
+      };
+      calm ? fill() : setTimeout(() => idle(fill), 420);
     };
-    idle(more);
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) batch(); }, { rootMargin: '0px 0px 320px 0px' });
+    io.observe(grid.querySelector('.lib-sentinel'));
+    libIO?.disconnect(); libIO = io;
   };
   if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
   if (skeleton) {
-    const f = fmt(state.libFormat), n = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).length;
+    const f = fmt(state.libFormat), n = Math.min(24, templates.filter((t) => state.cat === 'All' || t.cat === state.cat).length);
     grid.innerHTML = Array.from({ length: n }, (_, i) => `<li class="sk" style="--i:${i % 12}"><div class="ad sk-ad" style="--ar:${f.w}/${f.h}"><i></i><i></i><i></i></div><span class="name"><i class="sk-l"></i></span></li>`).join('');
     setTimeout(() => { paint(); grid.classList.add('is-revealing'); setTimeout(() => grid.classList.remove('is-revealing'), 900); }, 750);
     return;
@@ -1088,12 +1125,44 @@ function packCard(pk, { saved, href } = {}) {
   const n = saved ? saved.posts.length : pk.ids.length;
   return `<a class="pk-card" href="${href}"><span class="pk-deck">${covers}</span><span class="pk-meta"><b>${esc(saved ? saved.name : pk.name)}</b><span class="pk-sub">${esc(pk.about)}</span><span class="pk-row"><span>${n} templates${pk.tag ? ` · ${esc(pk.tag)}` : ''}</span>${saved ? '<em class="pk-own">Saved</em>' : `<em class="${pk.price ? 'pk-price' : 'pk-free'}">${priceTxt(pk)}</em>`}</span></span></a>`;
 }
+// a long grid builds its first rows at once; near the end, grey wireframes appear and turn into the next cards
+const progIO = new WeakMap();
+function progressive(grid, list, cardFn, skFn, { rowsFirst = 2, rowsStep = 2, tail = '' } = {}) {
+  progIO.get(grid)?.disconnect();
+  const token = (grid._tok = (grid._tok || 0) + 1), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const per = () => Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+  let at = Math.min(list.length, per() * rowsFirst);
+  grid.innerHTML = list.slice(0, at).map((x, i) => cardFn(x, i, false)).join('') + (at >= list.length ? tail : '<li class="lib-sentinel" aria-hidden="true"></li>');
+  if (at >= list.length) return;
+  let busy = false;
+  const near = () => { const s = grid.querySelector(':scope > .lib-sentinel'); return s && s.getBoundingClientRect().top < innerHeight + 320; };
+  const batch = () => {
+    if (busy || token !== grid._tok || at >= list.length) return;
+    busy = true;
+    const from = at, n = Math.min(list.length - at, per() * rowsStep), sent = grid.querySelector(':scope > .lib-sentinel');
+    at += n;
+    sent.insertAdjacentHTML('beforebegin', Array.from({ length: n }, (_, k) => skFn(from + k)).join(''));
+    const fill = () => {
+      if (token !== grid._tok) return;
+      const tmp = document.createElement('template');
+      tmp.innerHTML = list.slice(from, from + n).map((x, k) => cardFn(x, from + k, !calm)).join('');
+      grid.querySelectorAll(':scope > li.sk').forEach((el) => tmp.content.firstElementChild && el.replaceWith(tmp.content.firstElementChild));
+      if (at >= list.length) { sent.outerHTML = tail; io.disconnect(); }
+      busy = false;
+      if (near()) requestAnimationFrame(batch);
+    };
+    calm ? fill() : setTimeout(() => idle(fill), 420);
+  };
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) batch(); }, { rootMargin: '0px 0px 320px 0px' });
+  io.observe(grid.querySelector(':scope > .lib-sentinel')); progIO.set(grid, io);
+}
+const pkSk = (i) => `<li class="sk pk-skl" style="--i:${i % 12}" aria-hidden="true"><span class="pk-sk-deck"><i></i><i></i><i></i></span><i class="sk-l"></i><i class="sk-l sk-l2"></i></li>`;
 function drawSets(_animate, arg) {
   const grid = $('[data-pk-grid]'), view = $('[data-pk-view]'), intro = $('#sets .intro');
   const pk = arg && packBySlug(arg);
   intro.hidden = !!pk; grid.hidden = !!pk; view.hidden = !pk;
   if (!pk) {
-    if (grid.dataset.drawn !== String(state.setPal)) { grid.innerHTML = [...PACKS.filter((p) => p.price), ...PACKS.filter((p) => !p.price)].map((p, i) => `<li style="--i:${i % 12}">${packCard(p, { href: '#/sets/' + p.slug })}</li>`).join(''); grid.dataset.drawn = String(state.setPal); }
+    if (grid.dataset.drawn !== String(state.setPal)) { progressive(grid, [...PACKS.filter((p) => p.price), ...PACKS.filter((p) => !p.price)], (p, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}>${packCard(p, { href: '#/sets/' + p.slug })}</li>`, pkSk, { rowsFirst: 3, rowsStep: 2 }); grid.dataset.drawn = String(state.setPal); }
     return;
   }
   state.set = pk.name; drawPackView(pk, null);
@@ -1496,7 +1565,7 @@ async function start(email, quiet) {
   histLoad();
   state.userFonts.forEach((f) => { fetch(f.data).then((r) => r.arrayBuffer()).then((buf) => document.fonts.add(new FontFace(f.name, buf))).catch(() => {}); });
   document.documentElement.classList.toggle('no-fx', state.fx === false);
-  pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); await loadMine(); reshuffle();
+  pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); await Promise.all([loadMine(), loadSport()]); reshuffle();
   const go = () => { $('#auth').hidden = true; $('#app').hidden = false; $('[data-dock]').hidden = false; drawTop(); show(); };
   if (quiet) go(); else playLoader(go);
 }

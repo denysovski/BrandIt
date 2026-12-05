@@ -2152,3 +2152,20 @@ img { -webkit-user-drag: none; }
 /* Delete my account: one line, clearly readable */
 .opt-danger .btn--danger-line { flex: none; width: auto; min-width: max-content; padding: 0 18px; white-space: nowrap; color: #ff5a3c !important; opacity: 1; }
 @media (hover: hover) { .opt-danger .btn--danger-line:hover { color: #fff !important; } }
+
+/* ---------------- pack view: back arrow beside the title, menus above the slider, orange arrows and edge glow, a dot per page ---------------- */
+.pkv:not([hidden]) > .pkv-head { position: relative; z-index: 6; }
+.pkv-rail { z-index: 1; }
+.pkv-tr { display: flex; align-items: center; gap: 14px; margin: 6px 0 10px; }
+.pkv-tr h1 { margin: 0 !important; }
+.pkv-tr .pkv-back { flex: none; width: clamp(34px, 4.2vw, 56px); height: clamp(34px, 4.2vw, 56px); margin: 0; }
+.pkv-tr .pkv-back svg { width: 42%; height: 42%; }
+.pkv-arr { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+.pkv-arr:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, #000) !important; }
+.pkv-rail::after { content: ""; position: absolute; top: 0; right: -14px; bottom: 10px; width: min(160px, 18%); pointer-events: none; z-index: 2; background: radial-gradient(60% 55% at 100% 50%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 75%); opacity: 1; transition: opacity .45s var(--ease); }
+.pkv-rail.at-end::after { opacity: 0; }
+.pkv-dots button.on { width: 20px; background: var(--accent); }
+@media (max-width: 720px) {
+  .pkv-tr { gap: 10px; }
+  .pkv-rail::after { right: -16px; width: 70px; }
+}

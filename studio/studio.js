@@ -1258,13 +1258,12 @@ function drawPackView(pk, saved) {
   const view = saved ? $('[data-mp-view]') : $('[data-pk-view]'), look = packLook(pk);
   const posts = saved ? saved.posts : pk.ids.map((id) => ({ id, tpl: id }));
   const has = !saved && savedOf(pk);
-  view.innerHTML = `<a class="pkv-back" href="${saved ? '#/mypacks' : '#/sets'}" data-pkv-back aria-label="Back to ${saved ? 'My packs' : 'all packs'}" title="Back to ${saved ? 'My packs' : 'all packs'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
-    <div class="pkv-head"><div class="pkv-t"><h1>${esc(saved ? saved.name : pk.name)}</h1><p class="pkv-pills"><span>${posts.length} templates</span>${pk.tag ? `<span>${esc(pk.tag)}</span>` : ''}<span${saved ? '' : ` class="${pk.price ? 'is-price' : 'is-free'}"`}>${saved ? 'Saved pack' : priceTxt(pk)}</span></p><p class="pkv-about">${esc(pk.about)}</p></div>
+  view.innerHTML = `    <div class="pkv-head"><div class="pkv-t"><div class="pkv-tr"><a class="pkv-back" href="${saved ? '#/mypacks' : '#/sets'}" data-pkv-back aria-label="Back to ${saved ? 'My packs' : 'all packs'}" title="Back to ${saved ? 'My packs' : 'all packs'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a><h1>${esc(saved ? saved.name : pk.name)}</h1></div><p class="pkv-pills"><span>${posts.length} templates</span>${pk.tag ? `<span>${esc(pk.tag)}</span>` : ''}<span${saved ? '' : ` class="${pk.price ? 'is-price' : 'is-free'}"`}>${saved ? 'Saved pack' : priceTxt(pk)}</span></p><p class="pkv-about">${esc(pk.about)}</p></div>
       <div class="pkv-act">${saved ? `<button type="button" class="btn btn--line" data-mp-delete>Delete pack</button>` : `<div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div>${has ? `<a class="btn" href="#/mypacks/${has.id}">Open in My packs</a>` : `<button type="button" class="btn pkv-save" data-pk-save>Save pack <span>${priceTxt(pk)}</span></button>`}`}</div></div>
     <div class="pkv-rail"><button type="button" class="pkv-arr prev" data-pk-step="-1" aria-label="Previous posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <ol class="pkv-track" data-pk-track tabindex="0" aria-label="Posts in this pack">${posts.map((p, i) => `<li class="pkv-slide" style="--i:${i}"><button type="button" class="card" ${saved ? `data-mp-open="${p.id}"` : `data-pack-open="${p.tpl}"`}>${saved ? postAd(p) : lazyImg(ad(p.tpl, { format: state.setFormat, ...look }))}<span class="name"><b>${i + 1}. ${esc(getTemplate(p.tpl)?.name || '')}</b><span>${saved ? 'Edit' : 'Open'}</span></span></button></li>`).join('')}</ol>
       <button type="button" class="pkv-arr next" data-pk-step="1" aria-label="Next posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <div class="pkv-dots" data-pk-dots>${posts.map((_, i) => `<button type="button" data-pk-dot="${i}" aria-label="Go to post ${i + 1}"></button>`).join('')}</div>`;
+    <div class="pkv-dots" data-pk-dots></div>`;
   if (!saved) {
     dd('set-format', formatItems(), state.setFormat, (v) => { state.setFormat = v; save(); drawPackView(pk, null); });
     dd('set-pal', [{ value: 'pack', label: 'Pack colours' }, { value: 'brand', label: 'My brand colours' }], state.setPal === 'brand' ? 'brand' : 'pack', (v) => { state.setPal = v === 'brand' ? 'brand' : 'pack'; save(); drawPackView(pk, null); });
@@ -1272,22 +1271,33 @@ function drawPackView(pk, saved) {
   railSync(view);
 }
 // the slider: arrows move one screen of posts, the dots follow the scroll and jump to a post
+// the slider moves a page at a time (as many posts as fit); there is one dot per page, so three dots mean two moves to the right
+function railPage(track) {
+  const li = track.children[0]; if (!li) return { step: 1, pages: 1 };
+  const gap = parseFloat(getComputedStyle(track).columnGap) || 16, per = Math.max(1, Math.floor((track.clientWidth + gap) / (li.offsetWidth + gap))), step = per * (li.offsetWidth + gap);
+  const max = Math.max(0, track.scrollWidth - track.clientWidth);
+  return { step, max, pages: max < 4 ? 1 : Math.ceil((max - 4) / step) + 1 };
+}
 function railSync(view) {
   const track = $('[data-pk-track]', view); if (!track) return;
-  const slides = [...track.children], dots = $$('[data-pk-dot]', view);
+  const rail = track.closest('.pkv-rail'), box = $('[data-pk-dots]', view);
+  let n = -1;
   const upd = () => {
-    const x = track.scrollLeft, w = track.clientWidth; let cur = 0;
-    slides.forEach((li, i) => { if (li.offsetLeft - track.offsetLeft <= x + 8) cur = i; });
-    const last = slides.findIndex((li) => li.offsetLeft - track.offsetLeft + li.offsetWidth > x + w + 4);
-    dots.forEach((d, i) => d.classList.toggle('on', i >= cur && (last < 0 || i < last)));
-    $('[data-pk-step="-1"]', view).disabled = x < 4; $('[data-pk-step="1"]', view).disabled = x + w >= track.scrollWidth - 4;
+    const { step, max, pages } = railPage(track), x = track.scrollLeft;
+    if (pages !== n) { n = pages; box.innerHTML = pages > 1 ? Array.from({ length: pages }, (_, i) => `<button type="button" data-pk-dot="${i}" aria-label="Page ${i + 1} of ${pages}"></button>`).join('') : ''; }
+    const cur = x >= max - 4 ? pages - 1 : Math.min(pages - 1, Math.round(x / step));
+    $$('[data-pk-dot]', box).forEach((d, i) => { d.classList.toggle('on', i === cur); d.setAttribute('aria-current', i === cur ? 'true' : 'false'); });
+    $('[data-pk-step="-1"]', view).disabled = x < 4; $('[data-pk-step="1"]', view).disabled = x >= max - 4;
+    rail?.classList.toggle('at-end', x >= max - 4); rail?.classList.toggle('at-start', x < 4);
   };
-  track.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true }); upd(); setTimeout(upd, 300);
+  track.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
+  new ResizeObserver(() => upd()).observe(track);
+  upd(); setTimeout(upd, 300);
 }
-const railGo = (view, step) => { const track = $('[data-pk-track]', view); if (!track) return; const li = track.children[0]; const gap = parseFloat(getComputedStyle(track).columnGap) || 16; const per = Math.max(1, Math.floor((track.clientWidth + gap) / (li.offsetWidth + gap))); track.scrollBy({ left: step * per * (li.offsetWidth + gap), behavior: fxOn() ? 'smooth' : 'auto' }); };
+const railGo = (view, step) => { const track = $('[data-pk-track]', view); if (!track) return; const r = railPage(track); track.scrollTo({ left: Math.max(0, Math.min(r.max, (Math.round(track.scrollLeft / r.step) + step) * r.step)), behavior: fxOn() ? 'smooth' : 'auto' }); };
 document.addEventListener('click', (e) => {
   const st = e.target.closest('[data-pk-step]'); if (st) { railGo(st.closest('[data-pk-view], [data-mp-view]'), +st.dataset.pkStep); click('tap'); return; }
-  const dt = e.target.closest('[data-pk-dot]'); if (dt) { const view = dt.closest('[data-pk-view], [data-mp-view]'), track = $('[data-pk-track]', view), li = track.children[+dt.dataset.pkDot]; track.scrollTo({ left: li.offsetLeft - track.offsetLeft, behavior: fxOn() ? 'smooth' : 'auto' }); return; }
+  const dt = e.target.closest('[data-pk-dot]'); if (dt) { const view = dt.closest('[data-pk-view], [data-mp-view]'), track = $('[data-pk-track]', view), r = railPage(track); track.scrollTo({ left: Math.min(r.max, +dt.dataset.pkDot * r.step), behavior: fxOn() ? 'smooth' : 'auto' }); return; }
 });
 document.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, [contenteditable]') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;

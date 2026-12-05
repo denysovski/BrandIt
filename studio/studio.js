@@ -82,9 +82,12 @@ const slotImgs = {};
 let pool = [], ownPool = false;
 // Built-in showcase photos (shipped with the site) are used until the user loads their own folder.
 let builtin = null;
-let minePool = [], sportPool = [], tints = {};
+let minePool = [], sportPool = [], tints = {}, safeSets = null;
 async function loadMine() { try { const list = await (await fetch('photos/mine/manifest.json')).json(); minePool = list.map((n) => new URL('photos/mine/' + n, location.href).href); } catch { minePool = []; } return minePool; }
 // sport photos for the Sport templates (and now and then a bold photo, fashion or event poster); tints are each photo's average colour, shown while it loads
+// Readable looks: for every template a handful of photo and colour pairs that were rendered and checked for text contrast
+// in two formats beforehand (photos/safe.json). A shuffle or a refresh only ever picks from these, so no text lands on a photo of its own colour.
+async function loadSafe() { try { safeSets = await (await fetch('photos/safe.json')).json(); } catch { safeSets = null; } }
 async function loadSport() { try { const [list, tn] = await Promise.all([(await fetch('photos/sport/manifest.json')).json(), fetch('photos/tints.json').then((r) => r.json()).catch(() => ({}))]); sportPool = list.map((n) => new URL('photos/sport/' + n, location.href).href); tints = tn; } catch { sportPool = []; } return sportPool; }
 // does the poster actually show its main photo? (checked once by rendering it with a marker)
 const photoUse = {};
@@ -102,6 +105,23 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 function reshuffle() {
   shuf.photo = {}; shuf.slots = {}; shuf.pal = {}; shuf.font = {}; shuf.fx = {};
   if (state.shuffle === false) return;
+  if (!ownPool && safeSets) {
+    // spread the photos: each template takes the checked look whose photo has been used least so far
+    const base = new URL('photos/', location.href).href, used = new Map(), n = (u) => used.get(u) || 0;
+    const order = [...templates].sort(() => Math.random() - .5);
+    let rest = false;
+    for (const t of order) {
+      const vs = safeSets[t.id]; if (!vs?.length) { rest = true; continue; }
+      const parsed = vs.map((v) => { const [ph, pal, sat, sl] = v.split('|'); return { ph, pal: pal || 'own', sat: sat === '' || sat == null ? null : +sat, sl: sl ? sl.split(',') : [] }; });
+      const low = Math.min(...parsed.map((v) => (v.ph ? n(v.ph) : 0)));
+      const pickv = pick(parsed.filter((v) => (v.ph ? n(v.ph) : 0) === low));
+      if (pickv.ph) { shuf.photo[t.id] = base + pickv.ph; used.set(pickv.ph, n(pickv.ph) + 1); }
+      if (pickv.sl.length) shuf.slots[t.id] = pickv.sl.map((x) => base + x);
+      if (pickv.sat != null) shuf.fx[t.id] = { sat: pickv.sat };
+      shuf.pal[t.id] = pickv.pal;
+    }
+    if (!rest) return;
+  }
   const bag = [...pool].sort(() => Math.random() - .5); let k = 0;
   const next = () => (bag.length ? bag[k++ % bag.length] : undefined);
   // the studio's own photo set goes to the templates made for it; most of them run black and white
@@ -117,6 +137,7 @@ function reshuffle() {
   const lightInk = Object.keys(palettes).filter((p) => lum(palettes[p].ink) > .7);
   const any = Object.keys(palettes);
   for (const t of templates) {
+    if (!ownPool && safeSets?.[t.id]?.length) continue;
     if (sporty(t)) {}
     else if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); shuf.fx[t.id] = { sat: Math.random() < .78 ? 0 : 1 }; }
     else if (pool.length) { shuf.photo[t.id] = next(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => next()); }
@@ -1779,7 +1800,7 @@ async function start(email, quiet) {
   histLoad();
   state.userFonts.forEach((f) => { fetch(f.data).then((r) => r.arrayBuffer()).then((buf) => document.fonts.add(new FontFace(f.name, buf))).catch(() => {}); });
   document.documentElement.classList.toggle('no-fx', state.fx === false);
-  pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); await Promise.all([loadMine(), loadSport()]); reshuffle();
+  pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); await Promise.all([loadMine(), loadSport(), loadSafe()]); reshuffle();
   const go = () => { $('#auth').hidden = true; $('#app').hidden = false; $('[data-dock]').hidden = false; drawTop(); show(); };
   if (quiet) go(); else playLoader(go);
 }
@@ -2848,7 +2869,9 @@ function inkGuard(adEl) {
     const pr = p.getBoundingClientRect(); if (pr.width < 1) continue;
     let e = p, bg = null, photo = false;
     // first ask the page what is really drawn under the middle of the text (a square, a card or a band is often a sibling, not a parent)
-    const under = paintUnder(p, adEl);
+    // a pill or label that paints its own background is judged against that, not against what lies under it
+    const own = _lum(cs.backgroundColor);
+    const under = own && own.a > .5 ? own : paintUnder(p, adEl);
     if (under === 'photo') continue;
     if (under) { bg = under; e = null; }
     while (e) {

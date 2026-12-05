@@ -1297,6 +1297,14 @@ function drawMyPacks(arg) {
   intro.hidden = !!m; view.hidden = !m;
   if (m) { grid.hidden = true; empty.hidden = true; drawPackView(packBySlug(m.slug) || { name: m.name, about: '', tag: '' }, m); return; }
   grid.hidden = !myPacks().length; empty.hidden = !!myPacks().length;
+  // nothing saved yet: the same start as an empty project, with three packs to begin from (two paid, one free), different on each visit
+  if (!myPacks().length) {
+    const pickN = (a, n) => [...a].sort(() => Math.random() - .5).slice(0, n);
+    const offer = [...pickN(PACKS.filter((p) => p.price), 2), ...pickN(PACKS.filter((p) => !p.price), 1)];
+    empty.innerHTML = `<div class="ps-text"><p class="ps-t">No saved packs yet.</p><p class="ps-s">Start with one of these. Save a pack and every post in it stays editable here.</p></div>
+      <ul class="pk-grid mp-offer">${offer.map((p, i) => `<li style="--i:${i}">${packCard(p, { href: '#/sets/' + p.slug })}</li>`).join('')}</ul>
+      <a class="btn btn--line mp-all" href="#/sets">See all ${PACKS.length} packs</a>`;
+  }
   grid.innerHTML = myPacks().map((x, i) => `<li style="--i:${i % 12}">${packCard(packBySlug(x.slug) || { name: x.name, about: '', ids: [] }, { saved: x, href: '#/mypacks/' + x.id })}</li>`).join('');
 }
 function openPackPost(m, p) {
@@ -2013,16 +2021,27 @@ addEventListener('keydown', (e) => {
 
 /* ---------------- template history ---------------- */
 function openTplHist() {
+  { const m0 = $('[data-th]'); m0._closing = false; [m0, $('.confirm-card', m0)].forEach((x) => x.getAnimations().forEach((a) => a.cancel())); }
   const m = $('[data-th]'), ids = (state.tplHist || []).filter((id) => getTemplate(id));
   $('[data-th-body]').innerHTML = ids.length
     ? `<ol class="pm-grid th-grid">${ids.map((id, i) => `<li style="--i:${i}"><button type="button" data-th-open="${id}"${id === state.tpl ? ' aria-current="true"' : ''}>${ad(id, { format: 'portrait' })}<span class="pb-name">${esc(getTemplate(id).name)}<em class="tcat">${esc(getTemplate(id).cat)}</em></span></button></li>`).join('')}</ol>`
     : '<p class="pm-more">Nothing here yet. Change something in a template and it shows up here.</p>';
   m.hidden = false; m.getBoundingClientRect(); m.classList.add('open');
 }
-function closeTplHist() { const m = $('[data-th]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 240); }
+// closes with a short fade and a gentle shrink; a picked template opens only once the window is gone, so the redraw never cuts the animation
+function closeTplHist(then) {
+  const m = $('[data-th]'), card = $('.confirm-card', m), calm = !fxOn();
+  if (m.hidden || m._closing) return then?.();
+  m._closing = true;
+  const done = () => { m.classList.remove('open'); m.hidden = true; m._closing = false; card.getAnimations().forEach((a) => a.cancel()); m.getAnimations().forEach((a) => a.cancel()); then?.(); };
+  if (calm) return done();
+  const ease = 'cubic-bezier(.4,0,.2,1)';
+  card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px) scale(.97)' }], { duration: 220, easing: ease, fill: 'forwards' });
+  m.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: ease, fill: 'forwards' }).onfinish = done;
+}
 $('[data-th]').addEventListener('click', (e) => {
   if (e.target === e.currentTarget || e.target.closest('[data-th-close]')) return closeTplHist();
-  const b = e.target.closest('[data-th-open]'); if (b) { closeTplHist(); if (b.dataset.thOpen !== state.tpl) location.hash = '/editor/' + b.dataset.thOpen; }
+  const b = e.target.closest('[data-th-open]'); if (b) { const id = b.dataset.thOpen; click('tap'); closeTplHist(() => { if (id !== state.tpl) location.hash = '/editor/' + id; }); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-th]').hidden) closeTplHist(); });
 

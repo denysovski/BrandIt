@@ -2104,3 +2104,10 @@ img { -webkit-user-drag: none; }
 .go-flash { position: relative; z-index: 1; animation: go-flash 1.6s var(--ease); border-radius: 14px; }
 @keyframes go-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 25% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
 @media (prefers-reduced-motion: reduce) { .go-flash { animation: none; outline: 2px solid var(--accent); outline-offset: 4px; } }
+/* My packs, nothing saved: heading like an empty project, then three packs to start from */
+.mp-empty { justify-items: stretch; gap: 22px; color: var(--ink); animation: rise .6s cubic-bezier(.16,1,.3,1) both; }
+.mp-empty[hidden] { display: none; }
+.mp-empty .pk-grid.mp-offer { padding: 0; margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mp-empty .mp-all { justify-self: start; }
+@media (max-width: 900px) { .mp-empty .pk-grid.mp-offer { grid-template-columns: minmax(0, 1fr); } }
+.mp-empty .mp-all { text-decoration: none; }

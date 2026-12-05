@@ -2032,3 +2032,75 @@ html.mn-lock, html.mn-lock body { overflow: hidden; overscroll-behavior: none; }
 .pk-sk-deck::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--surface) 70%, transparent) 50%, transparent 70%); background-size: 250% 100%; animation: shimmer 1.4s linear infinite; }
 .sk-l2 { width: 72%; height: 8px; opacity: .7; }
 @media (prefers-reduced-motion: reduce) { .pk-grid > li.is-pop, .pk-grid > li.sk { animation: none; } .pk-sk-deck::after { animation: none; } }
+
+/* ---------------- Packs: hover colour, pack view entrance, back arrow and pills ---------------- */
+.pk-deck { transition: background-color .45s var(--ease); }
+.pk-card:hover .pk-deck, .pk-card:focus-visible .pk-deck { background-color: var(--accent); }
+#sets .intro:not([hidden]), [data-pk-grid]:not([hidden]) { animation: screen-in .6s var(--ease) both; }
+.pkv:not([hidden]) > .pkv-back { animation: pkv-in .55s var(--ease) both; }
+.pkv:not([hidden]) > .pkv-head { animation: pkv-in .7s var(--ease) both; animation-delay: 60ms; }
+.pkv:not([hidden]) > .pkv-rail { animation: pkv-in .8s var(--ease) both; animation-delay: 120ms; }
+.pkv:not([hidden]) > .pkv-dots { animation: pkv-in .6s var(--ease) both; animation-delay: 260ms; }
+@keyframes pkv-in { from { opacity: 0; filter: blur(6px); transform: translateY(14px); } }
+.pkv-back { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: 8px 0 18px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; cursor: pointer; transition: background-color .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease); -webkit-tap-highlight-color: transparent; }
+.pkv-back svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s var(--ease); }
+@media (hover: hover) { .pkv-back:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); } .pkv-back:hover svg { transform: translateX(-3px); } }
+.pkv-back:active { transform: scale(.9); }
+.pkv-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pkv-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.pkv-pills span { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line); background: var(--soft); font-size: 12.5px; font-weight: 500; line-height: 1; color: var(--ink); white-space: nowrap; pointer-events: none; }
+.pkv-pills span.is-price { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .pkv > *, #sets .intro, [data-pk-grid] { animation: none !important; } .pk-deck { transition: none; } }
+
+/* close buttons: a drawn cross, no text caret or selection line inside the circle */
+.x:not(.bi-ad *):not(.ruler) { position: relative; font-size: 0; color: var(--ink); caret-color: transparent; user-select: none; -webkit-user-select: none; outline-offset: 3px; transition: background-color .2s var(--ease), transform .2s var(--ease); }
+.x:not(.bi-ad *):not(.ruler)::before, .x:not(.bi-ad *):not(.ruler)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 1.8px; margin: -.9px 0 0 -7px; border-radius: 2px; background: currentColor; rotate: 45deg; }
+.x:not(.bi-ad *):not(.ruler)::after { rotate: -45deg; }
+@media (hover: hover) { .x:not(.bi-ad *):not(.ruler):hover { background: var(--line); } }
+.x:not(.bi-ad *):not(.ruler):active { transform: scale(.92); }
+.x:not(.bi-ad *):not(.ruler):focus:not(:focus-visible) { outline: none; }
+
+/* ---------------- delete account ---------------- */
+.btn--danger-line { background: transparent; color: #e0482c; box-shadow: inset 0 0 0 1px color-mix(in srgb, #e0482c 55%, transparent); transition: background-color .2s var(--ease), color .2s var(--ease); }
+@media (hover: hover) { .btn--danger-line:hover { background: #d9381e; color: #fff; } }
+.btn--danger-line:active { transform: scale(.97); }
+.opt-danger b { color: #e0482c; }
+.del-acc .confirm-card { width: min(420px, 100%); }
+.del-l { font-size: 13.5px; color: var(--muted); margin-top: 4px; } .del-l b { color: var(--ink); font-weight: 600; user-select: all; }
+.del-in { width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font: inherit; font-size: 15px; transition: border-color .2s, box-shadow .2s; }
+.del-in:focus { outline: none; border-color: #e0482c; box-shadow: 0 0 0 3px color-mix(in srgb, #e0482c 22%, transparent); }
+.del-in[aria-invalid="true"] { border-color: #e0482c; }
+.del-err { min-height: 0; margin: -4px 0 0; font-size: 13px; color: #e0482c; } .del-err:empty { display: none; }
+.del-acc .btn--danger:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.4); }
+.app-leaving body > *:not(.confirm) { transition: opacity .6s var(--ease), filter .6s var(--ease), transform .6s var(--ease); opacity: 0; filter: blur(8px); transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) { .app-leaving body > * { transition: none; } }
+
+/* ---------------- profile: masonry columns built in batches ---------------- */
+.grid:not(.bi-ad *).pf-grid { display: flex; align-items: flex-start; gap: 18px; columns: auto; }
+.pf-grid > .pf-col { flex: 1 1 0; min-width: 0; list-style: none; margin: 0; padding: 0; }
+.pf-colin { list-style: none; margin: 0; padding: 0; }
+.pf-sk { margin: 0 0 22px; list-style: none; animation: sk-in .35s ease-out both; animation-delay: calc(var(--i, 0) * 25ms); }
+.pf-sk .sk-ad { border-radius: 10px; }
+.pf-sk .sk-l { margin-top: 12px; width: 52%; }
+.pf-grid .pf-post.is-pop { animation: lib-pop .55s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(var(--i, 0) * 35ms); }
+.pf-sentinel { height: 1px; margin-top: -1px; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .pf-grid .pf-post.is-pop, .pf-sk { animation: none; } }
+/* pictures are not draggable like files */
+img:not(.bi-ad *), .pf-cover, .pf-cover *, [data-pf-avatar], [data-pf-avatar] * { -webkit-user-drag: none; user-drag: none; }
+img { -webkit-user-drag: none; }
+.pf-bio-t:empty::before { content: ""; }
+/* pack cards: the count and tag read in the main text colour, with more room above the price row */
+.pk-row { color: var(--ink); margin-top: 10px; }
+.pk-row > span { color: var(--ink); opacity: .92; }
+
+/* ---------------- notices that lead somewhere ---------------- */
+.toast.toast-go { cursor: pointer; transition: transform .25s var(--ease), box-shadow .25s var(--ease), opacity .3s, translate .3s; }
+.toast.toast-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.toast-to { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 6px 10px; border-radius: 99px; background: color-mix(in srgb, var(--bg) 16%, transparent); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.toast-to svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--ease); }
+@media (hover: hover) { .toast.toast-go:hover .toast-to { background: var(--accent); color: #fff; } .toast.toast-go:hover .toast-to svg { transform: translateX(3px); } }
+.toast.toast-go:active { transform: scale(.98); }
+/* where a notice leads: the thing glows once */
+.go-flash { position: relative; z-index: 1; animation: go-flash 1.6s var(--ease); border-radius: 14px; }
+@keyframes go-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); } 25% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { .go-flash { animation: none; outline: 2px solid var(--accent); outline-offset: 4px; } }

@@ -211,6 +211,38 @@ function dd(key, items, value, onChange) {
     else if (e.key === 'Escape' || e.key === 'Tab') { open(false); btn.focus(); }
   };
 }
+/* ---------------- menus never open outside the window ----------------
+   Every drop-down and pop-up menu is measured when it opens: if it would run past the bottom of the window (or under the dock),
+   it opens upwards when there is more room above, otherwise it gets a shorter scrolling list; it is also kept inside the left and right edges. */
+const POP_SEL = '.dd-list, .xlist, .cv-pop, [role="menu"]';
+function fitPop(el) {
+  if (!el || el.hidden || !el.isConnected) return;
+  for (const k of ['top', 'bottom', 'left', 'right', 'max-height', 'max-width', 'overflow-y']) if (el.dataset.fit?.includes(k)) el.style.removeProperty(k);
+  const set = []; const put = (k, v) => { el.style.setProperty(k, v); set.push(k); };
+  const cs = getComputedStyle(el); if (cs.position !== 'absolute' && cs.position !== 'fixed') return;
+  const dock = $('.dock:not([hidden])'), dr = dock && dock.offsetParent !== null ? dock.getBoundingClientRect() : null;
+  let r = el.getBoundingClientRect();
+  const overDock = dr && dr.height && r.right > dr.left && r.left < dr.right;
+  const lo = Math.min(innerHeight, overDock ? dr.top : innerHeight) - 8, hi = 8;
+  const full = Math.max(el.scrollHeight, r.height);
+  if (r.bottom > lo || r.top < hi) {
+    const host = el.offsetParent?.getBoundingClientRect(), below = lo - r.top, above = host ? host.top - 6 - hi : 0;
+    if (cs.position === 'absolute' && host && r.bottom > lo && above > below && full > below) { put('top', 'auto'); put('bottom', 'calc(100% + 6px)'); put('max-height', Math.max(120, Math.min(full, above)) + 'px'); }
+    else if (r.bottom > lo) put('max-height', Math.max(120, below) + 'px');
+    if (el.style.maxHeight) put('overflow-y', 'auto');
+  }
+  put('max-width', `min(${cs.maxWidth === 'none' ? '100vw' : cs.maxWidth}, ${innerWidth - 16}px)`);
+  r = el.getBoundingClientRect();
+  const host = cs.position === 'absolute' ? el.offsetParent?.getBoundingClientRect() : null;
+  // too far right: first try lining the menu up with the right edge of its button, then nudge it in
+  if (host && r.right > innerWidth - 8) { put('left', 'auto'); put('right', '0px'); r = el.getBoundingClientRect(); }
+  let dx = 0; if (r.right > innerWidth - 8) dx = innerWidth - 8 - r.right; if (r.left + dx < 8) dx = 8 - r.left;
+  if (dx) { put('left', Math.round(r.left + dx - (host ? host.left : 0)) + 'px'); put('right', 'auto'); }
+  el.dataset.fit = set.join(' ');
+}
+new MutationObserver((ms) => { for (const m of ms) { const t = m.target; if (m.type === 'attributes' && t.nodeType === 1 && !t.hidden && t.matches(POP_SEL)) { requestAnimationFrame(() => fitPop(t)); setTimeout(() => fitPop(t), 160); document.fonts?.ready.then(() => fitPop(t)); } } })
+  .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+addEventListener('resize', () => $$(POP_SEL).forEach((el) => { if (!el.hidden && el.offsetParent) fitPop(el); }));
 document.addEventListener('click', (e) => { $$('.dd.open').forEach((d) => { if (!d.contains(e.target)) { $('.dd-list', d).hidden = true; d.classList.remove('open'); $('.dd-btn', d).setAttribute('aria-expanded', 'false'); } }); });
 
 /* ---------------- shared helpers ---------------- */
@@ -258,10 +290,23 @@ function show(keepScroll) {
   screens.forEach((n) => { $('#' + n).hidden = n !== s; });
   $$('[data-screen]').forEach((a) => (a.dataset.screen === (s === 'mypacks' ? 'sets' : s) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   lastScreen = s;
+  const mem = navBack ? scrollMem[navKey(location.hash)] : null; navBack = false; libNeed = mem?.lib || 0;
   ({ library: drawLibrary, editor: drawEditor, sets: () => drawSets(false, arg), projects: drawProjects, brands: drawBrands, guide: () => {}, profile: () => drawProfile(arg), mypacks: () => drawMyPacks(arg) })[s]();
-  if (!keepScroll) pageTo(0);
+  libNeed = 0;
+  if (mem) { const go = () => { try { lenis?.resize(); } catch {} pageTo(mem.y); }; go(); requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 120); }
+  else if (!keepScroll) pageTo(0);
 }
-addEventListener('hashchange', () => show());
+// the browser's back and forward buttons bring the reader back to where they were on that screen
+const navKey = (h) => (h || '').replace(/^#\/?/, '') || 'library';
+const scrollMem = {}; let lastHash = location.hash, prevKey = '', navBack = false, libNeed = 0;
+try { history.scrollRestoration = 'manual'; } catch {}
+addEventListener('popstate', () => { navBack = true; });
+const loaded = (sel) => $$(sel + ' > li:not(.sk):not(.lib-sentinel):not(.soon-li)').length;
+addEventListener('hashchange', () => {
+  scrollMem[navKey(lastHash)] = { y: scrollY, lib: loaded('[data-lib-grid]'), pk: loaded('[data-pk-grid]') };
+  prevKey = navKey(lastHash); lastHash = location.hash;
+  show();
+});
 document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === location.hash) { e.preventDefault(); show(); } });
 
 /* ---------------- Library ---------------- */
@@ -293,7 +338,7 @@ function drawLibrary(animate, skeleton) { mobileNote();
     const per = () => Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
     // whole rows: enough for about two screens first, then three rows at a time
     const rowsOf = (n) => Math.ceil(n / per()) * per();
-    let at = Math.min(list.length, Math.max(rowsOf(12), rowsOf(Math.ceil((innerHeight * 2) / 260) * per())));
+    let at = Math.min(list.length, Math.max(rowsOf(12), rowsOf(Math.ceil((innerHeight * 2) / 260) * per()), rowsOf(libNeed)));
     grid.innerHTML = list.slice(0, at).map((t, i) => card(t, i)).join('') + (at >= list.length ? soon() : '<li class="lib-sentinel" aria-hidden="true"></li>');
     if (at >= list.length) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, f = fmt(state.libFormat);
@@ -861,7 +906,7 @@ $('[data-slots]').addEventListener('click', (e) => {
   if (e.target.closest('[data-main-sel]')) { const on = layerSel === 'photo' && photoSel === 'photo'; picked = null; layerSel = on ? null : 'photo'; photoSel = on ? null : 'photo'; click('tap'); drawCanvas(); drawLayers(); return; }
   const go = e.target.closest('[data-layer-go]'); if (go) { layerSel = go.dataset.layerGo; photoSel = null; picked = null; $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'layers'))); $$('[data-pane]').forEach((pn) => { pn.hidden = pn.dataset.pane !== 'layers'; }); drawLayers(); drawCanvas(); }
 });
-if ($('[data-ed-logo]')) $('[data-ed-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawEditor(); status(`Logo saved to ${b.name}.`); };
+if ($('[data-ed-logo]')) $('[data-ed-logo]').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const b = brand(); b.logo = await readFile(f); b.useLogo = true; save(); click('ok'); drawEditor(); status(`Logo saved to ${b.name}.`, { go: '/brands', at: '#brands .kit', goLabel: 'Open brand' }); };
 $('[data-font-file]').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   const name = f.name.replace(/\.[^.]+$/, '').replace(/[^\w -]/g, '').slice(0, 30) || 'My font';
@@ -896,9 +941,9 @@ function savePost() {
   if (!state.projects.length) { const n = { id: uid(), name: 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; }
   const pr = projectOf(state.project) || state.projects[0]; state.project = pr.id;
   const ed = state.editing && projectOf(state.editing.pid)?.posts.find((x) => x.id === state.editing.postId);
-  if (ed) Object.assign(ed, snapshot()); else pr.posts.push({ id: uid(), ...snapshot() });
+  const post = ed || { id: uid(), ...snapshot() }; if (ed) Object.assign(ed, snapshot()); else pr.posts.push(post);
   if (!saveNow()) {}
-  status(ed ? 'Post updated.' : `Saved as post ${pr.posts.length} in “${pr.name}”.`); drawEditor();
+  status(ed ? 'Post updated.' : `Saved as post ${pr.posts.length} in “${pr.name}”.`, { go: () => { state.project = pr.id; save(); goTo('/projects', `[data-proj-grid] [data-post="${post.id}"]`); }, goLabel: 'Open project' }); drawEditor();
 }
 let newProj = null;
 // No project, or an empty one: a short line and four templates to start from, picked at random.
@@ -1029,9 +1074,22 @@ function closePicker() {
 }
 
 /* ---------------- Export ---------------- */
-function status(t) { if (t) toast(t); }
+function status(t, o) { if (t) toast(t, o); }
 // small notices in the bottom right corner: they pop in with a sound and leave after a few seconds
-function toast(text, { time = 4200, ok = false } = {}) {
+// A notice can lead somewhere: `go` is a screen (hash) and `at` an element there. Clicking the notice goes to that screen,
+// glides to the element and makes it glow once, so the person sees where their thing was saved.
+function goTo(hash, at) {
+  const here = location.hash.replace(/^#/, '') === hash.replace(/^#/, '');
+  const find = () => (typeof at === 'function' ? at() : at && $(at));
+  const land = (tries = 0) => {
+    const el = find();
+    if (!el) { if (tries < 12) setTimeout(() => land(tries + 1), 120); return; }
+    const r = el.getBoundingClientRect(), y = r.top + scrollY - Math.max(90, (innerHeight - Math.min(r.height, innerHeight * .7)) / 2);
+    pageTo(y, fxOn(), () => { el.classList.remove('go-flash'); void el.offsetWidth; el.classList.add('go-flash'); setTimeout(() => el.classList.remove('go-flash'), 1700); });
+  };
+  if (!here) { location.hash = hash; setTimeout(() => land(), fxOn() ? 420 : 60); } else land();
+}
+function toast(text, { time = 4200, ok = false, go = null, at = null, goLabel = 'Show me' } = {}) {
   let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
   const last = box.lastElementChild; if (last && last.dataset.text === text) return;
   const busy = /…$/.test(text);
@@ -1043,6 +1101,13 @@ function toast(text, { time = 4200, ok = false } = {}) {
   requestAnimationFrame(() => el.classList.add('in')); if (!busy) pop();
   let timer; const close = () => { clearTimeout(timer); el.classList.remove('in'); el.classList.add('out'); setTimeout(() => el.remove(), 320); };
   const arm = () => { timer = setTimeout(close, time); };
+  if (go) {
+    el.classList.add('toast-go'); el.tabIndex = 0; el.setAttribute('role', 'link'); el.setAttribute('aria-label', `${text} ${goLabel}`);
+    el.querySelector('p').insertAdjacentHTML('afterend', `<span class="toast-to">${esc(goLabel)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>`);
+    const follow = (e) => { if (e.target.closest('button')) return; close(); click('nav'); typeof go === 'function' ? go() : goTo(go, at); };
+    el.addEventListener('click', follow); el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); follow(e); } });
+    time = Math.max(time, 5600);
+  }
   el.querySelector('button').onclick = close; el.onmouseenter = () => { clearTimeout(timer); el.classList.add('hold'); }; el.onmouseleave = () => { el.classList.remove('hold'); arm(); }; arm();
 }
 const download = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
@@ -1172,8 +1237,8 @@ function drawPackView(pk, saved) {
   const view = saved ? $('[data-mp-view]') : $('[data-pk-view]'), look = packLook(pk);
   const posts = saved ? saved.posts : pk.ids.map((id) => ({ id, tpl: id }));
   const has = !saved && savedOf(pk);
-  view.innerHTML = `<a class="pkv-back link" href="${saved ? '#/mypacks' : '#/sets'}">← ${saved ? 'My packs' : 'All packs'}</a>
-    <div class="pkv-head"><div class="pkv-t"><p class="label">${posts.length} templates${pk.tag ? ` · ${esc(pk.tag)}` : ''}${saved ? ' · saved pack' : ` · ${priceTxt(pk)}`}</p><h1>${esc(saved ? saved.name : pk.name)}</h1><p class="pkv-about">${esc(pk.about)}</p></div>
+  view.innerHTML = `<a class="pkv-back" href="${saved ? '#/mypacks' : '#/sets'}" data-pkv-back aria-label="Back to ${saved ? 'My packs' : 'all packs'}" title="Back to ${saved ? 'My packs' : 'all packs'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <div class="pkv-head"><div class="pkv-t"><p class="pkv-pills"><span>${posts.length} templates</span>${pk.tag ? `<span>${esc(pk.tag)}</span>` : ''}<span${saved ? '' : ` class="${pk.price ? 'is-price' : 'is-free'}"`}>${saved ? 'Saved pack' : priceTxt(pk)}</span></p><h1>${esc(saved ? saved.name : pk.name)}</h1><p class="pkv-about">${esc(pk.about)}</p></div>
       <div class="pkv-act">${saved ? `<p class="pkv-note">Open a post to edit it. Every change saves into this pack.</p><button type="button" class="btn btn--line" data-mp-delete>Delete pack</button>` : `<div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div>${has ? `<a class="btn" href="#/mypacks/${has.id}">Open in My packs</a>` : `<button type="button" class="btn pkv-save" data-pk-save>Save pack <span>${priceTxt(pk)}</span></button>`}`}</div></div>
     <div class="pkv-rail"><button type="button" class="pkv-arr prev" data-pk-step="-1" aria-label="Previous posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <ol class="pkv-track" data-pk-track tabindex="0" aria-label="Posts in this pack">${posts.map((p, i) => `<li class="pkv-slide" style="--i:${i}"><button type="button" class="card" ${saved ? `data-mp-open="${p.id}"` : `data-pack-open="${p.tpl}"`}>${saved ? postAd(p) : lazyImg(ad(p.tpl, { format: state.setFormat, ...look }))}<span class="name"><b>${i + 1}. ${esc(getTemplate(p.tpl)?.name || '')}</b><span>${saved ? 'Edit' : 'Open'}</span></span></button></li>`).join('')}</ol>
@@ -1209,6 +1274,11 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault(); railGo(view, e.key === 'ArrowLeft' ? -1 : 1);
 });
 // opening a post from a catalogue pack carries the pack's colours, fonts and format into the editor
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pkv-back]'); if (!b) return;
+  click('nav'); const to = navKey(b.getAttribute('href'));
+  if (prevKey === to && history.length > 1) { e.preventDefault(); history.back(); }
+});
 $('[data-pk-view]').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-pack-open]');
   if (a) { const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; state.editing = null; save(); location.hash = '/editor/' + id; return; }
@@ -1216,7 +1286,7 @@ $('[data-pk-view]').addEventListener('click', async (e) => {
     const pk = packOf(), look = packLook(pk);
     const m = { id: uid(), slug: pk.slug, name: pk.name, saved: Date.now(), posts: pk.ids.map((id) => ({ id: uid(), tpl: id, format: state.setFormat, custom: { ...state.custom }, palette: look.palette, style: { ...(state.styles[id] || {}), ...look.style }, fields: { ...(state.fields[id] || {}) }, image: photoFor(id), images: [...slotsFor(id)] })) };
     myPacks().unshift(m); saveNow(); click('ok');
-    toast(`“${pk.name}” is in My packs. Open it from your name, top right.`, { ok: true });
+    toast(`“${pk.name}” is in My packs.`, { ok: true, go: '/mypacks/' + m.id, at: '[data-mp-view] .pkv-head', goLabel: 'Open pack' });
     drawPackView(pk, null);
   }
 });
@@ -1418,6 +1488,37 @@ $('[data-settings]').addEventListener('click', (e) => {
   if (th) { applyTheme(th.dataset.themeV); click('tap'); }
 });
 $('[data-signout]').onclick = signOut;
+/* ---------------- delete account: typed confirmation, then everything of this account leaves the browser ---------------- */
+const DEL_PHRASE = 'Remove this account';
+function openDelete() {
+  const d = $('[data-del]'), inp = $('[data-del-in]'), yes = $('[data-del-yes]');
+  inp.value = ''; yes.disabled = true; $('[data-del-err]').textContent = ''; inp.removeAttribute('aria-invalid');
+  clearTimeout(d._t); d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); setTimeout(() => inp.focus(), 60); click('tap');
+}
+function closeDelete() { const d = $('[data-del]'); d.classList.remove('open'); clearTimeout(d._t); d._t = setTimeout(() => { if (!d.classList.contains('open')) d.hidden = true; }, 250); }
+$('[data-del-open]').onclick = openDelete;
+$('[data-del-no]').onclick = closeDelete;
+$('[data-del]').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeDelete(); });
+$('[data-del]').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeDelete(); } });
+$('[data-del-in]').addEventListener('input', (e) => { const ok = e.target.value.trim() === DEL_PHRASE; $('[data-del-yes]').disabled = !ok; if (ok) { $('[data-del-err]').textContent = ''; e.target.removeAttribute('aria-invalid'); } });
+$('[data-del-form]').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const inp = $('[data-del-in]'), card = e.currentTarget;
+  if (inp.value.trim() !== DEL_PHRASE) { $('[data-del-err]').textContent = `Type “${DEL_PHRASE}” exactly as shown.`; inp.setAttribute('aria-invalid', 'true'); card.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 280 }); return; }
+  await deleteAccount();
+});
+async function deleteAccount() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  const who = user; user = null; // nothing is saved for this account from here on
+  const users = load(LS.users, {}); delete users[who]; store(LS.users, users);
+  localStorage.removeItem(LS.session);
+  const drop = (open, storeName) => new Promise((res) => { try { open().then((db) => { const t = db.transaction(storeName, 'readwrite'); t.objectStore(storeName).delete(who); t.oncomplete = res; t.onerror = res; }).catch(res); } catch { res(); } });
+  await Promise.all([drop(idb, 'photos'), drop(hdb, 'h')]);
+  // calm exit: the dialog and the sheet close, the studio fades, and the sign-in page comes back
+  closeDelete(); closeSettings();
+  document.documentElement.classList.add('app-leaving');
+  setTimeout(() => { history.replaceState(null, '', location.pathname); location.reload(); }, fxOn() ? 650 : 0);
+}
 function signOut() { if (saveTimer) saveNow(); localStorage.removeItem(LS.session); location.reload(); }
 
 /* ---------------- backup and restore ---------------- */
@@ -2032,7 +2133,7 @@ function pfCounts() {
 function unsaveOut(li) {
   pfCounts();
   if (!li || matchMedia('(prefers-reduced-motion: reduce)').matches) return drawProfile();
-  const grid = li.parentElement, sibs = [...grid.children].filter((x) => x !== li), before = new Map(sibs.map((x) => [x, x.getBoundingClientRect()]));
+  const grid = li.closest('[data-pf-grid]') || li.parentElement, sibs = [...grid.querySelectorAll('.pf-post')].filter((x) => x !== li), before = new Map(sibs.map((x) => [x, x.getBoundingClientRect()]));
   li.style.pointerEvents = 'none';
   li.animate([{ opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }, { opacity: 0, transform: 'scale(.9)', filter: 'blur(4px)' }], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).onfinish = () => {
     li.remove();
@@ -2040,6 +2141,52 @@ function unsaveOut(li) {
     sibs.forEach((x) => { const a = before.get(x), b = x.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top; if (dx || dy) x.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
   };
 }
+/* ---------------- profile grids: masonry columns filled ten posts at a time ---------------- */
+// the first ten posts are built at once; near the end, wireframes the size of the next posts appear, then turn into them.
+// Columns are filled by hand (shortest first), so adding posts never reshuffles the ones already on screen.
+const PF_FIRST = 10, PF_STEP = 10, PF_GAP = 18;
+const pfCols = (grid) => { const w = grid.clientWidth || grid.parentElement?.clientWidth || innerWidth; return Math.max(1, Math.min(5, Math.floor((w + PF_GAP) / (220 + PF_GAP)))); };
+const pfRatio = (p) => { const f = p.format === 'custom' && p.custom ? p.custom : formats[p.format] || formats.portrait; return [f.w, f.h]; };
+const pfSig = (list, n, mine) => list.slice(0, n).map((p) => postCard(p, 0, mine)).join('');
+function pfFill(grid, list, mine, need = 0) {
+  grid._io?.disconnect();
+  const tok = (grid._tok = (grid._tok || 0) + 1), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const n = pfCols(grid), w = grid.clientWidth || innerWidth, colW = (w - PF_GAP * (n - 1)) / n, hs = Array(n).fill(0), colOf = [];
+  grid.dataset.cols = n; grid._list = list; grid._mine = mine;
+  grid.innerHTML = Array.from({ length: n }, () => '<li class="pf-col"><ol class="pf-colin"></ol></li>').join('');
+  const cols = [...grid.querySelectorAll('.pf-colin')];
+  const place = (i) => { if (colOf[i] == null) { const c = hs.indexOf(Math.min(...hs)), [fw, fh] = pfRatio(list[i]); hs[c] += colW * fh / fw + 64; colOf[i] = c; } return colOf[i]; };
+  const card = (i, pop) => postCard(list[i], i % 10, mine).replace('<li class="pf-post"', `<li class="pf-post${pop ? ' is-pop' : ''}" data-pf-i="${i}"`);
+  const sk = (i) => { const [fw, fh] = pfRatio(list[i]); return `<li class="sk pf-sk" data-pf-sk="${i}" style="--i:${i % 10}" aria-hidden="true"><div class="ad sk-ad" style="--ar:${fw}/${fh}"><i></i><i></i><i></i></div><i class="sk-l"></i></li>`; };
+  const put = (from, to, html) => { for (let i = from; i < to; i++) cols[place(i)].insertAdjacentHTML('beforeend', html(i)); };
+  let at = Math.min(list.length, Math.max(PF_FIRST, need));
+  put(0, at, (i) => card(i, false));
+  grid._sig = pfSig(list, at, mine);
+  let sent = grid.nextElementSibling?.matches?.('.pf-sentinel') ? grid.nextElementSibling : null;
+  if (!sent) { sent = document.createElement('div'); sent.className = 'pf-sentinel'; sent.setAttribute('aria-hidden', 'true'); grid.after(sent); }
+  if (at >= list.length) return;
+  let busy = false;
+  const near = () => !grid.hidden && grid.offsetParent && sent.getBoundingClientRect().top < innerHeight + 320;
+  const batch = () => {
+    if (busy || tok !== grid._tok || at >= list.length) return;
+    busy = true;
+    const from = at, to = Math.min(list.length, at + PF_STEP); at = to;
+    put(from, to, sk);
+    const fill = () => {
+      if (tok !== grid._tok) return;
+      for (let i = from; i < to; i++) { const el = grid.querySelector(`[data-pf-sk="${i}"]`); if (el) el.outerHTML = card(i, !calm); }
+      grid._sig = pfSig(list, at, mine);
+      if (at >= list.length) io.disconnect();
+      busy = false;
+      if (near()) requestAnimationFrame(batch);
+    };
+    calm ? fill() : setTimeout(() => idle(fill), 420);
+  };
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) batch(); }, { rootMargin: '0px 0px 320px 0px' });
+  io.observe(sent); grid._io = io;
+}
+// a new column count (window resized) rebuilds the columns with the posts already shown
+addEventListener('resize', () => { clearTimeout(pfFill._r); pfFill._r = setTimeout(() => { const g = $('[data-pf-grid]'); if (!g || !g._list || !g.offsetParent || +g.dataset.cols === pfCols(g)) return; pfFill(g, g._list, g._mine, g.querySelectorAll('.pf-post').length); }, 150); });
 function drawProfile(handle) {
   const pf = prof(), mineH = myHandle(), other = handle && handle !== mineH ? community.find((u) => u.handle === handle) : null;
   const me = { name: state.name || user, handle: mineH, bio: pf.bio, colors: ['#e8401c', '#720004'], avatar: pf.avatar };
@@ -2052,7 +2199,7 @@ function drawProfile(handle) {
   const av = $('[data-pf-avatar]'); av.innerHTML = avatarHtml(who) + (own ? '<span class="pf-av-btn">Change image</span>' : ''); av.disabled = !own;
   $('[data-pf-name]').textContent = who.name; $('[data-pf-handle]').textContent = '@' + who.handle;
   const bio = $('[data-pf-bio]'); bio.classList.toggle('is-empty', own && !who.bio); bio.classList.remove('bio-on');
-  bio.innerHTML = `<span class="pf-bio-t" data-pf-bio-t>${esc(who.bio || (own ? 'Add a line about you' : ''))}</span>${own ? `<button type="button" class="pf-bio-edit" data-pf-bio-edit aria-label="Edit the line about you" title="Edit">${PENCIL}</button>` : ''}`;
+  bio.innerHTML = `<span class="pf-bio-t" data-pf-bio-t>${esc(who.bio || (own ? 'No bio yet' : ''))}</span>${own ? `<button type="button" class="pf-bio-edit" data-pf-bio-edit aria-label="Edit the line about you" title="Edit">${PENCIL}</button>` : ''}`;
   const following = pf.following.includes(who.handle);
   const used = own ? new Set([...state.projects.flatMap((p) => p.posts.map((x) => x.tpl)), ...pf.published.map((x) => x.tpl)]).size : who.used;
   const followers = own ? 24 + pf.published.length * 7 + pf.published.reduce((n, p) => n + (p.likes || 0), 0) : who.followers + (following ? 1 : 0);
@@ -2073,18 +2220,18 @@ function drawProfile(handle) {
   else if (tab === 'published') { list = [...pf.published].reverse(); mine = true; empty = 'Nothing published yet. Publish a post from one of your projects, or use “Publish to my profile” in the editor’s export menu.'; }
   else if (tab === 'explore') { const n = Math.max(...community.map((u) => u.posts.length)); for (let k = 0; k < n; k++) community.forEach((u, j) => { const q = u.posts[(k + j) % u.posts.length]; if (k < u.posts.length) list.push(q); }); }
   else if (tab === 'following') { list = community.filter((u) => pf.following.includes(u.handle)).flatMap((u) => u.posts); empty = 'Follow people from Explore and their designs show up here.'; }
-  else if (tab === 'saved') { list = pf.saved.map(findPost).filter(Boolean); empty = 'Designs you save with the bookmark show up here.'; }
-  const grid = $('[data-pf-grid]'), key = (who.handle) + ':' + tab, html = list.map((p, i) => postCard(p, i % 12, mine)).join('');
+  else if (tab === 'saved') { list = [...pf.saved].reverse().map(findPost).filter(Boolean); empty = 'Designs you save with the bookmark show up here.'; }
+  const grid = $('[data-pf-grid]'), key = (who.handle) + ':' + tab;
   const em = $('[data-pf-empty]');
   const show = () => { em.hidden = list.length > 0; em.textContent = empty; };
-  if (grid.dataset.key === key) { if (grid.innerHTML !== html) { grid.innerHTML = html; } show(); return; }
+  if (grid.dataset.key === key) { const need = grid.querySelectorAll('.pf-post').length; if (pfSig(list, need, mine) !== grid._sig || +grid.dataset.cols !== pfCols(grid)) pfFill(grid, list, mine, need); show(); return; }
   const had = grid.dataset.key && grid.children.length; grid.dataset.key = key;
   // exactly the Library's filter: cards fade down and out, the new ones come up one after another
-  if (!fxOn()) { grid.innerHTML = html; show(); return; }
+  if (!fxOn()) { pfFill(grid, list, mine); show(); return; }
   // an empty-state line fades out in place first, so nothing jumps when the cards come in
   const emOut = !em.hidden; if (emOut) em.classList.add('em-out');
   grid.classList.add('is-swapping'); clearTimeout(grid._o);
-  grid._o = setTimeout(() => { em.classList.remove('em-out'); grid.innerHTML = html; show(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, had || emOut ? 220 : 0);
+  grid._o = setTimeout(() => { em.classList.remove('em-out'); pfFill(grid, list, mine); show(); requestAnimationFrame(() => requestAnimationFrame(() => grid.classList.remove('is-swapping'))); }, had || emOut ? 220 : 0);
 }
 let pfWho = null, pfOwn = true;
 let pfFileFor = null;
@@ -2107,7 +2254,8 @@ $('#profile').addEventListener('click', async (e) => {
   }
   const fo = e.target.closest('[data-pf-follow]'); if (fo) { const h = fo.dataset.pfFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); click('ok'); drawProfile(h); return; }
   const lk = e.target.closest('[data-pf-like]'); if (lk) { const id = lk.dataset.pfLike, i = pf.liked.indexOf(id); if (i < 0) pf.liked.push(id); else pf.liked.splice(i, 1); save(); const p = findPost(id); lk.setAttribute('aria-pressed', String(i < 0)); lk.querySelector('em').textContent = p.likes + (i < 0 ? 1 : 0); if (i < 0) { likeBurst(lk); likeSound(); } return; }
-  const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); pfCounts(); if (pfTab === 'saved' && !location.hash.split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
+  const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); pfCounts();
+    if (i < 0 && !(pfTab === 'saved' && !location.hash.split('/')[2])) toast('Saved to your Saved designs.', { ok: true, goLabel: 'Open Saved', go: () => { pfTab = 'saved'; const at = () => $(`[data-pf-grid] [data-pf-use="${id}"]`)?.closest('.pf-post'); if (/^#\/profile\/?$/.test(location.hash)) { drawProfile(); setTimeout(() => goTo('/profile', at), fxOn() ? 320 : 0); } else goTo('/profile', at); } }); if (pfTab === 'saved' && !location.hash.split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
   const sh = e.target.closest('[data-pf-share]'); if (sh) { copyLink(`#/profile/${myHandle()}`); return; }
   if (e.target.closest('[data-pf-sharep]')) { const h = location.hash.split('/')[2] || myHandle(); openShare(`#/profile/${h}`, h); return; }
   const un = e.target.closest('[data-pf-unpub]'); if (un) { if (await ask('Remove from your profile?', 'The post stays in its project. Only the published copy goes away.')) { pf.published = pf.published.filter((p) => p.id !== un.dataset.pfUnpub); save(); drawProfile(); } return; }
@@ -2176,6 +2324,8 @@ const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 
 // The line about you: the pencil turns into a check (save) and a cross (discard); the text becomes a field of the same size.
 // The field keeps its focused look until one of them is pressed: clicking elsewhere does not close it. Ctrl+Enter saves, Escape discards.
 const BIO_EASE = 'cubic-bezier(.22,1,.36,1)';
+// pictures never get picked up and dragged around like files (cover, avatar, posts)
+document.addEventListener('dragstart', (e) => { const t = e.target; if (t.tagName === 'IMG' || t.closest?.('.pf-cover, [data-pf-avatar], .pf-head, .ad')) e.preventDefault(); });
 function editBio() {
   const bio = $('[data-pf-bio]'), t = $('[data-pf-bio-t]'), btn = $('[data-pf-bio-edit]'); if (!t || bio.classList.contains('bio-on')) return;
   const h = t.getBoundingClientRect().height;
@@ -2224,12 +2374,21 @@ async function endBio(keep) {
     ].filter(Boolean);
     await Promise.all(anims.map((a) => a.finished));
   }
+  // the box eases from the field's size (and the room the counter used) to the plain line's size, so nothing below jumps
+  const cs0 = getComputedStyle(bio), h0 = bio.offsetHeight, m0 = parseFloat(cs0.marginBottom) || 0;
+  bio.style.transition = 'none';
   bio.classList.remove('bio-on');
   prof().bio = v;
   if (keep && v !== before) { save(); click('ok'); bubble('Your changes were saved.'); }
   drawProfile();
-  const nb = $('[data-pf-bio-edit]');
-  if (!calm && nb) nb.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1.3,.36,1)' });
+  const nb = $('[data-pf-bio-edit]'), nt = $('[data-pf-bio-t]');
+  if (!calm) {
+    const h1 = bio.offsetHeight, m1 = parseFloat(getComputedStyle(bio).marginBottom) || 0;
+    if (h0 !== h1 || m0 !== m1) bio.animate([{ height: h0 + 'px', marginBottom: m0 + 'px', overflow: 'visible' }, { height: h1 + 'px', marginBottom: m1 + 'px', overflow: 'visible' }], { duration: 340, easing: BIO_EASE });
+    nt?.animate([{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 300, easing: BIO_EASE });
+    nb?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 80, fill: 'backwards', easing: 'cubic-bezier(.22,1.3,.36,1)' });
+  }
+  requestAnimationFrame(() => { bio.style.transition = ''; });
   bioBusy = false;
 }
 document.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-pf-bio-edit].is-check, [data-pf-bio-x]')) e.preventDefault(); }); // keep focus in the field
@@ -2320,10 +2479,10 @@ function openPublish() {
   d.onclick = (e) => {
     if (e.target === d || e.target.closest('[data-pp-close]')) return end();
     const b = e.target.closest("[data-ppick]"); if (!b) return; const [pid, id] = b.dataset.ppick.split(':'), p = projectOf(pid)?.posts.find((x) => x.id === id);
-    if (p && publishSnap(p)) { end(); click('ok'); pfTab = 'published'; drawProfile(); toast('Published. It is on your profile now.'); }
+    if (p && publishSnap(p)) { end(); click('ok'); pfTab = 'published'; drawProfile(); toast('Published. It is on your profile now.', { ok: true, go: '/profile', at: '[data-pf-grid] .pf-post', goLabel: 'See it' }); }
   };
 }
-document.addEventListener('click', (e) => { if (!e.target.closest('[data-publish]')) return; xopen(false); if (publishSnap(snapshot())) { click('ok'); toast('Published to your profile.'); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('[data-publish]')) return; xopen(false); if (publishSnap(snapshot())) { click('ok'); toast('Published to your profile.', { ok: true, go: () => { pfTab = 'published'; goTo('/profile', '[data-pf-grid] .pf-post'); }, goLabel: 'See it' }); } });
 
 /* photo selection lives in the Photo tab: one button per different picture in the template */
 function drawPhotoSel() {

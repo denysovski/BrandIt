@@ -2149,3 +2149,6 @@ img { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .cat-more .cm-t { transition: none; } }
 /* phones: menus are shorter and scroll inside */
 @media (max-width: 720px) { .dd-list { max-height: min(280px, 44vh); overscroll-behavior: contain; } .lib-sheet .dd-list { max-height: min(250px, 40vh); } }
+/* Delete my account: one line, clearly readable */
+.opt-danger .btn--danger-line { flex: none; width: auto; min-width: max-content; padding: 0 18px; white-space: nowrap; color: #ff5a3c !important; opacity: 1; }
+@media (hover: hover) { .opt-danger .btn--danger-line:hover { color: #fff !important; } }

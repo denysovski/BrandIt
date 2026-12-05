@@ -21,7 +21,7 @@
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<link rel="stylesheet" href="studio.css?v=105">
+<link rel="stylesheet" href="studio.css?v=106">
 <script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -405,7 +405,7 @@
   <div class="opt col"><div><b>Backup</b><span>Download everything in this account as one file, just in case.</span></div>
     <div class="row2"><button type="button" class="btn" data-backup>Download backup</button><label class="btn btn--line file-btn">Restore from file<input type="file" accept=".json,application/json" data-restore hidden></label></div><p class="hint" data-backup-note></p></div>
   <div class="opt"><div><b>Account</b><span>Signed in on this browser only</span></div><button type="button" class="btn btn--line" data-signout>Sign out</button></div>
-  <div class="opt opt-danger"><div><b>Delete account</b><span>Removes this account and everything in it from this browser</span></div><button type="button" class="btn btn--danger-line" data-del-open>Delete my account</button></div>
+  <div class="opt opt-danger"><div><b>Delete account</b><span>Erases all your data here</span></div><button type="button" class="btn btn--danger-line" data-del-open>Delete my account</button></div>
 </section>
 <div class="confirm del-acc" data-del hidden role="alertdialog" aria-modal="true" aria-labelledby="del-t" aria-describedby="del-d"><form class="confirm-card" data-del-form novalidate autocomplete="off">
   <p id="del-t" class="h3">Delete your account?</p>

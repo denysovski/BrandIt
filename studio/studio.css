@@ -2169,3 +2169,23 @@ img { -webkit-user-drag: none; }
   .pkv-tr { gap: 10px; }
   .pkv-rail::after { right: -16px; width: 70px; }
 }
+
+/* desktop editor: the window is the frame; only the left and right sidebars scroll */
+@media (min-width: 1101px) {
+  html.ed-lock, html.ed-lock body { overflow: hidden !important; height: 100%; overscroll-behavior: none; }
+  html.ed-lock #editor:not([hidden]) { height: calc(100dvh - var(--toph, 76px)); display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0 !important; margin-bottom: 0 !important; min-height: 0; }
+  html.ed-lock #editor .editor { flex: 1 1 auto; height: auto !important; min-height: 0; }
+  html.ed-lock footer, html.ed-lock .foot { display: none; }
+}
+
+/* desktop editor sidebars: the scrollbar is always there, not only on hover */
+@media (min-width: 1101px) {
+  #editor .panel, #editor .variants { scrollbar-width: thin !important; scrollbar-color: color-mix(in srgb, var(--ink) 32%, transparent) color-mix(in srgb, var(--ink) 6%, transparent) !important; overflow-y: scroll !important; }
+}
+/* phones: open menus are the top layer and half the window tall at most, scrolling inside */
+.dd.open { z-index: 120; }
+@media (max-width: 720px) {
+  #editor .panel .dd.open, #editor .dd.open { position: relative; z-index: 120; }
+  #editor .panel *:has(> .dd.open), #editor .panel:has(.dd.open) { z-index: 120; }
+  #editor .dd-list { max-height: min(50vh, 340px); overflow-y: auto; overscroll-behavior: contain; }
+}

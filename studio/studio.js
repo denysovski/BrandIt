@@ -229,7 +229,8 @@ function fitPop(el) {
   const dock = $('.dock:not([hidden])'), dr = dock && dock.offsetParent !== null ? dock.getBoundingClientRect() : null;
   let r = el.getBoundingClientRect();
   const overDock = dr && dr.height && r.right > dr.left && r.left < dr.right;
-  const lo = Math.min(innerHeight, overDock ? dr.top : innerHeight) - 8, hi = 8;
+  const topBar = $('.top:not(.bi-ad *)'), tb = topBar && !topBar.classList.contains('top-hide') ? topBar.getBoundingClientRect().bottom : 0;
+  const lo = Math.min(innerHeight, overDock ? dr.top : innerHeight) - 8, hi = Math.max(8, tb > 0 && tb < innerHeight / 3 ? tb + 6 : 8);
   const full = Math.max(el.scrollHeight, r.height);
   if (r.bottom > lo || r.top < hi) {
     const host = el.offsetParent?.getBoundingClientRect(), below = lo - r.top, above = host ? host.top - 6 - hi : 0;
@@ -296,6 +297,9 @@ function show(keepScroll) {
   screens.forEach((n) => { $('#' + n).hidden = n !== s; });
   $$('[data-screen]').forEach((a) => (a.dataset.screen === (s === 'mypacks' ? 'sets' : s) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   lastScreen = s;
+  // the desktop editor fills the window: the page itself never scrolls there, only the two sidebars do
+  const lock = s === 'editor' && matchMedia('(min-width: 1101px)').matches;
+  if (lock !== document.documentElement.classList.contains('ed-lock')) { document.documentElement.classList.toggle('ed-lock', lock); if (lock) { scrollTo(0, 0); try { lenis?.scrollTo(0, { immediate: true, force: true }); lenis?.stop(); } catch {} } else { try { lenis?.start(); } catch {} } }
   const mem = navBack ? scrollMem[navKey(location.hash)] : null; navBack = false; libNeed = mem?.lib || 0;
   ({ library: drawLibrary, editor: drawEditor, sets: () => drawSets(false, arg), projects: drawProjects, brands: drawBrands, guide: () => {}, profile: () => drawProfile(arg), mypacks: () => drawMyPacks(arg) })[s]();
   libNeed = 0;
@@ -2236,7 +2240,8 @@ function pfFill(grid, list, mine, need = 0) {
   io.observe(sent); grid._io = io;
 }
 // a new column count (window resized) rebuilds the columns with the posts already shown
-addEventListener('resize', () => { clearTimeout(pfFill._r); pfFill._r = setTimeout(() => { const g = $('[data-pf-grid]'); if (!g || !g._list || !g.offsetParent || +g.dataset.cols === pfCols(g)) return; pfFill(g, g._list, g._mine, g.querySelectorAll('.pf-post').length); }, 150); });
+addEventListener('resize', () => {
+  { const lock = lastScreen === 'editor' && matchMedia('(min-width: 1101px)').matches; if (lock !== document.documentElement.classList.contains('ed-lock')) { document.documentElement.classList.toggle('ed-lock', lock); try { lock ? lenis?.stop() : lenis?.start(); } catch {} } } clearTimeout(pfFill._r); pfFill._r = setTimeout(() => { const g = $('[data-pf-grid]'); if (!g || !g._list || !g.offsetParent || +g.dataset.cols === pfCols(g)) return; pfFill(g, g._list, g._mine, g.querySelectorAll('.pf-post').length); }, 150); });
 function drawProfile(handle) {
   const pf = prof(), mineH = myHandle(), other = handle && handle !== mineH ? community.find((u) => u.handle === handle) : null;
   const me = { name: state.name || user, handle: mineH, bio: pf.bio, colors: ['#e8401c', '#720004'], avatar: pf.avatar };

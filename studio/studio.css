@@ -2205,7 +2205,7 @@ img { -webkit-user-drag: none; }
   html.dock-open .dock-tog .dt-a { transform: translateY(4px) rotate(45deg); }
   html.dock-open .dock-tog .dt-b { opacity: 0; transform: scaleX(.2); }
   html.dock-open .dock-tog .dt-c { transform: translateY(-4px) rotate(-45deg); }
-  html.ed-mob .dock { right: 70px !important; left: 10px !important; width: auto !important; transform-origin: 100% 50%; transition: opacity .28s var(--ease), transform .38s var(--ease), filter .3s; }
+  html.ed-mob .dock { right: 70px !important; left: auto !important; width: max-content !important; max-width: calc(100vw - 86px) !important; translate: none !important; overflow-x: auto; scrollbar-width: none; bottom: calc(14px + env(safe-area-inset-bottom)) !important; transform-origin: 100% 50%; transition: opacity .28s var(--ease), transform .38s var(--ease), filter .3s; }
   html.ed-mob:not(.dock-open) .dock { opacity: 0; transform: translateX(24px) scale(.6); filter: blur(4px); pointer-events: none; }
   html.ed-mob.dock-open .dock { opacity: 1; transform: none; filter: none; }
   html.ed-mob .dock a { padding-left: 10px; padding-right: 10px; }
@@ -2215,3 +2215,7 @@ img { -webkit-user-drag: none; }
 .dd-btn { border-color: transparent !important; box-shadow: inset 0 0 0 1px var(--line); background-clip: padding-box; }
 @media (hover: hover) { .dd-btn:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); } }
 .dd.open .dd-btn { box-shadow: inset 0 0 0 1.25px var(--ink), 0 0 0 3px color-mix(in srgb, var(--ink) 8%, transparent) !important; }
+/* phone editor tools: room at both ends so the first and last buttons are never cut */
+@media (max-width: 720px) { #editor .canvas .cv-tools { padding: 2px 4px 3px !important; margin-left: -4px !important; margin-right: -4px !important; scroll-padding-inline: 4px; } }
+/* menus keep the wheel to themselves */
+.dd-list, .xlist, [role="menu"] { overscroll-behavior: contain; }

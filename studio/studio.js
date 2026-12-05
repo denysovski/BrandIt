@@ -217,6 +217,12 @@ function dd(key, items, value, onChange) {
     else if (e.key === 'Escape' || e.key === 'Tab') { open(false); btn.focus(); }
   };
 }
+// while the pointer is over an open menu, the wheel only ever scrolls that menu: at its top or bottom the page (and Lenis) stays still
+addEventListener('wheel', (e) => {
+  const m = e.target.closest?.('.dd-list, .xlist, [role="menu"]'); if (!m || m.hidden) return;
+  const up = e.deltaY < 0, can = m.scrollHeight > m.clientHeight + 1 && (up ? m.scrollTop > 0 : m.scrollTop + m.clientHeight < m.scrollHeight - 1);
+  e.stopPropagation(); if (!can) e.preventDefault();
+}, { passive: false, capture: true });
 /* ---------------- menus never open outside the window ----------------
    Every drop-down and pop-up menu is measured when it opens: if it would run past the bottom of the window (or under the dock),
    it opens upwards when there is more room above, otherwise it gets a shorter scrolling list; it is also kept inside the left and right edges. */
@@ -3003,3 +3009,6 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => { const i = e.target.closest?.('[data-lsize]'); if (!i) return; const v = Math.max(200, Math.min(4000, Math.round(+i.value) || state.custom[i.dataset.lsize])); i.value = v; state.custom[i.dataset.lsize] = v; save(); drawLibrary(true); });
 { const setTopH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--top-h', t.offsetHeight + 'px'); }; setTopH(); addEventListener('resize', setTopH); }
+
+// ?audit only: hands the renderer to the readability check that builds photos/safe.json (never used by the studio itself)
+if (/[?&]audit\b/.test(location.search)) window.__bi = { templates, shuf, palettes, getTemplate, ad: (...a) => ad(...a), fitAd: (e) => fitAd(e), usesPhoto: (t) => usesPhoto(t), lum: (c) => lum(c), pools: () => ({ pool, minePool, sportPool, ownPool }) };

@@ -2186,7 +2186,7 @@ img { -webkit-user-drag: none; }
 .dd.open { z-index: 120; }
 @media (max-width: 720px) {
   #editor .panel .dd.open, #editor .dd.open { position: relative; z-index: 120; }
-  #editor .panel *:has(> .dd.open), #editor .panel:has(.dd.open) { z-index: 120; }
+  #editor .panel *:has(> .dd.open) { position: relative; z-index: 120; }
   #editor .dd-list { max-height: min(50vh, 340px); overflow-y: auto; overscroll-behavior: contain; }
 }
 
@@ -2219,3 +2219,10 @@ img { -webkit-user-drag: none; }
 @media (max-width: 720px) { #editor .canvas .cv-tools { padding: 2px 4px 3px !important; margin-left: -4px !important; margin-right: -4px !important; scroll-padding-inline: 4px; } }
 /* menus keep the wheel to themselves */
 .dd-list, .xlist, [role="menu"] { overscroll-behavior: contain; }
+/* canvas tools: icon-only rulers and guides, "Reset" spelled out, history beside zoom in */
+.cv-tools .tb.tb-reset { width: auto; padding: 0 12px 0 10px; gap: 6px; }
+@media (max-width: 720px) { #editor .cv-tools .tb.tb-reset span { display: none; } }
+/* pop-ups (colour picker, menus, dialogs, notices) are their own layer, so no panel scrollbar is ever painted over them */
+.cp:not(.bi-ad *), .dd-list, .xlist, .confirm, .toast, .lib-sheet { will-change: transform, opacity; isolation: isolate; }
+@media (max-width: 720px) { .dd-list { top: calc(100% + 6px) !important; bottom: auto !important; } }
+@media (max-width: 720px) { .dd-list { min-width: min(240px, calc(100vw - 16px)) !important; } }

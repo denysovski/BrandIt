@@ -367,6 +367,17 @@ function drawTop() {
 /* ---------------- screens ---------------- */
 const screens = ['library', 'editor', 'sets', 'projects', 'brands', 'guide', 'profile', 'mypacks'];
 let lastScreen = '';
+// first time a phone opens the editor: say once that the screens menu moved behind the round button
+function dockTip() {
+  if (!state || state.seenDockTip || lastScreen !== 'editor' || !matchMedia('(max-width: 720px)').matches || $('.dock-tip')) return;
+  const el = document.createElement('div'); el.className = 'dock-tip'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'The menu has moved');
+  el.innerHTML = `<b>The menu has moved</b><p>To give the editor the whole screen, Library, Packs, Projects and Brands now sit behind the <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg> button in the corner. Tap it any time to open them.</p><button type="button" class="btn">Got it</button>`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  $('[data-dock-tog]')?.classList.add('pulse');
+  const done = () => { state.seenDockTip = true; save(); el.classList.remove('on'); $('[data-dock-tog]')?.classList.remove('pulse'); setTimeout(() => el.remove(), 350); };
+  el.querySelector('button').onclick = done;
+  $('[data-dock-tog]')?.addEventListener('click', done, { once: true });
+}
 function dockOpen(on) {
   const d = document.documentElement, b = $('[data-dock-tog]'); if (!b) return;
   d.classList.toggle('dock-open', on); b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-label', on ? 'Hide screens menu' : 'Show screens menu');
@@ -388,6 +399,7 @@ function show(keepScroll) {
   lastScreen = s;
   // phone editor: the screens menu folds into a small round button, so a tap on the canvas never lands on Library or Packs
   document.documentElement.classList.toggle('ed-mob', s === 'editor'); dockOpen(false);
+  if (s === 'editor') setTimeout(dockTip, 700); else $('.dock-tip')?.remove();
   // the desktop editor fills the window: the page itself never scrolls there, only the two sidebars do
   const lock = s === 'editor' && matchMedia('(min-width: 1101px)').matches;
   if (lock !== document.documentElement.classList.contains('ed-lock')) { document.documentElement.classList.toggle('ed-lock', lock); if (lock) { scrollTo(0, 0); try { lenis?.scrollTo(0, { immediate: true, force: true }); lenis?.stop(); } catch {} } else { try { lenis?.start(); } catch {} } }

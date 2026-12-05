@@ -16,12 +16,14 @@ if (document.querySelector('.top')) new ResizeObserver(topH).observe(document.qu
 document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-form], [data-kit], [data-pfs-form]')) e.preventDefault(); }, true);
 /* Smooth wheel scrolling for the whole page (Lenis). Only for a mouse or trackpad: touch keeps the phone's own scrolling,
    and "reduce motion" keeps the browser's. Inner scroll areas (lists, menus, panels, the canvas) scroll on their own. */
-const LENIS_SKIP = '.pkv-track, .dd-list, [data-layers], .lib-sheet, .lf-body, .confirm, .mnote, .ed-pop, .xlist, textarea, select, .panel, .variants, .cv-scroll, [data-crop-frame], .hist-list, .pfs, .sheet, [data-lenis-prevent]';
+const LENIS_SKIP = '.dd-list, [data-layers], .lib-sheet, .lf-body, .confirm, .mnote, .ed-pop, .xlist, textarea, select, .panel, .variants, .cv-scroll, [data-crop-frame], .hist-list, .pfs, .sheet, [data-lenis-prevent]';
 let lenis = null;
 try {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && matchMedia('(hover: hover) and (pointer: fine)').matches) {
     lenis = new Lenis({ autoRaf: true, lerp: 0.11, wheelMultiplier: 1, smoothWheel: true, syncTouch: false, anchors: false, allowNestedScroll: true, autoToggle: true, stopInertiaOnNavigate: true,
-      prevent: (node) => !!node?.closest?.(LENIS_SKIP) });
+      prevent: (node) => !!node?.closest?.(LENIS_SKIP),
+      // over a sideways slider (a pack's posts) an up/down wheel still scrolls the page smoothly; only a sideways swipe moves the slider
+      virtualScroll: ({ event, deltaX, deltaY }) => !(event?.target?.closest?.('.pkv-track') && Math.abs(deltaX) > Math.abs(deltaY)) });
   }
 } catch { lenis = null; }
 // every scroll the app makes itself goes through here, so Lenis and the page never pull in two directions
@@ -1238,8 +1240,8 @@ function drawPackView(pk, saved) {
   const posts = saved ? saved.posts : pk.ids.map((id) => ({ id, tpl: id }));
   const has = !saved && savedOf(pk);
   view.innerHTML = `<a class="pkv-back" href="${saved ? '#/mypacks' : '#/sets'}" data-pkv-back aria-label="Back to ${saved ? 'My packs' : 'all packs'}" title="Back to ${saved ? 'My packs' : 'all packs'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
-    <div class="pkv-head"><div class="pkv-t"><p class="pkv-pills"><span>${posts.length} templates</span>${pk.tag ? `<span>${esc(pk.tag)}</span>` : ''}<span${saved ? '' : ` class="${pk.price ? 'is-price' : 'is-free'}"`}>${saved ? 'Saved pack' : priceTxt(pk)}</span></p><h1>${esc(saved ? saved.name : pk.name)}</h1><p class="pkv-about">${esc(pk.about)}</p></div>
-      <div class="pkv-act">${saved ? `<p class="pkv-note">Open a post to edit it. Every change saves into this pack.</p><button type="button" class="btn btn--line" data-mp-delete>Delete pack</button>` : `<div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div>${has ? `<a class="btn" href="#/mypacks/${has.id}">Open in My packs</a>` : `<button type="button" class="btn pkv-save" data-pk-save>Save pack <span>${priceTxt(pk)}</span></button>`}`}</div></div>
+    <div class="pkv-head"><div class="pkv-t"><h1>${esc(saved ? saved.name : pk.name)}</h1><p class="pkv-pills"><span>${posts.length} templates</span>${pk.tag ? `<span>${esc(pk.tag)}</span>` : ''}<span${saved ? '' : ` class="${pk.price ? 'is-price' : 'is-free'}"`}>${saved ? 'Saved pack' : priceTxt(pk)}</span></p><p class="pkv-about">${esc(pk.about)}</p></div>
+      <div class="pkv-act">${saved ? `<button type="button" class="btn btn--line" data-mp-delete>Delete pack</button>` : `<div class="dd" data-dd="set-pal" data-label="Colours"></div><div class="dd" data-dd="set-format" data-label="Format"></div>${has ? `<a class="btn" href="#/mypacks/${has.id}">Open in My packs</a>` : `<button type="button" class="btn pkv-save" data-pk-save>Save pack <span>${priceTxt(pk)}</span></button>`}`}</div></div>
     <div class="pkv-rail"><button type="button" class="pkv-arr prev" data-pk-step="-1" aria-label="Previous posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <ol class="pkv-track" data-pk-track tabindex="0" aria-label="Posts in this pack">${posts.map((p, i) => `<li class="pkv-slide" style="--i:${i}"><button type="button" class="card" ${saved ? `data-mp-open="${p.id}"` : `data-pack-open="${p.tpl}"`}>${saved ? postAd(p) : lazyImg(ad(p.tpl, { format: state.setFormat, ...look }))}<span class="name"><b>${i + 1}. ${esc(getTemplate(p.tpl)?.name || '')}</b><span>${saved ? 'Edit' : 'Open'}</span></span></button></li>`).join('')}</ol>
       <button type="button" class="pkv-arr next" data-pk-step="1" aria-label="Next posts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>

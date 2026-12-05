@@ -2111,3 +2111,10 @@ img { -webkit-user-drag: none; }
 .mp-empty .mp-all { justify-self: start; }
 @media (max-width: 900px) { .mp-empty .pk-grid.mp-offer { grid-template-columns: minmax(0, 1fr); } }
 .mp-empty .mp-all { text-decoration: none; }
+/* pack view: the title first, the pills under it; the back arrow stays still on hover */
+.pkv-t h1 { margin-top: 0; }
+.pkv-t .pkv-pills { margin: 4px 0 12px; }
+@media (hover: hover) { .pkv-back:hover svg { transform: none; } }
+/* pack posts: the Open / Edit label becomes an orange pill while the post is hovered */
+.pkv-slide .card .name > span { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; margin: -4px 0 0; border-radius: 99px; transition: background-color .3s var(--ease), color .3s var(--ease); }
+@media (hover: hover) { .pkv-slide .card:hover .name > span, .pkv-slide .card:focus-visible .name > span { background: var(--accent); color: #fff; } }

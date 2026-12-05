@@ -2118,3 +2118,9 @@ img { -webkit-user-drag: none; }
 /* pack posts: the Open / Edit label becomes an orange pill while the post is hovered */
 .pkv-slide .card .name > span { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; margin: -4px 0 0; border-radius: 99px; transition: background-color .3s var(--ease), color .3s var(--ease); }
 @media (hover: hover) { .pkv-slide .card:hover .name > span, .pkv-slide .card:focus-visible .name > span { background: var(--accent); color: #fff; } }
+/* Packs: All / Free / Paid */
+.pk-filter { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 var(--pad, 28px) 26px; }
+.pk-filter[hidden] { display: none; }
+.pk-grid > li { transition: opacity .3s ease, transform .45s var(--ease); }
+.pk-grid.is-swapping > li { opacity: 0; transform: translateY(14px); }
+@media (max-width: 720px) { .pk-filter { padding: 0 16px 20px; } }

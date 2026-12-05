@@ -1224,12 +1224,25 @@ function progressive(grid, list, cardFn, skFn, { rowsFirst = 2, rowsStep = 2, ta
   io.observe(grid.querySelector(':scope > .lib-sentinel')); progIO.set(grid, io);
 }
 const pkSk = (i) => `<li class="sk pk-skl" style="--i:${i % 12}" aria-hidden="true"><span class="pk-sk-deck"><i></i><i></i><i></i></span><i class="sk-l"></i><i class="sk-l sk-l2"></i></li>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pkf]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  state.packFilter = b.dataset.pkf; save(); click('tap');
+  const g = $('[data-pk-grid]');
+  if (!fxOn()) return drawSets(false, null);
+  $$('[data-pkf]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  g.classList.add('is-swapping'); setTimeout(() => { drawSets(false, null); requestAnimationFrame(() => requestAnimationFrame(() => g.classList.remove('is-swapping'))); }, 220);
+});
 function drawSets(_animate, arg) {
   const grid = $('[data-pk-grid]'), view = $('[data-pk-view]'), intro = $('#sets .intro');
   const pk = arg && packBySlug(arg);
-  intro.hidden = !!pk; grid.hidden = !!pk; view.hidden = !pk;
+  intro.hidden = !!pk; grid.hidden = !!pk; view.hidden = !pk; $('[data-pk-filter]').hidden = !!pk;
   if (!pk) {
-    if (grid.dataset.drawn !== String(state.setPal)) { progressive(grid, [...PACKS.filter((p) => p.price), ...PACKS.filter((p) => !p.price)], (p, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}>${packCard(p, { href: '#/sets/' + p.slug })}</li>`, pkSk, { rowsFirst: 3, rowsStep: 2 }); grid.dataset.drawn = String(state.setPal); }
+    // All, Free or Paid: the same chips as the Library's style filter
+    const pf = state.packFilter || 'All', fl = $('[data-pk-filter]');
+    fl.hidden = false;
+    fl.innerHTML = [['All', PACKS.length], ['Free', PACKS.filter((p) => !p.price).length], ['Paid', PACKS.filter((p) => p.price).length]].map(([k, n]) => `<button type="button" class="chip" data-pkf="${k}" aria-pressed="${k === pf}">${k}<span>${n}</span></button>`).join('');
+    const want = (p) => pf === 'All' || (pf === 'Free' ? !p.price : !!p.price);
+    if (grid.dataset.drawn !== String(state.setPal) + pf) { progressive(grid, [...PACKS.filter((p) => p.price), ...PACKS.filter((p) => !p.price)].filter(want), (p, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}>${packCard(p, { href: '#/sets/' + p.slug })}</li>`, pkSk, { rowsFirst: 3, rowsStep: 2 }); grid.dataset.drawn = String(state.setPal) + pf; }
     return;
   }
   state.set = pk.name; drawPackView(pk, null);

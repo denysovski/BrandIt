@@ -206,7 +206,7 @@ body { background: var(--bg); transition: background .4s; }
 .sheet { position: fixed; z-index: 100; right: 16px; top: 16px; bottom: 16px; width: min(440px, calc(100% - 32px)); overflow: auto; display: grid; align-content: start; gap: 14px; padding: 24px; border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: 0 40px 80px -30px rgba(0,0,0,.5); transform: translateX(110%); transition: transform .45s var(--sheet); }
 .sheet.open { transform: none; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
-.x:not(.bi-ad *) { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--soft); font-size: 22px; cursor: pointer; }
+.x:not(.bi-ad *):not(.ruler) { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--soft); font-size: 22px; cursor: pointer; }
 .opt { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; border-top: 1px solid var(--line); }
 .opt.col { flex-direction: column; align-items: stretch; }
 .opt b { display: block; font-size: 15px; font-weight: 500; } .opt span { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); line-height: 1.4; }

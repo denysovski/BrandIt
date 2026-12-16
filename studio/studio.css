@@ -2258,3 +2258,12 @@ html.ed-mob .dock-tog.pulse { animation: dock-pulse 1.6s var(--ease) 3; }
 .auth-card .auth-field:has(input[aria-invalid="true"])::before { background: #d9472b; animation: none; opacity: 1; }
 @keyframes ring-spin { to { --ring: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .auth-field:focus-within::before { animation: none; } }
+/* sign in errors: white text on a soft red chip, readable over the moving cards */
+.auth-card .err-wrap > .err { color: #fff; font-weight: 500; }
+.auth-card .err-wrap.on > .err { display: flex; gap: 9px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgb(217 71 43 / .22); box-shadow: inset 0 0 0 1px rgb(255 120 92 / .45); }
+.auth-card .err-wrap.on > .err::before { content: ''; flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: #ff7a5c; box-shadow: 0 0 10px #ff7a5c; }
+/* sign in background: the loop starts one copy in and moves by exactly one measured copy */
+.am-track { animation-name: am-run2; }
+@keyframes am-run2 { from { transform: translate3d(0, calc(-2 * var(--copy, 0px)), 0); } to { transform: translate3d(0, calc(-3 * var(--copy, 0px)), 0); } }
+/* profile line editor: a little more room between the field and the save and discard buttons */
+@media (min-width: 601px) { :root .pf-bio.bio-on .pf-bio-in { margin-right: 5px; } :root .pf-bio.bio-on .pf-bio-x { margin-left: 5px; } }

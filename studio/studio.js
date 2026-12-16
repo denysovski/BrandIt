@@ -1702,13 +1702,22 @@ const rnd = (a) => (a && a.length ? a[Math.floor(Math.random() * a.length)] : un
 function drawOrbit() {
   const o = $('[data-orbit]'); if (!o || o.childElementCount) return;
   const pick = templates.filter((t) => t.photo !== false).map((t) => t.id).sort(() => Math.random() - .5);
-  const cols = innerWidth < 720 ? 3 : 5, per = 5;
+  const cols = innerWidth < 720 ? 3 : 5, per = 6;
   builtinPool().then((ph) => {
+    // six identical copies per column; the loop moves by exactly one copy measured in pixels, so the seam is never seen
     o.innerHTML = Array.from({ length: cols }, (_, c) => {
       const cards = pick.slice(c * per, c * per + per).map((id) => `<div class="am-card">${thumb(id, rnd(ph))}</div>`).join('');
-      return `<div class="am-col" style="--d:${44 + c * 7}s;--dir:${c % 2 ? 'reverse' : 'normal'}"><div class="am-track">${cards}${cards}</div></div>`;
+      return `<div class="am-col" style="--d:${44 + c * 7}s;--dir:${c % 2 ? 'reverse' : 'normal'}"><div class="am-track">${cards.repeat(6)}</div></div>`;
     }).join('');
-    requestAnimationFrame(() => o.classList.add('in'));
+    const measure = () => $$('.am-track', o).forEach((t) => {
+      const k = t.children, a = k[0], b = k[per];
+      if (a && b) t.style.setProperty('--copy', `${b.offsetTop - a.offsetTop}px`);
+    });
+    const imgs = $$('img', o);
+    Promise.race([Promise.all(imgs.map((i) => (i.complete ? null : i.decode().catch(() => {})))), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+      measure();
+      requestAnimationFrame(() => o.classList.add('in'));
+    });
   });
 }
 function playLoader(done) {
@@ -3018,7 +3027,8 @@ addEventListener('keydown', (e) => { if (e.key === 'Alt') { altArmed = location.
 addEventListener('keyup', (e) => { if (e.key === 'Alt' && altArmed) { e.preventDefault(); altArmed = false; } });
 
 /* Share profile: the link with a Copy button, and real share links for the networks that have them.
-   Instagram, YouTube and Dribbble have no web share link, so their button copies the link and opens the site. */
+   Instagram, YouTube and Dribbble have no web share link, so their button copies the message with the link and opens the site.
+   Facebook ignores prefilled text, so its button also copies the message to paste into the post. */
 const SHARE_IC = {
   facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8.5h2.5V5H14a3.5 3.5 0 0 0-3.5 3.5V11H8v3.5h2.5V21H14v-6.5h2.5L17 11h-3V9a.5.5 0 0 1 .5-.5Z"/></svg>',
   whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7Z"/><path d="M9 8.5c0 3.3 3.2 6.5 6.5 6.5l1-1.6-2-1-1 .9a5 5 0 0 1-2.3-2.3l.9-1-1-2Z"/></svg>',
@@ -3033,18 +3043,25 @@ const SHARE_IC = {
 function openShare(hash, handle) {
   const d = $('[data-pshare]'); if (!d) return copyLink(hash);
   const url = location.href.split('#')[0] + hash, u = encodeURIComponent(url), t = encodeURIComponent(`@${handle} on BrandIt Studio`);
+  // a ready message goes with every share, so the post is written before it opens
+  const mine = handle === myHandle();
+  const msg = mine
+    ? 'Hi everyone! I have a new project out and I would love for you to take a look. I made it in BrandIt Studio and I am sharing it here.'
+    : `Hi everyone! I came across @${handle} on BrandIt Studio and their work is worth a look. Sharing it here.`;
+  const m = encodeURIComponent(msg), mu = encodeURIComponent(`${msg}\n\n${url}`);
+  const subj = encodeURIComponent(mine ? 'Take a look at my new project' : `Take a look at @${handle} on BrandIt Studio`);
   const nets = [
-    ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${u}`],
-    ['x', 'X', `https://x.com/intent/post?url=${u}&text=${t}`],
-    ['linkedin', 'LinkedIn', `https://www.linkedin.com/sharing/share-offsite/?url=${u}`],
-    ['whatsapp', 'WhatsApp', `https://wa.me/?text=${t}%20${u}`],
-    ['telegram', 'Telegram', `https://t.me/share/url?url=${u}&text=${t}`],
-    ['reddit', 'Reddit', `https://www.reddit.com/submit?url=${u}&title=${t}`],
-    ['pinterest', 'Pinterest', `https://pinterest.com/pin/create/button/?url=${u}&description=${t}`],
+    ['facebook', 'Facebook', `https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${m}`, true],
+    ['x', 'X', `https://x.com/intent/post?url=${u}&text=${m}`],
+    ['linkedin', 'LinkedIn', `https://www.linkedin.com/feed/?shareActive=true&text=${mu}`],
+    ['whatsapp', 'WhatsApp', `https://wa.me/?text=${mu}`],
+    ['telegram', 'Telegram', `https://t.me/share/url?url=${u}&text=${m}`],
+    ['reddit', 'Reddit', `https://www.reddit.com/submit?url=${u}&title=${encodeURIComponent(mine ? 'I have a new project out, made in BrandIt Studio' : `@${handle} on BrandIt Studio is worth a look`)}`],
+    ['pinterest', 'Pinterest', `https://pinterest.com/pin/create/button/?url=${u}&description=${m}`],
     ['instagram', 'Instagram', 'https://www.instagram.com/', true],
     ['youtube', 'YouTube', 'https://studio.youtube.com/', true],
     ['dribbble', 'Dribbble', 'https://dribbble.com/', true],
-    ['email', 'Email', `mailto:?subject=${t}&body=${u}`],
+    ['email', 'Email', `mailto:?subject=${subj}&body=${mu}`],
   ];
   if (navigator.share) nets.push(['more', 'More', '']);
   $('[data-ps-url]', d).value = url;
@@ -3054,12 +3071,13 @@ function openShare(hash, handle) {
   const key = (e) => { if (e.key === 'Escape') end(); };
   addEventListener('keydown', key);
   const copy = () => (navigator.clipboard?.writeText(url) || Promise.reject()).catch(() => { const i = $('[data-ps-url]', d); i.select(); document.execCommand?.('copy'); });
+  const copyMsg = () => (navigator.clipboard?.writeText(`${msg}\n\n${url}`) || Promise.reject()).catch(() => copy());
   d.onclick = (e) => {
     if (e.target === d || e.target.closest('[data-ps-close]')) return end();
     if (e.target.closest('[data-ps-copy]')) { copy().then(() => { const b = $('[data-ps-copy]', d); b.textContent = 'Copied'; click('ok'); setTimeout(() => { b.textContent = 'Copy'; }, 1600); }); return; }
     if (e.target.closest('[data-ps-url]')) { e.target.select(); return; }
-    if (e.target.closest('[data-ps-native]')) { e.preventDefault(); navigator.share({ title: 'BrandIt Studio', text: `@${handle} on BrandIt Studio`, url }).catch(() => {}); return; }
-    if (e.target.closest('[data-ps-paste]')) { copy(); toast('Link copied. Paste it into your post or bio.'); }
+    if (e.target.closest('[data-ps-native]')) { e.preventDefault(); navigator.share({ title: 'BrandIt Studio', text: msg, url }).catch(() => {}); return; }
+    if (e.target.closest('[data-ps-paste]')) { copyMsg(); toast('Message and link copied. Paste them into your post.'); }
   };
 }
 

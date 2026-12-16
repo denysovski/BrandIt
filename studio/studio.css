@@ -2246,3 +2246,15 @@ html.ed-mob .dock-tog.pulse { animation: dock-pulse 1.6s var(--ease) 3; }
 @keyframes dock-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 70% { box-shadow: 0 0 0 14px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 @media (min-width: 721px) { .dock-tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .dock-tip { transition: none; } html.ed-mob .dock-tog.pulse { animation: none; } }
+/* sign in: a soft accent ring glides around the field you are typing in */
+@property --ring { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.auth-field { position: relative; display: block; border-radius: 14px; }
+.auth-field::before { content: ''; position: absolute; inset: -1.5px; z-index: 1; border-radius: 14.5px; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--ring), color-mix(in srgb, var(--accent) 20%, transparent), var(--accent) 22%, #ffb199 34%, color-mix(in srgb, var(--accent) 20%, transparent) 50%, var(--accent) 72%, #ffb199 84%, color-mix(in srgb, var(--accent) 20%, transparent)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: 0; transform: scale(.985); transition: opacity .45s cubic-bezier(.22,1,.36,1), transform .45s cubic-bezier(.22,1,.36,1); }
+.auth-field::after { content: ''; position: absolute; inset: 0; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 10px 30px -12px color-mix(in srgb, var(--accent) 55%, transparent); opacity: 0; transition: opacity .45s cubic-bezier(.22,1,.36,1); }
+.auth-field:focus-within::before { opacity: 1; transform: none; animation: ring-spin 4s linear infinite; }
+.auth-field:focus-within::after { opacity: 1; }
+.auth-card .auth-field input { transition: border-color .35s cubic-bezier(.22,1,.36,1), background-color .35s; }
+.auth-card .auth-field input:focus { border-color: transparent !important; box-shadow: none !important; }
+.auth-card .auth-field:has(input[aria-invalid="true"])::before { background: #d9472b; animation: none; opacity: 1; }
+@keyframes ring-spin { to { --ring: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .auth-field:focus-within::before { animation: none; } }

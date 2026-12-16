@@ -22,7 +22,7 @@
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
 <link rel="stylesheet" href="studio.css?v=120">
-<script>try{var t=localStorage.getItem("brandit.theme")||"system";t=t.replace(/"/g,"");document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem("brandit.theme")||"dark";t=t.replace(/"/g,"");if(!localStorage.getItem("brandit.session"))t="dark";document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
 <!-- Sign in (simulated: accounts live in this browser only) -->
@@ -34,13 +34,13 @@
     <h1 id="auth-h" class="h2" data-auth-title>Sign in</h1>
     <p class="auth-sub" data-auth-sub>Welcome back. Your templates, brands and projects are waiting.</p>
     <form data-auth-form novalidate>
-      <div class="auth-row" data-name-row><label>Name<input name="name" autocomplete="name" maxlength="40" tabindex="-1"></label></div>
-      <label>Email<input name="email" type="email" autocomplete="email" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="4"></label>
+      <div class="auth-row" data-name-row><label>Name<span class="auth-field"><input name="name" autocomplete="name" maxlength="40" tabindex="-1"></span></label></div>
+      <label>Email<span class="auth-field"><input name="email" type="email" autocomplete="email" required></span></label>
+      <label>Password<span class="auth-field"><input name="password" type="password" autocomplete="current-password" required minlength="4"></span></label>
       <div class="err-wrap" data-auth-errw><p class="err" role="alert" aria-live="polite" data-auth-err></p></div>
       <button class="btn wide auth-go" type="submit" data-auth-submit><span data-auth-label>Sign in</span><i class="auth-spin" aria-hidden="true"></i></button>
     </form>
-    <button type="button" class="link" data-auth-switch>No account yet? Create one</button>
+    <button type="button" class="link" data-auth-switch>No account yet? Register here</button>
   </div>
 </section>
 

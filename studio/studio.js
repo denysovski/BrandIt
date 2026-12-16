@@ -1591,6 +1591,8 @@ document.addEventListener('pointerdown', (e) => {
   document.body.appendChild(r); setTimeout(() => r.remove(), 700);
 });
 // switching between light and dark crossfades the whole page instead of flipping at once
+// přihlášení je vždy tmavé, po přihlášení se vrátí vybrané téma
+const authDark = () => { document.documentElement.dataset.theme = 'dark'; };
 function applyTheme(t) {
   try { localStorage.setItem('brandit.theme', t); } catch { /* blocked */ }
   const root = document.documentElement, next = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
@@ -1601,7 +1603,7 @@ function applyTheme(t) {
   } else swap();
   $$('[data-theme-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeV === t)));
 }
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if ((localStorage.getItem('brandit.theme') || 'system') === 'system') applyTheme('system'); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!$('#auth').hidden) return; if ((localStorage.getItem('brandit.theme') || 'dark') === 'system') applyTheme('system'); });
 document.documentElement.classList.toggle('no-fx', false);
 
 /* ---------------- settings sheet ---------------- */
@@ -1610,7 +1612,7 @@ function openSettings() {
   $('[data-account]').textContent = `${state.name} · ${user}`;
   $('[data-toggle="sound"]').setAttribute('aria-checked', String(!state.muted));
   $('[data-toggle="fx"]').setAttribute('aria-checked', String(state.fx !== false));
-  applyTheme(localStorage.getItem('brandit.theme') || 'system');
+  applyTheme(localStorage.getItem('brandit.theme') || 'dark');
   sh.hidden = false; bg.hidden = false; requestAnimationFrame(() => { sh.classList.add('open'); bg.classList.add('open'); });
   $('[data-close]').focus(); click('tap');
 }
@@ -1668,7 +1670,7 @@ function signOut() { if (saveTimer) saveNow(); localStorage.removeItem(LS.sessio
 /* ---------------- backup and restore ---------------- */
 function backup() {
   if (saveTimer) saveNow();
-  const data = { app: 'BrandIt Studio', version: 1, exported: new Date().toISOString(), account: { email: user, name: state.name }, theme: localStorage.getItem('brandit.theme') || 'system', data: state, photo: image };
+  const data = { app: 'BrandIt Studio', version: 1, exported: new Date().toISOString(), account: { email: user, name: state.name }, theme: localStorage.getItem('brandit.theme') || 'dark', data: state, photo: image };
   const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `brandit-backup-${(state.name || 'account').replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
@@ -1731,7 +1733,7 @@ function playLoader(done) {
 let mode = 'in';
 const authErr = (t) => { const w = $('[data-auth-errw]'); if (t) $('[data-auth-err]').textContent = t; w.classList.toggle('on', !!t); };
 const AUTH_TXT = {
-  in: { t: 'Sign in', s: 'Welcome back. Your templates, brands and projects are waiting.', b: 'Sign in', l: 'No account yet? Create one' },
+  in: { t: 'Sign in', s: 'Welcome back. Your templates, brands and projects are waiting.', b: 'Sign in', l: 'No account yet? Register here' },
   up: { t: 'Create an account', s: 'Make your own posts and ads in a minute. It all stays in this browser.', b: 'Create account', l: 'Have an account? Sign in' },
 };
 let authBusy = false;
@@ -1797,7 +1799,7 @@ $('[data-auth-form]').onsubmit = async (e) => {
 };
 async function start(email, quiet) {
   const users = load(LS.users, {});
-  if (!users[email]) { $('#auth').hidden = false; authMode('in'); drawOrbit(); return; }
+  if (!users[email]) { authDark(); $('#auth').hidden = false; authMode('in'); drawOrbit(); return; }
   user = email;
   state = { ...freshState(users[email].name), ...users[email].data };
   state.brands = (Array.isArray(state.brands) ? state.brands : [newBrand()]).map((b) => ({ ...newBrand(), ...b, colors: { ...newBrand().colors, ...(b.colors || {}) }, fonts: { ...newBrand().fonts, ...(b.fonts || {}) } }));
@@ -1816,11 +1818,11 @@ async function start(email, quiet) {
   state.userFonts.forEach((f) => { fetch(f.data).then((r) => r.arrayBuffer()).then((buf) => document.fonts.add(new FontFace(f.name, buf))).catch(() => {}); });
   document.documentElement.classList.toggle('no-fx', state.fx === false);
   pool = await poolLoad(); ownPool = pool.length > 0; if (!ownPool) pool = await builtinPool(); await Promise.all([loadMine(), loadSport(), loadSafe()]); reshuffle();
-  const go = () => { $('#auth').hidden = true; $('#app').hidden = false; $('[data-dock]').hidden = false; drawTop(); show(); };
+  const go = () => { if (!$('#auth').hidden) applyTheme(localStorage.getItem('brandit.theme') || 'dark'); $('#auth').hidden = true; $('#app').hidden = false; $('[data-dock]').hidden = false; drawTop(); show(); };
   if (quiet) go(); else playLoader(go);
 }
 const session = load(LS.session, null);
-if (session) start(session); else { $('#auth').hidden = false; authMode('in'); drawOrbit(); }
+if (session) start(session); else { authDark(); $('#auth').hidden = false; authMode('in'); drawOrbit(); }
 
 /* guide checklist: round checks you can tick */
 document.addEventListener('click', (e) => { const li = e.target.closest('[data-checks] li'); if (!li) return; li.setAttribute('aria-checked', String(li.getAttribute('aria-checked') !== 'true')); click('tap'); const all = $$('[data-checks] li').every((x) => x.getAttribute('aria-checked') === 'true'); $('[data-checks-done]').classList.toggle('is-open', all); });

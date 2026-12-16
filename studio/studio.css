@@ -2272,3 +2272,9 @@ html.ed-mob .dock-tog.pulse { animation: dock-pulse 1.6s var(--ease) 3; }
 :root .pf-cover-links a svg, :root .pf-links a svg { transform: none !important; scale: none !important; }
 .pf-cover-links a:hover, .pf-cover-links a:focus-visible { background: #0b0b0b; color: #fff; }
 .pf-cover-links a { transition: background-color .25s, color .25s, box-shadow .25s; }
+/* editor toggles (rulers, grid, mirror, guides): no hover change, only the pointer; the white "on" state alone shows what is active */
+:root .tb:is([data-cv="rulers"], [data-cv="grid"], [data-cv="mirror"], [data-cv="clear"]) { cursor: pointer; transition: none !important; animation: none !important; }
+:root .tb:is([data-cv="rulers"], [data-cv="grid"], [data-cv="mirror"], [data-cv="clear"]):not(.on):is(:hover, :active) { background: var(--surface); color: var(--ink); border-color: var(--line); box-shadow: none; transform: none; }
+:root .tb.on:is([data-cv="rulers"], [data-cv="grid"], [data-cv="mirror"], [data-cv="clear"]):is(:hover, :active) { background: var(--ink); color: var(--on-ink); border-color: var(--ink); box-shadow: none; transform: none; }
+:root[data-theme="dark"] .tb:is([data-cv="rulers"], [data-cv="grid"], [data-cv="mirror"], [data-cv="clear"]):not(.on):is(:hover, :active) { background: var(--surface); color: var(--ink); box-shadow: none; }
+:root[data-theme="dark"] .tb.on:is([data-cv="rulers"], [data-cv="grid"], [data-cv="mirror"], [data-cv="clear"]):is(:hover, :active) { background: #fff; color: #0b0b0b; box-shadow: none; }

@@ -646,7 +646,7 @@ function drawEditor() {
   $('[data-pager-cbtn] i').style.background = pg.c || '#ffffff';
   // projects
   if (state.projects.length) state.project = projectOf(state.project)?.id || state.projects[0].id; else state.project = '';
-  dd('project', [...(state.projects.length ? state.projects.map((p) => ({ value: p.id, label: p.name, note: String(p.posts.length) })) : [{ value: '', label: 'My first series', note: 'new' }]), { value: '+', label: '+ New project' }], state.project, (v) => { if (v === '+') { const pr = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(pr); v = pr.id; } state.project = v; save(); drawEditor(); });
+  dd('project', [...(state.projects.length ? state.projects.map((p) => ({ value: p.id, label: p.name, note: String(p.posts.length) })) : [{ value: '', label: 'My first series', note: 'New' }]), { value: '+', label: '+ New project' }], state.project, (v) => { if (v === '+') { const pr = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(pr); v = pr.id; } state.project = v; save(); drawEditor(); });
   const ed = state.editing && projectOf(state.editing.pid)?.posts.find((x) => x.id === state.editing.postId);
   const pe = packEdit() && packEdit().p.tpl === state.tpl ? packEdit() : null;
   $('[data-editing]').hidden = !ed && !pe;

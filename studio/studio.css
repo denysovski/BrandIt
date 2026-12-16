@@ -2267,3 +2267,8 @@ html.ed-mob .dock-tog.pulse { animation: dock-pulse 1.6s var(--ease) 3; }
 @keyframes am-run2 { from { transform: translate3d(0, calc(-2 * var(--copy, 0px)), 0); } to { transform: translate3d(0, calc(-3 * var(--copy, 0px)), 0); } }
 /* profile line editor: a little more room between the field and the save and discard buttons */
 @media (min-width: 601px) { :root .pf-bio.bio-on .pf-bio-in { margin-right: 5px; } :root .pf-bio.bio-on .pf-bio-x { margin-left: 5px; } }
+/* profile social icons keep their size: no grow on hover, no shrink on press */
+:root .pf-cover-links a, :root .pf-links a, :root .pf-cover-links a:is(:hover, :focus-visible, :active), :root .pf-links a:is(:hover, :focus-visible, :active) { transform: none !important; scale: none !important; }
+:root .pf-cover-links a svg, :root .pf-links a svg { transform: none !important; scale: none !important; }
+.pf-cover-links a:hover, .pf-cover-links a:focus-visible { background: #0b0b0b; color: #fff; }
+.pf-cover-links a { transition: background-color .25s, color .25s, box-shadow .25s; }

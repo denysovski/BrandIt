@@ -12,12 +12,8 @@
 | `book-call` | text | slots | cta |  |  |  |
 | `big-number` | num | cap | foot |  |  |  |
 | `team-strip` | head | names |  |  |  |  |
-| `court-partner` | l1 | l2 | l3 | l4 | small | club |
 | `court-contest` | word | small | rules | club |  |  |
-| `court-coach` | head | who | name | small |  |  |
 | `court-match` | a | b | date | time | club |  |
-| `court-result` | score | line | who | club |  |  |
-| `court-academy` | head | list | when | club |  |  |
 | `product` | name | detail | price | cta |  |  |
 | `sale` | pct | what | until | code |  |  |
 | `launch` | head | what | link |  |  |  |

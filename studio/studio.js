@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey } from '../lib/brandit.js?v=51';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg } from '../lib/brandit.js?v=52';
 import Lenis from './vendor/lenis.mjs?v=1';
 
 const FONTS = '../fonts/';
@@ -448,7 +448,7 @@ function drawLibrary(animate, skeleton) { mobileNote();
   const paint = () => {
     // only the first screens of cards are built; when the reader nears the end, grey wireframes appear and turn into the next posts
     const list = templates.filter((t) => state.cat === 'All' || t.cat === state.cat), token = (libPaintToken = (libPaintToken || 0) + 1);
-    const card = (t, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' ? palFor(t.id) : state.libPal }))}<span class="name"><b>${esc(t.name)}</b><span>${t.cat}</span></span></a></li>`;
+    const card = (t, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' || state.palMine?.[t.id] ? palFor(t.id) : state.libPal }))}<span class="name"><b>${esc(t.name)}</b><span>${t.cat}</span></span></a></li>`;
     const soon = () => `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
     const per = () => Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
     // whole rows: enough for about two screens first, then three rows at a time
@@ -560,7 +560,8 @@ $('[data-lib-grid]').addEventListener('click', (e) => {
   const a = e.target.closest('a.card'); if (!a) return;
   const id = a.getAttribute('href').split('/').pop();
   state.format = state.libFormat;
-  if (state.libPal !== 'own') state.pal[id] = state.libPal; else if (state.pal[id] == null && shuf.pal[id]) state.pal[id] = shuf.pal[id];
+  // a palette you picked in the editor stays yours; the library palette only fills designs you have not coloured yourself
+  if (state.palMine?.[id]) { /* keep it */ } else if (state.libPal !== 'own') state.pal[id] = state.libPal; else if (state.pal[id] == null && shuf.pal[id]) state.pal[id] = shuf.pal[id];
   const st = state.styles[id] ||= {}; if (!st.fd && !st.ft && !st.fm) Object.assign(st, baseFonts(id)); st.sf = 2;
   save();
 });
@@ -611,10 +612,13 @@ function drawEditor() {
     const bgRow = cov
       ? `<div class="slot bg-slot" data-layer-go="x:${cov.id}" role="button" tabindex="0"><img src="${cov.src}" alt=""><span>Background image</span><span class="slot-acts"><label class="slot-rep">Replace<input type="file" accept="image/*" data-bg-image hidden></label><button type="button" class="slot-del" data-bg-del aria-label="Remove the background image" title="Remove">${IC.trash}</button></span></div>`
       : `<label class="btn btn--line file-btn bg-add">Replace background colour with image<input type="file" accept="image/*" data-bg-image hidden></label>`;
+    // a template whose first photo slot is its background shows that photo under Background only, not twice
+    const bgSlot = slots[0] === 'Background';
+    const bgRowT = bgSlot && !cov ? (() => { const src = slotsFor(tpl.id)[0], on = !!src && selKey() === srcKey(src); return `<div class="slot bg-slot${on ? ' on' : ''}" data-slot-sel="0" role="button" tabindex="0" aria-pressed="${on}">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>Background image</span><label class="slot-rep">${src ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-slot="0" hidden></label></div>`; })() : '';
     const photoRows = !hasPhoto(tpl) ? '' : slots.length
-      ? slots.map((l, i) => { const src = slotsFor(tpl.id)[i], on = !!src && selKey() === srcKey(src); return `<div class="slot${on ? ' on' : ''}" data-slot-sel="${i}" role="button" tabindex="0" aria-pressed="${on}">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>${esc(l)}</span><label class="slot-rep">${src ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-slot="${i}" hidden></label></div>`; }).join('')
+      ? slots.map((l, i) => { if (bgSlot && i === 0) return ''; const src = slotsFor(tpl.id)[i], on = !!src && selKey() === srcKey(src); return `<div class="slot${on ? ' on' : ''}" data-slot-sel="${i}" role="button" tabindex="0" aria-pressed="${on}">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>${esc(l)}</span><label class="slot-rep">${src ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-slot="${i}" hidden></label></div>`; }).join('')
       : `<div class="slot" data-main-sel role="button" tabindex="0" aria-pressed="false"><img data-main-thumb alt=""><span>Photo</span><label class="slot-rep">Replace<input type="file" accept="image/*" data-ed-image hidden></label></div>`;
-    $('[data-slots]').innerHTML = `<p class="g-title">Background</p>${bgRow}` + (photoRows ? `<p class="g-title">Template photos</p>${photoRows}` : '') + `<p class="g-title">Your images</p>`; }
+    $('[data-slots]').innerHTML = `<p class="g-title">Background</p>${bgRowT || bgRow}` + (photoRows ? `<p class="g-title">Template photos</p>${photoRows}` : '') + `<p class="g-title">Your images</p>`; }
   syncPhotoSliders();
   { const ph = hasPhoto(tpl); $('[data-photo-pos]').hidden = !ph; $('[data-photo-pos-t]').hidden = !ph; $('[data-reset="photo"]').hidden = !ph; }
   { const ls = $('[data-logo-show]'); if (ls) ls.checked = !st.hideLogo; }
@@ -628,12 +632,17 @@ function drawEditor() {
   $('[data-onefont]').checked = !!st.oneFont;
   $('[data-onefont-wrap]').classList.toggle('is-open', !!st.oneFont);
   if (st.oneFont) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); if (v) { st.fdOwn = st.ftOwn = true; } else { delete st.fdOwn; delete st.ftOwn; } Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
+  // template tools: a dice for the running route
+  { const tt = $('[data-tpl-tools]'), hasRoute = String(tpl.html).includes('route') && /class="mo-route"/.test(render(tpl.id, {}));
+    const hasArr = /class="[^"]*\bbi-arr\b/.test(render(tpl.id, {}));
+    tt.hidden = !hasRoute && !hasArr;
+    tt.innerHTML = (hasArr ? `<p class="g-title">Arrows in this design</p>${arwBar('*', st.arrow)}` : '') + (hasRoute ? `<button type="button" class="btn btn--line wide" data-route-dice><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>New route</button>${st.rseed ? '<button type="button" class="link" data-route-reset>Back to the original route</button>' : ''}` : ''); }
   $('[data-fields]').innerHTML = Object.entries(values).map(([k, v]) => {
     const long = String(tpl.fields[k] ?? v).includes('\n') || String(tpl.fields[k] ?? v).length > 40;
     const ns = map[k] || [], e = (st.el || {})[ns[0]] || {};
     const tools = ns.length ? `<div class="ftools">${st.oneFont ? '' : `<div class="dd mini" data-dd="ff-${k}"></div>`}<span class="sizer"><button type="button" data-fz="${k},-1" aria-label="Smaller text">A−</button><output>${Math.round((e.z || 1) * 100)}%</output><button type="button" data-fz="${k},1" aria-label="Bigger text">A+</button></span><button type="button" class="sel" data-select="${k}">Select</button><button type="button" class="cdot" title="Text colour" aria-label="Text colour" data-fcp="${k}" data-v="${esc(e.c || '#ffffff')}"><i style="background:${e.c || 'conic-gradient(#e8401c,#1f3fe0,#c6f432,#e8401c)'}"></i></button>${e.c ? `<button type="button" class="link" data-fcx="${k}">Reset colour</button>` : ''}</div>` : '';
     const added = addt.includes(k);
-    return `<div class="field${added ? ' field--added' : ''}"><label for="f-${k}">${added ? `Added text ${addt.indexOf(k) + 1}<button type="button" class="fdel" data-addt-del="${k}" aria-label="Delete this text" title="Delete this text">${IC.trash}</button>` : esc(k)}</label>${long ? `<textarea id="f-${k}" data-k="${k}" rows="${Math.min(8, String(v).split('\n').length + 1)}">${esc(v)}</textarea>` : `<input id="f-${k}" data-k="${k}" value="${esc(v)}">`}${tools}</div>`;
+    return `<div class="field${added ? ' field--added' : ''}"><label for="f-${k}">${added ? `Added text ${addt.indexOf(k) + 1}<button type="button" class="fdel" data-addt-del="${k}" aria-label="Delete this text" title="Delete this text">${IC.trash}</button>` : esc({ values: 'chart values · 1 to 9 numbers', bars: 'bars · 1 to 9 numbers' }[k] || k)}</label>${long ? `<textarea id="f-${k}" data-k="${k}" rows="${Math.min(8, String(v).split('\n').length + 1)}">${esc(v)}</textarea>` : `<input id="f-${k}" data-k="${k}" value="${esc(v)}">`}${tools}${/[→↗↑↖←↙↓↘⌄➔➝⟶]/.test(String(v)) ? arwBar(k, (st.arw || {})[k]) : ''}</div>`;
   }).join('');
   if (!st.oneFont) for (const [k, ns] of Object.entries(map)) if (ns.length) dd(`ff-${k}`, fontItems('Font'), ((st.el || {})[ns[0]] || {}).f || '', withImport((v) => { ns.forEach((n) => { const e = elOf(n); v ? (e.f = v) : delete e.f; }); save(); drawEditor(); }));
   $('[data-snap]').checked = state.snap !== false;
@@ -841,7 +850,7 @@ $('#editor').addEventListener('click', (e) => {
   if (tab) { $$('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t === tab))); $$('[data-pane]').forEach((pn) => { pn.hidden = pn.dataset.pane !== tab.dataset.tab; }); }
   const f = e.target.closest('[data-format]'), p = e.target.closest('[data-pal]'), r = e.target.closest('[data-reset]'), m = e.target.closest('[data-move]');
   if (f) { state.format = f.dataset.format; save(); click('tap'); drawEditor(); }
-  if (p) { state.pal[state.tpl] = p.dataset.pal; const st = styleOf(state.tpl); ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].forEach((k) => delete st[k]); save(); click('tap'); drawEditor(); }
+  if (p) { state.pal[state.tpl] = p.dataset.pal; (state.palMine ||= {})[state.tpl] = 1; const st = styleOf(state.tpl); ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].forEach((k) => delete st[k]); save(); click('tap'); drawEditor(); }
   if (r) {
     const st = styleOf(state.tpl), k = r.dataset.reset;
     const msg = { text: ['Back to the example text?', 'Your texts, fonts, sizes and colours of this template are replaced by the example.'], nudge: ['Reset all positions?', 'Every text you moved goes back to its place.'], colours: ['Reset colours?', 'Your own colours for this template are removed.'], photo: ['Reset the photo?', 'Position, zoom, overlay and logo size go back to default.'] }[k];
@@ -932,6 +941,13 @@ $('[data-canvas]').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (xEl) {
     const x = (st.extra || []).find((q) => q.id === xEl.dataset.x); if (!x) return;
+    // the background photo fills the canvas, so dragging slides the picture inside it and the spot is kept after you let go
+    if (x.cover) {
+      const p0 = x.px ?? 50, q0 = x.py ?? 50, cl = (v) => Math.max(0, Math.min(100, v));
+      const move = (ev) => { x.px = +cl(p0 - ((ev.clientX - sx) / rect.width) * 160).toFixed(1); x.py = +cl(q0 - ((ev.clientY - sy) / rect.height) * 160).toFixed(1); xEl.style.objectPosition = `${x.px}% ${x.py}%`; };
+      addEventListener('pointermove', move); addEventListener('pointerup', () => { removeEventListener('pointermove', move); save(); drawLayerProps(); soon(); }, { once: true });
+      return;
+    }
     const x0 = x.x ?? 50, y0 = x.y ?? 50;
     const move = (ev) => {
       let nx = x0 + ((ev.clientX - sx) / rect.width) * 100, ny = y0 + ((ev.clientY - sy) / rect.height) * 100;
@@ -1252,13 +1268,13 @@ $('.actions').addEventListener('click', async (e) => {
 const PACKS = [
   { name: 'Studio launch', about: 'Big photos, one wordmark, quiet type. For a studio or a brand that opens or shows new work.', pal: 'ink', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['mo-crosshair', 'wordmark-photo', 'x-photo-headline', 'mo-three-words', 'year-mark', 'mo-giant-word', 'x-swiss', 'statement', 'new-work', 'launch'] },
   { name: 'Performance agency', about: 'Numbers, charts and questions in one cool blue. For results, case studies and offers.', pal: 'cobalt', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['q-question', 'q-donut', 'q-percent-star', 'q-dark-metric', 'q-chrome-stat', 'q-curve', 'x-big-stat', 'x-kpi', 'x-growth', 'x-bar-chart'] },
-  { name: 'Red studio', about: 'Cinematic photos with red blocks and discs. For a bold creative studio or a launch with attitude.', pal: 'crimson', fd: 'grotesk', ft: 'grotesk', fm: 'mono', ids: ['q-cinema', 'q-red-words', 'q-red-block', 'q-red-disc', 'q-services', 'q-centre-mark', 'q-scribble', 'q-cut-word', 'x-red-wall', 'y-red-profile'] },
-  { name: 'Soft gradients', about: 'Haze, glow and soft colour fields. For wellness, apps and calm brands.', pal: 'violet', fd: 'sora', ft: 'sora', fm: 'dmmono', ids: ['mo-haze', 'mo-blur-word', 'mo-aura', 'mo-orb', 'mo-glow-step', 'mo-ribbon', 'mo-pills', 'z-ribbon-headline', 'z-peaks', 'x-badge'] },
+  { name: 'Red studio', about: 'Cinematic photos with red blocks and discs. For a bold creative studio or a launch with attitude.', pal: 'crimson', fd: 'grotesk', ft: 'grotesk', fm: 'mono', ids: ['q-cinema', 'q-red-words', 'q-red-block', 'q-red-disc', 'q-services', 'q-centre-mark', 'q-cut-word', 'x-red-wall', 'y-red-profile', 's-accent-bar'] },
+  { name: 'Soft gradients', about: 'Haze, glow and soft colour fields. For wellness, apps and calm brands.', pal: 'violet', fd: 'sora', ft: 'sora', fm: 'dmmono', ids: ['mo-haze', 'mo-blur-word', 'mo-glow-step', 'mo-pills', 'z-ribbon-headline', 'x-badge', 'v-grad-stats', 's-bracket-year', 's-offer', 's-reset'] },
   { name: 'Editorial', about: 'Big quiet headlines, dates and calm layouts. For magazines, galleries, architects and events.', pal: 'paper', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['z-serif-centre', 'z-year', 'z-vertical-address', 'z-oval', 'z-date-card', 'x-zine', 'x-type-stack', 'y-numbered-quote', 'q-asterisk', 'q-trends'] },
-  { name: 'Run club', about: 'Condensed type, speed and routes. For sport clubs, races and training plans.', pal: 'acid', fd: 'oswald', ft: 'barlow', fm: 'mono', ids: ['mo-route', 'mo-vertical', 'mo-echo', 'mo-ghost-stack', 'mo-cover', 'y-speed', 'y-lineup', 'court-match', 'court-result', 'x-acid'] },
-  { name: 'App release', about: 'Screens, specs and dark tech blue. For product launches and feature updates.', pal: 'midnight', fd: 'space', ft: 'space', fm: 'jet', ids: ['mo-data-frame', 'mo-spec-sheet', 'mo-bracket', 'mo-app-tile', 'mo-story', 'x-app-promo', 'x-claim', 'x-profile-card', 'x-wordmark-phone', 'z-cta-black'] },
+  { name: 'Run club', about: 'Condensed type, speed and routes. For sport clubs, races and training plans.', pal: 'acid', fd: 'oswald', ft: 'barlow', fm: 'mono', ids: ['mo-route', 'mo-vertical', 'mo-echo', 'mo-ghost-stack', 'mo-cover', 'y-speed', 'y-lineup', 'court-match', 'x-acid', 'k-strides'] },
+  { name: 'App release', about: 'Screens, specs and dark tech blue. For product launches and feature updates.', pal: 'midnight', fd: 'space', ft: 'space', fm: 'jet', ids: ['mo-data-frame', 'mo-spec-sheet', 'mo-bracket', 'mo-app-tile', 'mo-story', 'x-claim', 'x-profile-card', 'x-wordmark-phone', 'z-cta-black', 'k-product-app'] },
   { name: 'Strategy deck', about: 'Warm orange statements, bars and portraits. For consultants, coaches and B2B services.', pal: 'tangerine', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['z-orange-statement', 'z-peach-stat', 'z-bars', 'z-split-underline', 'z-navy-photo', 'z-deep-white', 'z-portrait-card', 'x-method', 'book-call', 'team-strip'] },
-  { name: 'Brand launch', about: 'Stacked wordmarks, chrome blue, grid paper and a serif card. For a new studio or product showing its identity for the first time.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'tight', ids: ['r-stack-word', 'r-chrome-field', 'r-grid-mark', 'r-serif-card', 'r-split-dark', 'r-mark-portrait', 'r-chrome-word', 'r-horizon', 'r-mist', 'r-terrain'] },
+  { name: 'Brand launch', about: 'Stacked wordmarks, chrome blue, grid paper and a serif card. For a new studio or product showing its identity for the first time.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'tight', ids: ['r-stack-word', 'r-chrome-field', 'r-grid-mark', 'r-serif-card', 'r-split-dark', 'r-mark-portrait', 'r-chrome-word', 'r-horizon', 'r-terrain', 'k-wordmark-stack'] },
   { name: 'Tips carousel', about: 'A cover, tips and a closing slide with one accent colour. For teaching what you know, one swipe at a time.', pal: 'signalblue', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['r-tips-cover', 'r-pill-cloud', 'r-sun-face', 'r-tip', 'r-save-end', 'q-question', 'q-mixed', 'q-percent-star', 'x-method', 'book-call'] },
   { name: 'Grey editorial', about: 'Paper grey, quiet type and black and white photos. For studios, magazines, galleries and personal brands.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['s-inspired', 's-impact', 's-free-fonts', 's-date-card', 's-selection', 's-dont-waste', 's-details', 's-lounge', 's-vertical-city', 's-delay'] },
   { name: 'Run club stories', about: 'Blurred motion, routes, stats and big italic marks. For running clubs, races and sport brands.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'tight', ids: ['s-run-mark', 's-route-stats', 's-vertical-run', 's-staggered', 's-manifesto', 's-motion-word', 's-ghost-words', 's-blur-centre', 's-callouts', 's-blue-fade'] },
@@ -1271,7 +1287,7 @@ const PACKS = [
   { name: 'Fashion campaign', price: 24, tag: 'Instagram', about: 'A full Instagram campaign for a clothing drop: stacked names, lookbook letters, split words and a noir sheet. Black, white and one sharp accent.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-campaign', 'k-fashion-stack', 'k-fashion-week', 'k-lookbook', 'k-badge-center', 'k-noir-studio', 'k-checker-name', 'k-confidence', 'k-crosshair-sheet', 'k-spec-icons', 'x-shop-drop', 'k-magazine'] },
   { name: 'Sneaker collab concept', price: 29, tag: 'Product drop', about: 'A two-brand collaboration story from teaser to sold out: product callouts, a giant launch date, the price and an Out now badge.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'mono', ids: ['launch', 'v-launch-giant', 's-callouts', 'k-product-hero', 'k-tech-product', 'mo-crosshair', 'x-acid', 's-speed', 'v-max-price', 'product', 'v-launch-out', 'k-badge-center'] },
   { name: 'Marathon race week', price: 19, tag: 'Running', about: 'Everything a running brand posts around a race: the countdown, the route, the elevation, split times, the calendar and the recap.', pal: 'own', fd: 'oswald', ft: 'barlow', fm: 'mono', ids: ['v-event-count', 'k-run-numbers', 'v-route-map', 'v-route-elev', 'v-route-splits', 's-route-stats', 'mo-route', 'k-race-time', 'k-run-table', 'k-note-card', 'k-run-stats', 'k-event-recap'] },
-  { name: 'Basketball season', price: 19, tag: 'Sport club', about: 'A club season in posts: partners, the lineup, match day, results, the new coach, the academy and the season numbers.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['court-match', 'court-result', 'y-lineup', 'court-coach', 'court-academy', 'court-contest', 'court-partner', 'k-stat-portrait', 'k-athlete-tile', 'y-red-profile', 'stat-poster'] },
+  { name: 'Basketball season', price: 19, tag: 'Sport club', about: 'A club season in posts: the lineup, match day, the contest, the players and the season numbers.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['court-match', 'y-lineup', 'court-contest', 'k-stat-portrait', 'k-athlete-tile', 'y-red-profile', 'stat-poster', 'k-landing-star', 'v-bnp-half', 'y-team-intro'] },
   { name: 'Gym and training', price: 15, tag: 'Fitness', about: 'Loud, condensed and in motion: training plans, notes, routines and slogans for a gym, a coach or a sport brand.', pal: 'own', fd: 'condensed', ft: 'tight', fm: 'mono', ids: ['y-speed', 'mo-vertical', 'mo-echo', 's-blue-fade', 's-staggered', 'k-grid-title', 's-routine', 'k-slogan-bottom', 'k-repeat-fade', 'k-klutch', 'mo-ghost-stack', 'k-note-card'] },
   { name: 'Music tour', price: 19, tag: 'Music', about: 'Tour dates, line-ups, club nights and city pairs. For artists, DJs, venues and promoters.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-dj-tour', 'k-star-tour', 'k-mono-dates', 'k-tour-dates', 'k-concert', 'k-club-night', 'k-jazz-bars', 'k-indie-gig', 'k-le-nid', 'k-shallou', 'k-split-city', 'k-make-music'] },
   { name: 'Album release', price: 15, tag: 'Music', about: 'From the first teaser to release day: chrome, red duotone, neon notes, a receipt cover and a weekly mix.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'mono', ids: ['k-thorn', 'k-receipt', 'mo-duotone', 'q-cinema', 's-neon', 'mo-three-words', 'k-highlighter', 's-lounge', 'k-podcast', 'v-launch-out', 'k-make-music'] },
@@ -1279,10 +1295,10 @@ const PACKS = [
   { name: 'Real estate listing', price: 19, tag: 'Property', about: 'Sell or rent a home: the open house, a tour, home cards, the price, free viewing slots and a review.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-open-house', 'k-estate-tour', 'k-home-cards', 'k-space-walls', 'u-house', 'z-oval', 'x-price', 'v-call-slots', 'book-call', 'k-review-card', 'k-structure-visible'] },
   { name: 'Gallery and exhibition', price: 19, tag: 'Culture', about: 'Posters and posts for an exhibition from the first announcement to the last day: openings, artists, talks and fairs.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-exhibition', 'k-opening', 'k-biennale', 'k-archetypes', 'k-artist-series', 'u-index', 'k-metal-fair', 'k-expo-cut', 'k-lime-expo', 'k-escapism', 'k-graphic-dialogue', 'k-two-talks'] },
   { name: 'Conference and talks', price: 19, tag: 'Event', about: 'Speakers, schedule, tickets, the day number and a countdown. For conferences, symposiums and meetups.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-gesta', 'k-graphic-dialogue', 'k-two-talks', 'k-bill-schedule', 'v-event-ticket', 'v-event-day', 'v-event-cal', 'v-city-list', 'k-countdown', 's-event-dark', 's-event-22', 'k-badges'] },
-  { name: 'SaaS launch', price: 24, tag: 'Tech', about: 'Launch a product the way modern software sites look: Geist type, app tiles, features, a timeline, trust and growth.', pal: 'own', fd: 'geist', ft: 'geist', fm: 'geistmono', ids: ['x-app-promo', 'mo-app-tile', 'k-innovate', 'k-website-trust', 'x-features', 'mo-spec-sheet', 'v-launch-line', 'k-plugins-post', 'k-one-agency', 'q-curve', 'k-analytics-card', 'x-kpi'] },
+  { name: 'SaaS launch', price: 24, tag: 'Tech', about: 'Launch a product the way modern software sites look: Geist type, app tiles, features, a timeline, trust and growth.', pal: 'own', fd: 'geist', ft: 'geist', fm: 'geistmono', ids: ['mo-app-tile', 'k-innovate', 'k-website-trust', 'x-features', 'mo-spec-sheet', 'v-launch-line', 'k-plugins-post', 'k-one-agency', 'q-curve', 'k-analytics-card', 'x-kpi'] },
   { name: 'Year in numbers', price: 19, tag: 'Report', about: 'An annual report for social: big stats, donuts, rings, dot charts, bars and growth lines in one quiet system.', pal: 'own', fd: 'inter', ft: 'inter', fm: 'geistmono', ids: ['x-big-stat', 'q-donut', 'q-dark-metric', 'q-chrome-stat', 'v-stat-grid', 'v-stat-ring', 'v-dot-chart', 'v-num-stack', 'k-report-card', 'x-bar-chart', 'x-growth', 's-roi'] },
   { name: 'Pixel drop', price: 15, tag: 'Experimental', about: 'Pixel and dot-matrix type, scan lines, glitches and halftones. For a game, a tech drop, a club night or anything a little strange.', pal: 'own', fd: 'pixelify', ft: 'geistmono', fm: 'vt323', ids: ['k-pixel-poem', 'k-pixel-mosaic', 'u-dot-word', 'u-glitch', 'u-scan', 's-neon', 'v-dot-photos', 'y-dot-grid', 'u-dot-photo', 'k-disruption', 'k-numbers-grid'] },
-  { name: 'Glass and glow', price: 24, tag: 'Glassmorphism', about: 'Frosted captions, ribbed glass, glowing frames, mist and soft orbs. For apps, beauty, tech and calm premium brands.', pal: 'own', fd: 'funnel', ft: 'instrsans', fm: 'geistmono', ids: ['x-glass-caption', 'k-mood-trend', 's-ribbed', 'r-glow-frame', 'r-mist', 's-grid-glow', 'mo-aura', 'mo-orb', 'v-grad-photo', 's-orb', 'k-one-agency', 'k-plugins-post'] },
+  { name: 'Glass and glow', price: 24, tag: 'Glassmorphism', about: 'Frosted captions, ribbed glass, glowing frames, mist and soft orbs. For apps, beauty, tech and calm premium brands.', pal: 'own', fd: 'funnel', ft: 'instrsans', fm: 'geistmono', ids: ['x-glass-caption', 'k-mood-trend', 's-ribbed', 'v-grad-photo', 's-orb', 'k-one-agency', 'k-plugins-post', 'r-hud', 'y-focus-window', 'v-num-ring'] },
   { name: 'Nature and wellness', price: 15, tag: 'Lifestyle', about: 'Soft serif type, seasons, water and growth. For wellness studios, outdoor brands, retreats and journals.', pal: 'own', fd: 'newsreader', ft: 'tight', fm: 'mono', ids: ['k-bloom', 'k-wander', 'k-free-growth', 'k-life-water', 'k-season-teal', 'k-solar-card', 'k-donghae', 'k-summer-photo', 'k-summer-quotes', 'z-oval', 'k-stoic'] },
   { name: 'Creator personal brand', price: 15, tag: 'Creator', about: 'Introduce yourself, share tips and quotes and end every carousel with a save slide. For designers, coaches and creators.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['x-profile-card', 'q-portrait-pill', 'z-portrait-card', 'k-portrait-quote', 'k-design-quote', 's-free-fonts', 'k-studio-welcome', 'mo-about', 'r-tips-cover', 'r-tip', 'k-tips-list', 'r-save-end'] },
 ].map((p) => ({ ...p, ids: p.ids.filter((id) => getTemplate(id)) }));
@@ -1695,7 +1711,7 @@ $('[data-restore]').onchange = async (e) => {
 
 /* ---------------- 3D: sign-in orbit and the loading deck ---------------- */
 const DECK = ['stat-poster', 'year-mark', 'wordmark-photo', 'book-call', 'mo-bracket'];
-const SHOW = ['mo-crosshair', 'x-lime-statement', 'mo-aura', 'y-focus-window', 'x-big-stat', 'z-colour-cards', 'mo-ribbon', 'y-stacked-accent'];
+const SHOW = ['mo-crosshair', 'x-lime-statement', 'mo-haze', 'y-focus-window', 'x-big-stat', 'z-colour-cards', 'mo-giant-word', 'y-stacked-accent'];
 const thumb = (id, im) => `<div class="ad" style="--ar:4/5">${render(id, { palette: 'own', image: im })}</div>`;
 const rnd = (a) => (a && a.length ? a[Math.floor(Math.random() * a.length)] : undefined);
 // sign-in backdrop: a tilted wall of real templates, each column drifting slowly up or down (endless: every column holds its cards twice)
@@ -2740,12 +2756,29 @@ $('[data-gradc]').addEventListener('pointerdown', (e) => {
   sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up, { once: true });
 });
 
+// arrow designs: a row of fifty under every text with an arrow, and one row for the arrows a design draws itself
+const arwBar = (k, cur) => `<div class="arw-bar" role="group" aria-label="Arrow design"><button type="button" class="arw-b txt${cur == null ? ' on' : ''}" data-arw="${k},-1" aria-pressed="${cur == null}" title="As typed">Aa</button>${ARROWS.map((_, i) => `<button type="button" class="arw-b${cur === i ? ' on' : ''}" data-arw="${k},${i}" aria-pressed="${cur === i}" aria-label="Arrow ${i + 1}">${arrowSvg(i, k === '*' ? -45 : 0, 'arw-i')}</button>`).join('')}</div>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-arw]'); if (!b) return;
+  const [k, iv] = b.dataset.arw.split(','), i = +iv, st = styleOf(state.tpl);
+  if (k === '*') { if (i < 0) delete st.arrow; else st.arrow = i; }
+  else { st.arw ||= {}; if (i < 0) delete st.arw[k]; else st.arw[k] = i; }
+  const bar = b.closest('.arw-bar'), x = bar.scrollLeft;
+  save(); click('tap'); drawEditor();
+  requestAnimationFrame(() => { const nb = $(`[data-arw="${k},${iv}"]`)?.closest('.arw-bar'); if (nb) nb.scrollLeft = x; });
+});
+// the route dice: a new seed each roll, saved with the design; undo works like any other change
+document.addEventListener('click', (e) => {
+  const d = e.target.closest('[data-route-dice]'), r = e.target.closest('[data-route-reset]'); if (!d && !r) return;
+  const st = styleOf(state.tpl); if (d) st.rseed = 1 + Math.floor(Math.random() * 2 ** 31); else delete st.rseed;
+  save(); click('tap'); drawEditor();
+});
 /* ---------------- photo look: black and white, brightness, contrast, saturation, blur ---------------- */
 const greyByDefault = (id) => /img\([^)]*'(grey|soft)'/.test(String(getTemplate(id)?.html || ''));
 function syncPhotoSliders() {
   if (!state?.tpl) return; const st = styleOf(state.tpl), sk = selKey(), p = sk && st.mpos?.[sk];
   { const t = $('[data-photo-pos-t]'), n = canvasSrcs().length; if (t) t.textContent = n > 1 ? (sk ? 'Selected photo' : 'All photos · pick one above to adjust it alone') : 'Photo'; }
-  const val = { ix: p ? p[0] : st.ix ?? 50, iy: p ? p[1] : st.iy ?? 50, iz: p ? p[2] ?? 1 : st.iz ?? 1, ov: st.ov ?? 0.6, ls: st.ls ?? 1 };
+  const val = { ix: p ? p[0] : st.ix ?? 50, iy: p ? p[1] : st.iy ?? 50, iz: p ? p[2] ?? 1 : st.iz ?? 1, ov: st.ov ?? 0.6, ls: st.ls ?? 1, lx: st.lx ?? 0, ly: st.ly ?? 0 };
   $$('[data-st]').forEach((r) => { if (document.activeElement !== r) r.value = val[r.dataset.st]; });
   { const m = $('[data-main-sel]'); if (m) { const on = layerSel === 'photo' && photoSel === 'photo'; m.classList.toggle('on', on); m.setAttribute('aria-pressed', String(on)); const th = $('[data-main-thumb]'), u = canvasSrcs()[0]; if (th && u && th.getAttribute('src') !== u) th.src = u; } }
   $$('[data-slot-sel]').forEach((d) => { const src = slotsFor(state.tpl)[+d.dataset.slotSel], on = !!src && sk === srcKey(src); d.classList.toggle('on', on); d.setAttribute('aria-pressed', String(on)); });
@@ -3086,7 +3119,7 @@ async function resetTpl() {
   const id = state.tpl, t = getTemplate(id); if (!t) return;
   if (!(await ask(`Reset “${t.name}”?`, 'All your texts, colours, fonts, photo settings and moved layers in this template go back to the original.', { yes: 'Reset template' }))) return;
   if (!(await ask('Are you sure?', 'This is the last check. You can still bring your changes back with Undo.', { yes: 'Yes, reset it' }))) return;
-  histFlush(); delete state.styles[id]; delete state.fields[id]; delete state.pal[id]; picked = null;
+  histFlush(); delete state.styles[id]; delete state.fields[id]; delete state.pal[id]; if (state.palMine) delete state.palMine[id]; picked = null;
   save(); histFlush(); drawEditor(); click('ok'); toast('Template reset to the original.');
 }
 

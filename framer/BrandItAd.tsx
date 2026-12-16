@@ -10,7 +10,7 @@ type Lib = typeof import("../lib/brandit.js")
 let libPromise: Promise<Lib> | null = null
 const loadLib = () => (libPromise ||= import(/* @vite-ignore */ CDN + "lib/brandit.js") as Promise<Lib>)
 
-const TEMPLATES = ["stat-poster", "year-mark", "wordmark-photo", "statement", "hiring", "new-work", "quote", "event", "services", "book-call", "big-number", "team-strip", "court-partner", "court-contest", "court-coach", "court-match", "court-result", "court-academy", "product", "sale", "launch", "tips", "announce", "carousel-cover"]
+const TEMPLATES = ["stat-poster", "year-mark", "wordmark-photo", "statement", "hiring", "new-work", "quote", "event", "services", "book-call", "big-number", "team-strip", "court-contest", "court-match", "product", "sale", "launch", "tips", "announce", "carousel-cover"]
 const THEMES = ["mono", "ink", "signal", "paper", "court", "volt"]
 
 /**

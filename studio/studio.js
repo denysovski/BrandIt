@@ -143,14 +143,14 @@ function reshuffle() {
       const parsed = vs.map((v) => { const [ph, pal, sat, sl] = v.split('|'); return { ph, pal: pal || 'own', sat: sat === '' || sat == null ? null : +sat, sl: sl ? sl.split(',') : [] }; });
       // a shuffle always changes the look: the variant shown last time sits this round out
       const was = lastPick[t.id]; let fresh = parsed.length > 1 ? parsed.filter((v) => v.ph + '|' + v.pal !== was) : parsed;
-      // most designs come out black and white (neutral colours, grey photo); about a third keep colour
+      // most designs come out black and white (neutral background and text); about a third keep colour
       const mono = Math.random() < .7, bw = fresh.filter((v) => neutralPal(v.pal, t)), col = fresh.filter((v) => !neutralPal(v.pal, t));
       fresh = (mono ? bw : col).length ? (mono ? bw : col) : fresh;
       const low = Math.min(...fresh.map((v) => (v.ph ? n(v.ph) : 0)));
       const pickv = pick(fresh.filter((v) => (v.ph ? n(v.ph) : 0) === low)); lastPick[t.id] = pickv.ph + '|' + pickv.pal;
       if (pickv.ph) { shuf.photo[t.id] = base + pickv.ph; used.set(pickv.ph, n(pickv.ph) + 1); }
       if (pickv.sl.length) shuf.slots[t.id] = pickv.sl.map((x) => base + x);
-      if (pickv.ph || pickv.sl.length) shuf.fx[t.id] = { sat: mono && neutralPal(pickv.pal, t) ? 0 : 1 };
+      // photos keep their own colour; only a photo the template itself shows in grey stays grey
       // a black and white design sits on coal rather than pure black
       const pc = pickv.pal === 'own' ? t.look : palettes[pickv.pal];
       shuf.pal[t.id] = mono && pc && neutralPal(pickv.pal, t) && lum(pc.bg) < .06 && lum(pc.ink) > .6 ? 'coal' : pickv.pal;
@@ -174,7 +174,7 @@ function reshuffle() {
   for (const t of templates) {
     if (!ownPool && safeSets?.[t.id]?.length) continue;
     if (sporty(t)) {}
-    else if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); shuf.fx[t.id] = { sat: Math.random() < .78 ? 0 : 1 }; }
+    else if (t.pool === 'mine' && mbag.length) { shuf.photo[t.id] = nextMine(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => nextMine()); }
     else if (pool.length) { shuf.photo[t.id] = next(); if (t.slots) shuf.slots[t.id] = t.slots.map(() => next()); }
     const photo = !!(t.art || t.photo || t.slots);
     // the photo-led templates keep their own colours: several have fixed light or dark panels, and a random palette could hide their text

@@ -805,7 +805,7 @@ function afterCanvas() {
   if (layerSel?.startsWith('x:')) $(`[data-canvas] [data-x="${layerSel.slice(2)}"]`)?.classList.add('is-picked');
   markPhoto();
   drawShadeHandle();
-  { const pk = $('[data-picked]'); if (pk) { pk.hidden = picked == null; pk.textContent = picked != null ? 'Drag it in the preview or use the arrow keys. Double-click anything in the preview to pick it.' : ''; } }
+  { const pk = $('[data-picked]'); if (pk) pk.hidden = true; }
   { const fm = fieldMap(state.tpl); $$('[data-select]').forEach((b) => { const on = picked != null && (fm[b.dataset.select] || []).map(String).includes(String(picked)); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Selected' : 'Select'; }); }
   drawPhotoSel();
 }

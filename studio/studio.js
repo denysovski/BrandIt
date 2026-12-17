@@ -867,7 +867,7 @@ $('#editor').addEventListener('click', (e) => {
   if (p) { state.pal[state.tpl] = p.dataset.pal; (state.palMine ||= {})[state.tpl] = 1; const st = styleOf(state.tpl); ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].forEach((k) => delete st[k]); save(); click('tap'); drawEditor(); }
   if (r) {
     const st = styleOf(state.tpl), k = r.dataset.reset;
-    const msg = { text: ['Back to the example text?', 'Your texts, fonts, sizes and colours of this template are replaced by the example.'], nudge: ['Reset all positions?', 'Every text you moved goes back to its place.'], colours: ['Reset colours?', 'Your own colours for this template are removed.'], photo: ['Reset the photo?', 'Position, zoom, overlay and logo size go back to default.'] }[k];
+    const msg = { text: ['Back to the example text?', 'Your texts, fonts, sizes and colours of this template are replaced by the example.'], nudge: ['Reset all positions?', 'Every text you moved goes back to its place.'], colours: ['Reset colours?', 'Your own colours for this template are removed.'], photo: ['Reset all photos?', 'Every picture you added or replaced is removed, and position, zoom, overlay and logo size go back to default.'] }[k];
     if (msg) { ask(msg[0], msg[1]).then((ok) => { if (ok) doReset(k); }); return; }
   }
   if (false) {
@@ -1154,7 +1154,11 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && peDraft)
 function doReset(k) {
   const st = styleOf(state.tpl);
   if (k === 'colours') ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2', 'logo'].forEach((x) => delete st[x]);
-  if (k === 'photo') { ['ix', 'iy', 'iz', 'ov', 'ls'].forEach((x) => delete st[x]); delete st.photoFx; if (st.layers?.op) delete st.layers.op.photo; }
+  if (k === 'photo') { ['ix', 'iy', 'iz', 'ov', 'ls'].forEach((x) => delete st[x]); delete st.photoFx; if (st.layers?.op) delete st.layers.op.photo;
+    // every picture goes: added images, the background image and the photos put into the template
+    const gone = (st.extra || []).map((x) => 'x:' + x.id); delete st.extra; delete st.bgHide;
+    if (st.layers) { if (st.layers.order) st.layers.order = st.layers.order.filter((q) => !gone.includes(q)); gone.forEach((q) => { delete st.layers.hide?.[q]; delete st.layers.op?.[q]; }); }
+    delete tplImg[state.tpl]; delete slotImgs[state.tpl]; layerSel = null; photoSel = null; }
   if (k === 'text') { delete state.fields[state.tpl]; delete st.el; }
   if (k === 'nudge') { delete st.nudge; picked = null; }
   save(); drawEditor(); status('Done.');
@@ -3235,7 +3239,7 @@ async function resetTpl() {
   const id = state.tpl, t = getTemplate(id); if (!t) return;
   if (!(await ask(`Reset “${t.name}”?`, 'All your texts, colours, fonts, photo settings and moved layers in this template go back to the original.', { yes: 'Reset template' }))) return;
   if (!(await ask('Are you sure?', 'This is the last check. You can still bring your changes back with Undo.', { yes: 'Yes, reset it' }))) return;
-  histFlush(); delete state.styles[id]; delete state.fields[id]; delete state.pal[id]; if (state.palMine) delete state.palMine[id]; picked = null;
+  histFlush(); delete state.styles[id]; delete state.fields[id]; delete state.pal[id]; delete tplImg[id]; delete slotImgs[id]; layerSel = null; photoSel = null; if (state.palMine) delete state.palMine[id]; picked = null;
   save(); histFlush(); drawEditor(); click('ok'); toast('Template reset to the original.');
 }
 

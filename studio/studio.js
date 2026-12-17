@@ -2866,17 +2866,27 @@ function drawGradEditor() {
   const bar = `linear-gradient(90deg,${g.stops.slice().sort((a, b) => a.p - b.p).map((s) => `${s.c} ${s.p}%`).join(',')}), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0/10px 10px`;
   const s0 = g.stops[gStop];
   const html = `<div class="gc-type chips"><button type="button" class="chip" data-gc-type="linear" aria-pressed="${g.type !== 'radial'}">Linear</button><button type="button" class="chip" data-gc-type="radial" aria-pressed="${g.type === 'radial'}">Radial</button>
-      <span class="gc-from">Start from <select data-gc-from aria-label="Start from a preset"><option value="">Preset…</option>${Object.keys(GSTART).map((k) => `<option value="${k}">${esc(gradients[k]?.label || k)}</option>`).join('')}</select></span></div>
+      <div class="dd gc-from" data-dd="gc-from" data-label="Start from"></div></div>
     <div class="gc-bar" data-gc-bar style="--bar:${bar}" title="Click to add a colour stop, drag a stop to move it">${g.stops.map((s, i) => `<button type="button" class="gc-stop${i === gStop ? ' on' : ''}" data-gc-stop="${i}" style="left:${s.p}%;--c:${s.c}" aria-label="Colour stop ${i + 1} at ${Math.round(s.p)} %"></button>`).join('')}</div>
-    <div class="gc-row"><button type="button" class="cbtn gc-col" data-gc-col data-v="${esc(s0.c)}"><i style="--c:${esc(s0.c)}"></i><span>Stop colour</span><em>${esc(s0.c.toUpperCase())}</em></button>
+    <div class="gc-row"><button type="button" class="cbtn gc-col" data-gc-col data-v="${esc(s0.c)}"><i style="--c:${esc(s0.c)}"></i><em>${esc(s0.c.toUpperCase())}</em></button>
       <div class="group gc-ranges">${rng('data-gc', 'p', 'Position', 0, 100, 1, s0.p)}
       ${g.type === 'radial' ? rng('data-gc', 'cx', 'Centre X', 0, 100, 1, g.cx ?? 50) + rng('data-gc', 'cy', 'Centre Y', 0, 100, 1, g.cy ?? 50) + rng('data-gc', 'size', 'Size', 20, 150, 1, g.size ?? 75) : rng('data-gc', 'angle', 'Angle', 0, 360, 1, g.angle ?? 180)}
       ${rng('data-gc', 'op', 'Opacity', 0, 1, .01, g.op ?? 1)}</div></div>
-    <label class="gc-blend">Blend <select data-gc-blend>${BLENDS.map(([k, l]) => `<option value="${k}"${(g.blend || 'normal') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-    <div class="row2"><button type="button" class="btn btn--line" data-gc-del${g.stops.length < 3 ? ' disabled' : ''}>Remove stop</button><button type="button" class="btn btn--line" data-gc-save>Save gradient</button></div>`;
-  if (box.dataset.html && box.innerHTML && box.querySelector('[data-gc-bar]') && box.dataset.shape === g.type + g.stops.length) { box.innerHTML = html; box.dataset.html = html; return; }
-  box.dataset.shape = g.type + g.stops.length; morph(box, html);
+    <div class="dd full gc-blend" data-dd="gc-blend" data-label="Blend"></div>`;
+  const dds = () => {
+    dd('gc-from', [{ value: '', label: 'Preset' }, ...Object.keys(GSTART).map((k) => ({ value: k, label: gradients[k]?.label || k }))], '', (v) => { if (!v) return; styleOf(state.tpl).gradC = gradStart(v); gStop = 0; gTouch(); drawGradEditor(); });
+    dd('gc-blend', BLENDS.map(([k, l]) => ({ value: k, label: l })), g.blend || 'normal', (v) => { g.blend = v; gTouch(); drawGradEditor(); });
+  };
+  if (box.dataset.html && box.innerHTML && box.querySelector('[data-gc-bar]') && box.dataset.shape === g.type + g.stops.length) { box.innerHTML = html; box.dataset.html = html; dds(); return; }
+  // switching Linear and Radial only swaps a few sliders: a quick height change, no staggered entrance
+  if (box.dataset.html && box.querySelector('[data-gc-bar]') && box.dataset.shape?.replace(/\D/g, '') === String(g.stops.length)) { box.dataset.shape = g.type + g.stops.length; smoothHeight(box, () => { box.innerHTML = html; box.dataset.html = html; dds(); }, 200); return; }
+  box.dataset.shape = g.type + g.stops.length; morph(box, html); dds();
 }
+// a selected colour stop goes with Delete or Backspace (two always stay)
+$('[data-gradc]').addEventListener('keydown', (e) => {
+  if (!['Delete', 'Backspace'].includes(e.key) || !e.target.closest('[data-gc-stop]')) return; const g = styleOf(state.tpl).gradC;
+  if (g && g.stops.length > 2) { e.preventDefault(); g.stops.splice(gStop, 1); gStop = 0; click('tap'); gTouch(); drawGradEditor(); $('[data-gc-stop="0"]')?.focus(); }
+});
 const gTouch = () => { const st = styleOf(state.tpl); delete st.gradFrom; save(); soon(); };
 $('[data-gradc]').addEventListener('input', (e) => {
   const t = e.target, st = styleOf(state.tpl), g = st.gradC; if (!g || !t.dataset.gc) return; const v = +t.value;

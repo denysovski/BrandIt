@@ -2380,3 +2380,8 @@ input[type="range"] { cursor: pointer; }
 @media (hover: hover) { .post > .ad:hover { translate: 0 -4px; box-shadow: 0 24px 40px -28px rgba(0,0,0,.5), 0 0 0 1.5px var(--ink); }
   .post:has(> .ad:hover) .post-bar .p-edit { background: #b92c15; } }
 .no-fx .post > .ad:hover { translate: none; }
+/* Templates used: six at first, the rest scroll inside the same height */
+.pm-body:has(.pm-tpl) { display: grid; align-content: start; overflow: visible; padding: 6px; margin: -6px; }
+.pm-grid.pm-tpl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .pm-grid.pm-tpl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pm-body.is-more-tpl { overflow-y: auto; scrollbar-width: thin; }

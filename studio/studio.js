@@ -3018,14 +3018,14 @@ function openPfList(kind) {
     html = people.length ? `<ul class="pm-list">${people.map((u, i) => personRow(u).replace('<li', `<li style="--i:${i}"`)).join('')}</ul>` : '<p class="pm-more">Nobody yet. Follow people from Explore or from your followers.</p>';
   } else if (kind === 'Templates used') {
     const ids = own ? [...new Set([...state.projects.flatMap((p) => p.posts.map((x) => x.tpl)), ...pf.published.map((x) => x.tpl)])] : [...new Set([...who.posts.map((p) => p.tpl), ...templates.filter((t, i) => hashStr(who.handle + t.id) % 9 === 0).map((t) => t.id)])].slice(0, 24);
-    html = ids.length ? `<ol class="pm-grid">${ids.map((id, i) => `<li style="--i:${i}"><button type="button" data-pm-tpl="${id}">${postAd({ tpl: id, by: own ? null : who.handle })}<span class="pb-name">${esc(getTemplate(id)?.name || id)}<em class="tcat">${esc(getTemplate(id)?.cat || '')}</em></span></button></li>`).join('')}</ol>` : '<p class="pm-more">Save a design to a project and it shows up here.</p>';
+    html = ids.length ? `<ol class="pm-grid pm-tpl">${ids.map((id, i) => `<li style="--i:${i}"${i > 5 ? ' class="pm-extra"' : ''}><button type="button" data-pm-tpl="${id}">${postAd({ tpl: id, by: own ? null : who.handle })}<span class="pb-name">${esc(getTemplate(id)?.name || id)}<em class="tcat">${esc(getTemplate(id)?.cat || '')}</em></span></button></li>`).join('')}</ol>${ids.length > 6 ? `<button type="button" class="btn btn--line pm-viewmore" data-pm-more-tpl>See more (${ids.length - 6})</button>` : ''}` : '<p class="pm-more">Save a design to a project and it shows up here.</p>';
   } else if (kind === 'Projects') {
     const list = own ? state.projects.map((p) => ({ id: p.id, name: p.name, n: p.posts.length, first: p.posts[0], pic: p.pic })) : Array.from({ length: who.projects }, (_, i) => { const t = who.posts[i % who.posts.length]; return { name: ['Spring drop', 'Launch week', 'Studio diary', 'Client work', 'Type tests', 'Run club', 'Summer series', 'Open day', 'Workshop', 'Catalogue', 'Behind the scenes', 'New season', 'Talks', 'Archive'][(hashStr(who.handle) + i) % 14], n: 3 + (hashStr(who.handle + i) % 9), first: t }; });
     // the project's own picture first, then its first post, then its initial
     const cov = (p) => p.pic ? `<div class="ad pm-cover"><img src="${esc(p.pic)}" alt=""></div>` : p.first ? postAd(p.first) : `<div class="ad pm-empty"><b>${esc((p.name || 'P').trim().charAt(0).toUpperCase())}</b></div>`;
     html = list.length ? `<ol class="pm-grid pm-proj${list.length > 3 ? ' is-capped' : ''}">${list.map((p, i) => `<li style="--i:${i}"${i > 2 ? ' class="pm-extra"' : ''}><button type="button" ${own ? `data-pm-proj="${p.id}"` : 'disabled'}>${cov(p)}<i class="pm-count" title="${p.n} ${p.n === 1 ? 'post' : 'posts'}" aria-label="${p.n} ${p.n === 1 ? 'post' : 'posts'}">${p.n > 99 ? '99+' : p.n}</i><span class="pm-name">${esc(p.name)}</span></button></li>`).join('')}</ol>${list.length > 3 ? `<button type="button" class="btn btn--line pm-viewmore" data-pm-more>View more (${list.length - 3})</button>` : ''}` : '<p class="pm-more">No projects yet.</p>';
   }
-  $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0; body.classList.remove('is-more'); body.classList.toggle('is-capped', kind === 'Projects' && !!body.querySelector('.pm-viewmore'));
+  $('[data-pm-title]').textContent = title; body.innerHTML = html; body.scrollTop = 0; body.classList.remove('is-more'); body.classList.toggle('is-capped', !!body.querySelector('.pm-viewmore')); body.style.height = '';
   modal.hidden = false; modal.getBoundingClientRect(); modal.classList.add('open');
 }
 function closePfList() { const m = $('[data-pf-modal]'); m.classList.remove('open'); setTimeout(() => { if (!m.classList.contains('open')) m.hidden = true; }, 240); }
@@ -3033,6 +3033,11 @@ $('[data-pf-modal]').addEventListener('click', (e) => {
   const m = $('[data-pf-modal]');
   if (e.target === m || e.target.closest('[data-pm-close]')) return closePfList();
   if (e.target.closest('[data-pm-go]')) { closePfList(); return; }
+  // more templates open inside the same height: the list scrolls, the window does not grow
+  const vt = e.target.closest('[data-pm-more-tpl]'); if (vt) { const body = $('[data-pm-body]'); body.style.height = body.offsetHeight + 'px'; click('tap');
+    const go = () => { vt.remove(); body.classList.remove('is-capped'); body.classList.add('is-more-tpl'); body.querySelectorAll('.pm-extra').forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('pm-show'); });
+      const first = body.querySelector('.pm-extra'); if (first) body.scrollTo({ top: Math.max(0, first.offsetTop - body.offsetTop - 40), behavior: reduceMotion() ? 'auto' : 'smooth' }); };
+    if (reduceMotion()) go(); else vt.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(6px)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).onfinish = go; return; }
   const vm = e.target.closest('[data-pm-more]'); if (vm) { const body = $('[data-pm-body]'); body.classList.remove('is-capped'); body.classList.add('is-more'); body.querySelectorAll('.pm-extra').forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('pm-show'); }); vm.remove(); return; }
   const fo = e.target.closest('[data-pm-follow]'); if (fo) { const pf = prof(), h = fo.dataset.pmFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); fo.textContent = i < 0 ? 'Following' : 'Follow'; fo.classList.toggle('btn--line', i < 0); drawProfileStats(); return; }
   const tp = e.target.closest('[data-pm-tpl]'); if (tp) { closePfList(); go('/editor/' + tp.dataset.pmTpl); return; }

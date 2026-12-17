@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg } from '../lib/brandit.js?v=52';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows } from '../lib/brandit.js?v=53';
 import Lenis from './vendor/lenis.mjs?v=1';
 
 const FONTS = '../fonts/';
@@ -447,7 +447,8 @@ function drawLibrary(animate, skeleton) { mobileNote();
   if (lf.open) { lf.dirty = true; return; }
   const paint = () => {
     // only the first screens of cards are built; when the reader nears the end, grey wireframes appear and turn into the next posts
-    const list = templates.filter((t) => state.cat === 'All' || t.cat === state.cat), token = (libPaintToken = (libPaintToken || 0) + 1);
+    // a template marked late sits at the end of the library
+    const list = templates.filter((t) => state.cat === 'All' || t.cat === state.cat).sort((a, b) => (a.late ? 1 : 0) - (b.late ? 1 : 0)), token = (libPaintToken = (libPaintToken || 0) + 1);
     const card = (t, i, pop) => `<li style="--i:${i % 12}"${pop ? ' class="is-pop"' : ''}><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: state.libFormat, palette: state.libPal === 'own' || state.palMine?.[t.id] ? palFor(t.id) : state.libPal }))}<span class="name"><b>${esc(t.name)}</b><span>${t.cat}</span></span></a></li>`;
     const soon = () => `<li class="soon-li"><div class="soon" style="--ar:${fmt(state.libFormat).w}/${fmt(state.libFormat).h}"><div class="soon-in" data-soon><video class="soon-vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"><source src="media/solar-bloom.webm" type="video/webm"><source src="media/solar-bloom.mp4" type="video/mp4"></video><span class="soon-mark" aria-hidden="true">${DEFAULT_MARK}</span><b>More coming soon</b></div></div></li>`;
     const per = () => Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').length);
@@ -633,8 +634,8 @@ function drawEditor() {
   $('[data-onefont-wrap]').classList.toggle('is-open', !!st.oneFont);
   if (st.oneFont) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); if (v) { st.fdOwn = st.ftOwn = true; } else { delete st.fdOwn; delete st.ftOwn; } Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
   // template tools: a dice for the running route
-  { const tt = $('[data-tpl-tools]'), hasRoute = String(tpl.html).includes('route') && /class="mo-route"/.test(render(tpl.id, {}));
-    const hasArr = /class="[^"]*\bbi-arr\b/.test(render(tpl.id, {}));
+  { const tt = $('[data-tpl-tools]'), hasRoute = !!tpl.route;
+    const hasArr = hasArrows(render(tpl.id, {}));
     tt.hidden = !hasRoute && !hasArr;
     tt.innerHTML = (hasArr ? `<p class="g-title">Arrows in this design</p>${arwBar('*', st.arrow)}` : '') + (hasRoute ? `<button type="button" class="btn btn--line wide" data-route-dice><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>New route</button>${st.rseed ? '<button type="button" class="link" data-route-reset>Back to the original route</button>' : ''}` : ''); }
   $('[data-fields]').innerHTML = Object.entries(values).map(([k, v]) => {
@@ -1268,7 +1269,7 @@ $('.actions').addEventListener('click', async (e) => {
 const PACKS = [
   { name: 'Studio launch', about: 'Big photos, one wordmark, quiet type. For a studio or a brand that opens or shows new work.', pal: 'ink', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['mo-crosshair', 'wordmark-photo', 'x-photo-headline', 'mo-three-words', 'year-mark', 'mo-giant-word', 'x-swiss', 'statement', 'new-work', 'launch'] },
   { name: 'Performance agency', about: 'Numbers, charts and questions in one cool blue. For results, case studies and offers.', pal: 'cobalt', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['q-question', 'q-donut', 'q-percent-star', 'q-dark-metric', 'q-chrome-stat', 'q-curve', 'x-big-stat', 'x-kpi', 'x-growth', 'x-bar-chart'] },
-  { name: 'Red studio', about: 'Cinematic photos with red blocks and discs. For a bold creative studio or a launch with attitude.', pal: 'crimson', fd: 'grotesk', ft: 'grotesk', fm: 'mono', ids: ['q-cinema', 'q-red-words', 'q-red-block', 'q-red-disc', 'q-services', 'q-centre-mark', 'q-cut-word', 'x-red-wall', 'y-red-profile', 's-accent-bar'] },
+  { name: 'Red studio', about: 'Cinematic photos with red blocks and discs. For a bold creative studio or a launch with attitude.', pal: 'crimson', fd: 'grotesk', ft: 'grotesk', fm: 'mono', ids: ['q-cinema', 'q-red-words', 'q-red-block', 'q-services', 'q-centre-mark', 'q-cut-word', 'x-red-wall', 'y-red-profile', 's-accent-bar', 'k-red-lineup'] },
   { name: 'Soft gradients', about: 'Haze, glow and soft colour fields. For wellness, apps and calm brands.', pal: 'violet', fd: 'sora', ft: 'sora', fm: 'dmmono', ids: ['mo-haze', 'mo-blur-word', 'mo-glow-step', 'mo-pills', 'z-ribbon-headline', 'x-badge', 'v-grad-stats', 's-bracket-year', 's-offer', 's-reset'] },
   { name: 'Editorial', about: 'Big quiet headlines, dates and calm layouts. For magazines, galleries, architects and events.', pal: 'paper', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['z-serif-centre', 'z-year', 'z-vertical-address', 'z-oval', 'z-date-card', 'x-zine', 'x-type-stack', 'y-numbered-quote', 'q-asterisk', 'q-trends'] },
   { name: 'Run club', about: 'Condensed type, speed and routes. For sport clubs, races and training plans.', pal: 'acid', fd: 'oswald', ft: 'barlow', fm: 'mono', ids: ['mo-route', 'mo-vertical', 'mo-echo', 'mo-ghost-stack', 'mo-cover', 'y-speed', 'y-lineup', 'court-match', 'x-acid', 'k-strides'] },
@@ -1277,17 +1278,17 @@ const PACKS = [
   { name: 'Brand launch', about: 'Stacked wordmarks, chrome blue, grid paper and a serif card. For a new studio or product showing its identity for the first time.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'tight', ids: ['r-stack-word', 'r-chrome-field', 'r-grid-mark', 'r-serif-card', 'r-split-dark', 'r-mark-portrait', 'r-chrome-word', 'r-horizon', 'r-terrain', 'k-wordmark-stack'] },
   { name: 'Tips carousel', about: 'A cover, tips and a closing slide with one accent colour. For teaching what you know, one swipe at a time.', pal: 'signalblue', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['r-tips-cover', 'r-pill-cloud', 'r-sun-face', 'r-tip', 'r-save-end', 'q-question', 'q-mixed', 'q-percent-star', 'x-method', 'book-call'] },
   { name: 'Grey editorial', about: 'Paper grey, quiet type and black and white photos. For studios, magazines, galleries and personal brands.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['s-inspired', 's-impact', 's-free-fonts', 's-date-card', 's-selection', 's-dont-waste', 's-details', 's-lounge', 's-vertical-city', 's-delay'] },
-  { name: 'Run club stories', about: 'Blurred motion, routes, stats and big italic marks. For running clubs, races and sport brands.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'tight', ids: ['s-run-mark', 's-route-stats', 's-vertical-run', 's-staggered', 's-manifesto', 's-motion-word', 's-ghost-words', 's-blur-centre', 's-callouts', 's-blue-fade'] },
+  { name: 'Run club stories', about: 'Blurred motion, routes, stats and big italic marks. For running clubs, races and sport brands.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'tight', ids: ['s-run-mark', 's-route-stats', 's-vertical-run', 's-staggered', 's-manifesto', 's-motion-word', 's-blur-centre', 's-callouts', 's-blue-fade', 'k-enduro'] },
   { name: 'Tech partner', about: 'Speed lines, big claims, lab sheets and glowing scores. For agencies, software studios and B2B products.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['s-speed', 's-white-claim', 's-blur-name', 's-macro', 's-structural', 's-blob-pattern', 's-orange-glow', 's-roi', 's-scale', 's-ring-mark'] },
   { name: 'Soft minimal', about: 'Lowercase, pills and lots of air. For personal brands, newsletters and small shops.', pal: 'frost', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['q-mixed', 'q-blue-claim', 'q-wave', 'q-lowercase', 'x-soft-story', 'z-pills-lower', 'mo-quiet-card', 'mo-verse', 'x-percent', 'x-asterisk'] },
   { name: 'Shapes', about: 'One photo seen through a star, a flower, an arch or two thick bands. Bold, simple, easy to remember.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['t-star', 't-flower', 't-flower-mark', 't-giant-flower', 't-stripes', 't-arch', 't-quarter', 't-half', 't-circle', 't-plus', 't-blob', 't-pills'] },
-  { name: 'Swiss sheets', about: 'Thin rules, big grotesk words, one photo and a lot of white. Grain, grid paper, scan lines and a few symbols of our own.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['u-pass', 'u-index', 'u-burst', 'u-letter', 'u-workshop', 'u-giant-cols', 'u-house', 'u-grain-word', 'u-glitch', 'u-nodes', 'u-symbols', 'u-stamp', 'u-dot-word'] },
-  { name: 'Big type', about: 'Very big numbers and words, a photo and many small parts around them: stats, events, calls, launches, teams and routes.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['v-stat-split', 'v-stat-band', 'v-event-day', 'v-event-ticket', 'v-call-slots', 'v-num-photo', 'v-team-grid', 'v-spec-table', 'v-launch-giant', 'v-car-number', 'v-route-map', 'v-bnp-chart', 'v-grad-word', 'v-max-type'] },
+  { name: 'Swiss sheets', about: 'Thin rules, big grotesk words, one photo and a lot of white. Grain, grid paper, scan lines and a few symbols of our own.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['u-pass', 'u-index', 'u-burst', 'u-letter', 'u-workshop', 'u-giant-cols', 'u-house', 'u-grain-word', 'u-nodes', 'u-symbols', 'u-stamp', 'u-dot-word'] },
+  { name: 'Big type', about: 'Very big numbers and words, a photo and many small parts around them: stats, events, calls, launches, teams and routes.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'tight', ids: ['v-stat-split', 'v-stat-band', 'v-event-day', 'v-event-ticket', 'v-call-slots', 'v-num-photo', 'v-team-grid', 'v-spec-table', 'v-launch-giant', 'v-car-number', 'v-route-map', 'v-bnp-chart', 'v-grad-word'] },
   // ---- paid packs (Dec 2026): themed campaigns built from the library, one look per pack ----
   { name: 'Fashion campaign', price: 24, tag: 'Instagram', about: 'A full Instagram campaign for a clothing drop: stacked names, lookbook letters, split words and a noir sheet. Black, white and one sharp accent.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-campaign', 'k-fashion-stack', 'k-fashion-week', 'k-lookbook', 'k-badge-center', 'k-noir-studio', 'k-checker-name', 'k-confidence', 'k-crosshair-sheet', 'k-spec-icons', 'x-shop-drop', 'k-magazine'] },
   { name: 'Sneaker collab concept', price: 29, tag: 'Product drop', about: 'A two-brand collaboration story from teaser to sold out: product callouts, a giant launch date, the price and an Out now badge.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'mono', ids: ['launch', 'v-launch-giant', 's-callouts', 'k-product-hero', 'k-tech-product', 'mo-crosshair', 'x-acid', 's-speed', 'v-max-price', 'product', 'v-launch-out', 'k-badge-center'] },
   { name: 'Marathon race week', price: 19, tag: 'Running', about: 'Everything a running brand posts around a race: the countdown, the route, the elevation, split times, the calendar and the recap.', pal: 'own', fd: 'oswald', ft: 'barlow', fm: 'mono', ids: ['v-event-count', 'k-run-numbers', 'v-route-map', 'v-route-elev', 'v-route-splits', 's-route-stats', 'mo-route', 'k-race-time', 'k-run-table', 'k-note-card', 'k-run-stats', 'k-event-recap'] },
-  { name: 'Basketball season', price: 19, tag: 'Sport club', about: 'A club season in posts: the lineup, match day, the contest, the players and the season numbers.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['court-match', 'y-lineup', 'court-contest', 'k-stat-portrait', 'k-athlete-tile', 'y-red-profile', 'stat-poster', 'k-landing-star', 'v-bnp-half', 'y-team-intro'] },
+  { name: 'Basketball season', price: 19, tag: 'Sport club', about: 'A club season in posts: the lineup, match day, the contest, the players and the season numbers.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['court-match', 'y-lineup', 'court-contest', 'k-stat-portrait', 'y-red-profile', 'stat-poster', 'k-landing-star', 'v-bnp-half', 'y-team-intro', 'v-city-code'] },
   { name: 'Gym and training', price: 15, tag: 'Fitness', about: 'Loud, condensed and in motion: training plans, notes, routines and slogans for a gym, a coach or a sport brand.', pal: 'own', fd: 'condensed', ft: 'tight', fm: 'mono', ids: ['y-speed', 'mo-vertical', 'mo-echo', 's-blue-fade', 's-staggered', 'k-grid-title', 's-routine', 'k-slogan-bottom', 'k-repeat-fade', 'k-klutch', 'mo-ghost-stack', 'k-note-card'] },
   { name: 'Music tour', price: 19, tag: 'Music', about: 'Tour dates, line-ups, club nights and city pairs. For artists, DJs, venues and promoters.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-dj-tour', 'k-star-tour', 'k-mono-dates', 'k-tour-dates', 'k-concert', 'k-club-night', 'k-jazz-bars', 'k-indie-gig', 'k-le-nid', 'k-shallou', 'k-split-city', 'k-make-music'] },
   { name: 'Album release', price: 15, tag: 'Music', about: 'From the first teaser to release day: chrome, red duotone, neon notes, a receipt cover and a weekly mix.', pal: 'own', fd: 'wide', ft: 'tight', fm: 'mono', ids: ['k-thorn', 'k-receipt', 'mo-duotone', 'q-cinema', 's-neon', 'mo-three-words', 'k-highlighter', 's-lounge', 'k-podcast', 'v-launch-out', 'k-make-music'] },
@@ -1297,8 +1298,8 @@ const PACKS = [
   { name: 'Conference and talks', price: 19, tag: 'Event', about: 'Speakers, schedule, tickets, the day number and a countdown. For conferences, symposiums and meetups.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['k-gesta', 'k-graphic-dialogue', 'k-two-talks', 'k-bill-schedule', 'v-event-ticket', 'v-event-day', 'v-event-cal', 'v-city-list', 'k-countdown', 's-event-dark', 's-event-22', 'k-badges'] },
   { name: 'SaaS launch', price: 24, tag: 'Tech', about: 'Launch a product the way modern software sites look: Geist type, app tiles, features, a timeline, trust and growth.', pal: 'own', fd: 'geist', ft: 'geist', fm: 'geistmono', ids: ['mo-app-tile', 'k-innovate', 'k-website-trust', 'x-features', 'mo-spec-sheet', 'v-launch-line', 'k-plugins-post', 'k-one-agency', 'q-curve', 'k-analytics-card', 'x-kpi'] },
   { name: 'Year in numbers', price: 19, tag: 'Report', about: 'An annual report for social: big stats, donuts, rings, dot charts, bars and growth lines in one quiet system.', pal: 'own', fd: 'inter', ft: 'inter', fm: 'geistmono', ids: ['x-big-stat', 'q-donut', 'q-dark-metric', 'q-chrome-stat', 'v-stat-grid', 'v-stat-ring', 'v-dot-chart', 'v-num-stack', 'k-report-card', 'x-bar-chart', 'x-growth', 's-roi'] },
-  { name: 'Pixel drop', price: 15, tag: 'Experimental', about: 'Pixel and dot-matrix type, scan lines, glitches and halftones. For a game, a tech drop, a club night or anything a little strange.', pal: 'own', fd: 'pixelify', ft: 'geistmono', fm: 'vt323', ids: ['k-pixel-poem', 'k-pixel-mosaic', 'u-dot-word', 'u-glitch', 'u-scan', 's-neon', 'v-dot-photos', 'y-dot-grid', 'u-dot-photo', 'k-disruption', 'k-numbers-grid'] },
-  { name: 'Glass and glow', price: 24, tag: 'Glassmorphism', about: 'Frosted captions, ribbed glass, glowing frames, mist and soft orbs. For apps, beauty, tech and calm premium brands.', pal: 'own', fd: 'funnel', ft: 'instrsans', fm: 'geistmono', ids: ['x-glass-caption', 'k-mood-trend', 's-ribbed', 'v-grad-photo', 's-orb', 'k-one-agency', 'k-plugins-post', 'r-hud', 'y-focus-window', 'v-num-ring'] },
+  { name: 'Pixel drop', price: 15, tag: 'Experimental', about: 'Pixel and dot-matrix type, scan lines, glitches and halftones. For a game, a tech drop, a club night or anything a little strange.', pal: 'own', fd: 'pixelify', ft: 'geistmono', fm: 'vt323', ids: ['k-pixel-poem', 'k-pixel-mosaic', 'u-dot-word', 'u-scan', 's-neon', 'v-dot-photos', 'y-dot-grid', 'u-dot-photo', 'k-disruption', 'k-numbers-grid'] },
+  { name: 'Glass and glow', price: 24, tag: 'Glassmorphism', about: 'Frosted captions, ribbed glass, glowing frames, mist and soft orbs. For apps, beauty, tech and calm premium brands.', pal: 'own', fd: 'funnel', ft: 'instrsans', fm: 'geistmono', ids: ['x-glass-caption', 'k-mood-trend', 's-ribbed', 'v-grad-photo', 'k-one-agency', 'k-plugins-post', 'r-hud', 'y-focus-window', 'v-num-ring', 'k-glass-panels'] },
   { name: 'Nature and wellness', price: 15, tag: 'Lifestyle', about: 'Soft serif type, seasons, water and growth. For wellness studios, outdoor brands, retreats and journals.', pal: 'own', fd: 'newsreader', ft: 'tight', fm: 'mono', ids: ['k-bloom', 'k-wander', 'k-free-growth', 'k-life-water', 'k-season-teal', 'k-solar-card', 'k-donghae', 'k-summer-photo', 'k-summer-quotes', 'z-oval', 'k-stoic'] },
   { name: 'Creator personal brand', price: 15, tag: 'Creator', about: 'Introduce yourself, share tips and quotes and end every carousel with a save slide. For designers, coaches and creators.', pal: 'own', fd: 'tight', ft: 'tight', fm: 'mono', ids: ['x-profile-card', 'q-portrait-pill', 'z-portrait-card', 'k-portrait-quote', 'k-design-quote', 's-free-fonts', 'k-studio-welcome', 'mo-about', 'r-tips-cover', 'r-tip', 'k-tips-list', 'r-save-end'] },
 ].map((p) => ({ ...p, ids: p.ids.filter((id) => getTemplate(id)) }));
@@ -2763,15 +2764,23 @@ document.addEventListener('click', (e) => {
   const [k, iv] = b.dataset.arw.split(','), i = +iv, st = styleOf(state.tpl);
   if (k === '*') { if (i < 0) delete st.arrow; else st.arrow = i; }
   else { st.arw ||= {}; if (i < 0) delete st.arw[k]; else st.arw[k] = i; }
-  const bar = b.closest('.arw-bar'), x = bar.scrollLeft;
-  save(); click('tap'); drawEditor();
-  requestAnimationFrame(() => { const nb = $(`[data-arw="${k},${iv}"]`)?.closest('.arw-bar'); if (nb) nb.scrollLeft = x; });
+  // only the buttons change state; the panel stays where it is and the preview redraws
+  $$('.arw-b', b.closest('.arw-bar')).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+  b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  save(); click('tap'); soon();
+  requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-canvas] .bi-arw, [data-canvas] svg.bi-arr').forEach((a) => a.animate?.([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' }))));
 });
 // the route dice: a new seed each roll, saved with the design; undo works like any other change
 document.addEventListener('click', (e) => {
   const d = e.target.closest('[data-route-dice]'), r = e.target.closest('[data-route-reset]'); if (!d && !r) return;
-  const st = styleOf(state.tpl); if (d) st.rseed = 1 + Math.floor(Math.random() * 2 ** 31); else delete st.rseed;
-  save(); click('tap'); drawEditor();
+  const st = styleOf(state.tpl), had = !!st.rseed; if (d) st.rseed = 1 + Math.floor(Math.random() * 2 ** 31); else delete st.rseed;
+  save(); click('tap');
+  if (had !== !!st.rseed) drawEditor(); else soon();
+  // the new route draws itself in, like a line being run
+  requestAnimationFrame(() => requestAnimationFrame(() => $$('[data-canvas] .bi-rt').forEach((p) => {
+    const L = p.getTotalLength?.() || 0; if (!L) return;
+    p.animate([{ strokeDasharray: `${L} ${L}`, strokeDashoffset: L }, { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }], { duration: 900, easing: 'cubic-bezier(.65,0,.35,1)' });
+  })));
 });
 /* ---------------- photo look: black and white, brightness, contrast, saturation, blur ---------------- */
 const greyByDefault = (id) => /img\([^)]*'(grey|soft)'/.test(String(getTemplate(id)?.html || ''));
@@ -2912,7 +2921,8 @@ function drawProfileStats() { const h = location.hash.split('/')[2]; const key =
 const _lum = (c) => { const m = String(c).match(/[\d.]+/g); if (!m || m.length < 3) return null; const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return { L: .2126 * r + .7152 * g + .0722 * b, a: m[3] == null ? 1 : +m[3] }; };
 function paintUnder(p, adEl) {
   const r = p.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 24);
-  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || !document.elementsFromPoint) return null;
+  // off screen we cannot see what is drawn under the text, so we do not guess (a guess turned dark text on a white square white)
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || !document.elementsFromPoint) return 'unknown';
   for (const e of document.elementsFromPoint(x, y)) {
     if (e === p || p.contains(e)) continue;
     if (!adEl.contains(e)) return null;
@@ -2931,7 +2941,7 @@ function inkGuard(adEl) {
     // a pill or label that paints its own background is judged against that, not against what lies under it
     const own = _lum(cs.backgroundColor);
     const under = own && own.a > .5 ? own : paintUnder(p, adEl);
-    if (under === 'photo') continue;
+    if (under === 'photo' || under === 'unknown') continue;
     if (under) { bg = under; e = null; }
     while (e) {
       const c = getComputedStyle(e); if (c.backgroundImage && c.backgroundImage !== 'none') { photo = true; break; }

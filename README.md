@@ -6,7 +6,7 @@
 
 **Clean ads for every feed. Pick a look, add your photo and logo, export every format.**
 
-A browser studio for social media and web ads: 553 templates, 13 formats, 86 fonts, a full editor with layers, rulers and guides, 34 packs of matching posts (17 of them premium campaigns), My packs for your edited copies and projects for planning a series. No framework, no build step, no server.
+A browser studio for social media and web ads: 537 templates, 13 formats, 86 fonts, a full editor with layers, rulers and guides, 34 packs of matching posts (17 of them premium campaigns), My packs for your edited copies and projects for planning a series. No framework, no build step, no server.
 
 [**Open the studio**](https://denysovski.github.io/BrandIt/studio/) &nbsp;·&nbsp; [Library](https://denysovski.github.io/BrandIt/studio/#/library) &nbsp;·&nbsp; [Packs](https://denysovski.github.io/BrandIt/studio/#/sets) &nbsp;·&nbsp; [Marketing guide](https://denysovski.github.io/BrandIt/studio/#/guide)
 
@@ -24,7 +24,7 @@ A browser studio for social media and web ads: 553 templates, 13 formats, 86 fon
 
 | | |
 |---|---|
-| **Templates** | 553 designs in fourteen styles: Minimal, Gradient, Professional, Data & stats, Bold photo, Brand identity, Shapes, Swiss, Carousel, Event, Editorial, Sport, Music and Fashion. Posters, banners and posts only: invoices, documents and business cards moved to [InvoBrand](https://github.com/denysovski/InvoBrand). Each design sits in one style only. Every one is a photo and text, so your own picture finishes it. |
+| **Templates** | 537 designs in fourteen styles: Minimal, Gradient, Professional, Data & stats, Bold photo, Brand identity, Shapes, Swiss, Carousel, Event, Editorial, Sport, Music and Fashion. Posters, banners and posts only: invoices, documents and business cards moved to [InvoBrand](https://github.com/denysovski/InvoBrand). Each design sits in one style only. Every one is a photo and text, so your own picture finishes it. |
 | **Formats** | 13 sizes for Instagram, stories, Pinterest, YouTube, X, Facebook, banners and print, plus any custom size. Layouts adapt with container queries. |
 | **Editor** | Text, photo, colours, type, size and series tabs. Rulers, mirrored magnetic guides, zoom to the pointer, drag to pan, and text you drag straight in the preview. |
 | **Type** | 86 self-hosted fonts in five groups (sans, display, serif, mono, pixel and experimental), or import your own. The library pairs two fonts at random on every refresh. |

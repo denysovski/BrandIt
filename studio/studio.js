@@ -1044,10 +1044,10 @@ $('[data-slots]').addEventListener('change', async (e) => {
   { const ad = $('[data-canvas] .bi-ad'); if (ad && !cov) { const R = ad.getBoundingClientRect(); st.bgHide = [...ad.children].filter((n) => !n.matches('p, img, .bi-extra, .bi-cover, .bi-dg, .bi-addt') && !n.textContent.trim() && !n.querySelector('img, p, svg') && n.classList[0] && (() => { const r = n.getBoundingClientRect(); return r.width >= R.width * .9 && r.height >= R.height * .9; })()).map((n) => n.classList[0]); } }
   if (cov) cov.src = src; else { const id = uid(); (st.extra ||= []).unshift({ id, src, cover: true, px: 50, py: 50 }); if (st.layers?.order) st.layers.order = ['x:' + id, ...st.layers.order]; }
   layerSel = 'x:' + (st.extra.find((x) => x.cover)?.id); picked = null;
-  save(); click('ok'); drawEditor(); status('Background image set. Drag it in the preview to place it.');
+  save(); click('ok'); { const box = $('[data-slots]'); if (cov) drawEditor(); else { smoothHeight(box, () => drawEditor(), 380); popIn($('.bg-slot', box)); } } status('Background image set. Drag it in the preview to place it.');
 });
 $('[data-slots]').addEventListener('click', (e) => {
-  if (e.target.closest('[data-bg-del]')) { const st = styleOf(state.tpl), cov = (st.extra || []).find((x) => x.cover); if (!cov) return; st.extra = st.extra.filter((x) => x !== cov); delete st.bgHide; if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + cov.id); if (layerSel === 'x:' + cov.id) layerSel = null; save(); click('tap'); drawEditor(); return; }
+  if (e.target.closest('[data-bg-del]')) { const st = styleOf(state.tpl), cov = (st.extra || []).find((x) => x.cover); if (!cov) return; st.extra = st.extra.filter((x) => x !== cov); delete st.bgHide; if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + cov.id); if (layerSel === 'x:' + cov.id) layerSel = null; save(); click('tap'); { const box = $('[data-slots]'); scrollBackTo(box); popOut($('.bg-slot', box), () => { smoothHeight(box, () => drawEditor(), 380); popIn($('.bg-add', box)); }); } return; }
   if (e.target.closest('.slot-rep')) return;
   if (e.target.closest('[data-main-sel]')) { const on = layerSel === 'photo' && photoSel === 'photo'; picked = null; layerSel = on ? null : 'photo'; photoSel = on ? null : 'photo'; click('tap'); drawCanvas(); drawLayers(); return; }
   const go = e.target.closest('[data-layer-go]'); if (go) { layerSel = go.dataset.layerGo; photoSel = null; picked = null; $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'layers'))); $$('[data-pane]').forEach((pn) => { pn.hidden = pn.dataset.pane !== 'layers'; }); drawLayers(); drawCanvas(); }
@@ -2134,7 +2134,7 @@ $('[data-pane="layers"]').addEventListener('click', async (e) => {
   const vis = e.target.closest('[data-lvis]'); if (vis) { const k = vis.dataset.lvis; st.layers ||= {}; st.layers.hide ||= {}; const off = !st.layers.hide[k]; membersOf(k).forEach((m) => { if (off) st.layers.hide[m] = true; else delete st.layers.hide[m]; }); save(); drawLayers(); soon(); return; }
   const mv = e.target.closest('[data-lmove]'); if (mv) { const [k, d] = mv.dataset.lmove.split(','); setOrder((o) => { const i = o.indexOf(k), j = i + +d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; }); click('tap'); return; }
   const to = e.target.closest('[data-lto]'); if (to) { const [k, w] = to.dataset.lto.split(','); setOrder((o) => { o.splice(o.indexOf(k), 1); if (w === 'front') o.push(k); else o.unshift(k); }); click('tap'); return; }
-  const del = e.target.closest('[data-xdel]'); if (del) { if (!(await ask('Delete this image?', 'It is removed from this post. This cannot be undone.'))) return; st.extra = (st.extra || []).filter((x) => x.id !== del.dataset.xdel); if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + del.dataset.xdel); layerSel = null; save(); drawLayers(); soon(); return; }
+  const del = e.target.closest('[data-xdel]'); if (del) { if (!(await ask('Delete this image?', 'It is removed from this post. This cannot be undone.'))) return; st.extra = (st.extra || []).filter((x) => x.id !== del.dataset.xdel); if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + del.dataset.xdel); layerSel = null; save(); soon(); { const row = $(`[data-layers] [data-layer="x:${del.dataset.xdel}"]`); scrollBackTo($('[data-layers]')); drawLayerProps(); popOut(row, () => drawLayers(), true); } return; }
   const rs = e.target.closest('[data-lreset]'); if (rs) { delete st.photoFx; if (st.layers?.op) delete st.layers.op.photo; save(); drawLayers(); soon(); return; }
   const li = e.target.closest('[data-layer]'); if (li) { const lk = li.dataset.layer; if (lk.startsWith('p:')) { layerSel = 'photo'; photoSel = 'photo:' + lk.slice(2); } else { layerSel = lk; photoSel = lk === 'photo' ? 'photo' : null; } picked = layerSel.startsWith('t') ? layerSel.slice(1) : null; drawLayers(); drawCanvas(); }
 });
@@ -2157,7 +2157,7 @@ document.addEventListener('change', async (e) => {
   const st = styleOf(state.tpl), id = uid(); (st.extra ||= []).push({ id, src, x: 50, y: 50, w: 40 });
   layerSel = 'x:' + id; picked = null; save(); click('ok');
   { $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === 'layers'))); $$('[data-pane]').forEach((pn) => { pn.hidden = pn.dataset.pane !== 'layers'; }); }
-  drawEditor(); toast('Image added. Drag it in the preview to place it.');
+  { const box = $('[data-layers]'); box ? smoothHeight(box, () => drawEditor(), 380) : drawEditor(); popIn($(`[data-layers] [data-layer="x:${id}"]`)); } toast('Image added. Drag it in the preview to place it.');
 });
 
 // a box that grows or shrinks to its new content instead of jumping
@@ -2179,6 +2179,20 @@ function scrollBackTo(box, gap = 120) {
   const target = Math.max(0, cur + box.getBoundingClientRect().top - top - gap);
   if (target >= cur) return;
   (win ? window : sc).scrollTo({ top: target, behavior: reduceMotion() ? 'auto' : 'smooth' });
+}
+// a new row fades and settles into place
+function popIn(el) { if (!el || reduceMotion()) return; el.animate([{ opacity: 0, transform: 'translateY(6px) scale(.97)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)', delay: 60, fill: 'backwards' }); }
+// a row fades and folds away, then the rest is redrawn
+function popOut(el, then, fold = false) {
+  if (!el || reduceMotion()) return then();
+  const h = el.offsetHeight, fr = [{ opacity: 1, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'scale(.97)', filter: 'blur(3px)' }];
+  const an = el.animate(fr, { duration: 200, easing: 'ease-in', fill: 'forwards' });
+  an.onfinish = () => {
+    if (!fold) return then();
+    el.style.overflow = 'hidden';
+    const cs = getComputedStyle(el), f = el.animate([{ height: h + 'px', minHeight: h + 'px', marginTop: cs.marginTop, marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom }, { height: '0px', minHeight: '0px', marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+    f.onfinish = then;
+  };
 }
 // content that fades out, then the box closes around what is left
 function fadeThen(box, change, ms = 360) {

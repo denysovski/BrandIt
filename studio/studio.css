@@ -2180,7 +2180,8 @@ img { -webkit-user-drag: none; }
 
 /* desktop editor sidebars: the scrollbar is always there, not only on hover */
 @media (min-width: 1101px) {
-  #editor .panel, #editor .variants { scrollbar-width: thin !important; scrollbar-color: color-mix(in srgb, var(--ink) 32%, transparent) color-mix(in srgb, var(--ink) 6%, transparent) !important; overflow-y: scroll !important; }
+  #editor .panel, #editor .variants { scrollbar-width: none !important; overflow-y: auto !important; }
+  #editor .panel::-webkit-scrollbar, #editor .variants::-webkit-scrollbar { display: none; }
 }
 /* phones: open menus are the top layer and half the window tall at most, scrolling inside */
 .dd.open { z-index: 120; }
@@ -2289,3 +2290,48 @@ html.ed-mob .dock-tog.pulse { animation: dock-pulse 1.6s var(--ease) 3; }
 .arw-b.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 .arw-i { width: 20px; height: 20px; overflow: visible; }
 .tpl-tools .btn { gap: 8px; }
+/* editor: panes switch without a hop, every slider shows a pointer */
+.editor .pane { animation: none !important; }
+input[type="range"] { cursor: pointer; }
+.editor .canvas.swap { will-change: filter, opacity; }
+/* font menus under a text: as wide as the field, never taller than a few rows, inside the panel */
+#editor .field { position: relative; }
+#editor .ftools .dd { position: static; }
+#editor .ftools .dd-list { left: 0; right: 0; width: auto; min-width: 0; max-width: none; max-height: min(300px, 46vh); top: calc(100% + 6px); }
+#editor .fontrow .dd-list, #editor .pane .dd.full .dd-list { max-height: min(320px, 50vh); }
+/* every colour button in the editor is a round swatch, like the shade colours */
+#editor .cdot { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: none; overflow: visible; }
+#editor .cdot i { inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+#editor .cdot:hover i { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 0 0 3px color-mix(in srgb, var(--ink) 25%, transparent); }
+/* info bubbles: a small (i) next to a title, the text floats on the top layer */
+.g-info { display: flex; align-items: center; gap: 6px; }
+.info { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: color .2s, background-color .2s; }
+.info:hover, .info:focus-visible { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.info svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.tipb { position: fixed; z-index: 2147483600; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 12.5px; line-height: 1.45; box-shadow: 0 18px 40px -16px rgba(0,0,0,.45); pointer-events: none; opacity: 0; transform: translateY(4px) scale(.98); transition: opacity .18s ease, transform .22s cubic-bezier(.22,1,.36,1); }
+.tipb[data-side="t"] { transform: translateY(-4px) scale(.98); }
+.tipb.on { opacity: 1; transform: none; }
+.tipb[hidden] { display: block !important; visibility: hidden; }
+/* shade arrow: a tail you can drag too */
+.dg-handle .dg-tail { cursor: grab; pointer-events: auto; }
+.dg-handle .dg-tail circle { fill: rgba(255,255,255,.9); stroke: rgba(0,0,0,.45); stroke-width: 1.5; }
+.dg-handle .dg-tail circle.in { fill: rgba(0,0,0,.55); stroke: none; }
+.dg-handle.line line { stroke-dasharray: 5 5; }
+#editor .shade .dd.full { display: grid; }
+/* logo: the tick sits right of the title and opens its sliders; each slider has its name above it */
+.logo-head { display: flex; align-items: center; justify-content: space-between; }
+.logo-head .logo-chk { margin: 0; }
+.range.stack { display: grid !important; grid-template-columns: 1fr auto; gap: 6px 10px; }
+.range.stack > span { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.range.stack > input { grid-column: 1 / -1; width: 100%; }
+/* snap lock in the canvas bar: white with a black lock when it is on (dark), black with a white lock in light */
+#editor .tb.tb-lock svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="dark"] #editor .tb.tb-lock.on { background: #fff; color: #0b0b0b; border-color: #fff; }
+/* layer numbers: 1 is the top layer */
+.layer .lnum { flex: none; width: 18px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.layer.on .lnum { color: inherit; }
+/* guide: Open the library turns orange with white text on hover */
+.g-end { transition: background-color .3s cubic-bezier(.22,1,.36,1), color .3s cubic-bezier(.22,1,.36,1), border-color .3s cubic-bezier(.22,1,.36,1); }
+.g-end:hover, .g-end:focus-visible { background: #e8401c !important; border-color: #e8401c !important; color: #fff !important; }
+#editor .bg-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; width: 100%; }
+#editor .bg-add svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

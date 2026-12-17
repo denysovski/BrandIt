@@ -21,7 +21,7 @@
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<link rel="stylesheet" href="studio.css?v=122">
+<link rel="stylesheet" href="studio.css?v=123">
 <script>try{var t=localStorage.getItem("brandit.theme")||"dark";t=t.replace(/"/g,"");if(!localStorage.getItem("brandit.session"))t="dark";document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
@@ -82,13 +82,11 @@
 
         <div class="pane" data-pane="text" role="tabpanel">
           <button type="button" class="btn btn--save wide add-text" data-add-text><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add text</button>
-          <div class="fontrow"><div class="dd full" data-dd="fd" data-label="Headline font"></div><div class="dd full" data-dd="ft" data-label="Text font"></div></div>
+          <label class="check"><input type="checkbox" data-lookone checked> One look for the whole template</label>
+          <div class="reveal" data-fontrow-wrap><div><div class="fontrow"><div class="dd full" data-dd="fd" data-label="Headline font"></div><div class="dd full" data-dd="ft" data-label="Text font"></div></div></div></div>
           <input type="file" accept=".ttf,.otf,.woff,.woff2,font/*" data-font-file hidden>
-          <label class="check"><input type="checkbox" data-onefont> One font for every text</label>
-          <div class="reveal" data-onefont-wrap><div><div class="dd full" data-dd="onefont" data-label="Font"></div></div></div>
           <div data-tpl-tools class="tpl-tools" hidden></div>
           <div data-fields class="fields"></div>
-          <div class="row2"><button type="button" class="btn btn--line" data-reset="text">Back to example</button><button type="button" class="btn btn--line" data-reset="nudge">Reset positions</button></div>
         </div>
 
         <div class="pane" data-pane="photo" role="tabpanel" hidden>
@@ -96,7 +94,6 @@
           <div class="slots" data-slots></div>
           <div class="add-own" data-one-photo>
             <label class="btn btn--line file-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add image<input type="file" accept="image/*" data-add-img hidden></label>
-            <p class="hint">A new picture on top of the design. Move it, round its corners and adjust it in Layers.</p>
           </div>
           <p class="g-title" data-photo-pos-t>Selected photo</p>
           <div class="group" data-photo-pos>
@@ -107,38 +104,27 @@
           </div>
           <div class="group photofx" data-photo-fx></div>
           <button type="button" class="btn btn--line" data-reset="photo">Reset photos</button>
-          <p class="g-title logo-t">Logo</p>
-          <div class="group logo-grp">
-            <label class="check small"><input type="checkbox" data-logo-show checked> Show logo</label>
-            <label class="range"><span>Logo size</span><input type="range" min=".4" max="3" step=".05" data-st="ls"></label>
-            <label class="range"><span>Logo left – right</span><input type="range" min="-45" max="45" step=".5" data-st="lx"></label>
-            <label class="range"><span>Logo up – down</span><input type="range" min="-45" max="45" step=".5" data-st="ly"></label>
-          </div>
+          <div class="g-title logo-t logo-head"><span>Logo</span><label class="check small logo-chk" title="Show logo"><input type="checkbox" data-logo-show checked aria-label="Show logo"></label></div>
+          <div class="reveal is-open" data-logo-wrap><div><div class="group logo-grp">
+            <label class="range stack"><span>Logo size</span><input type="range" min=".4" max="3" step=".05" data-st="ls"></label>
+            <label class="range stack"><span>Axis X</span><input type="range" min="-45" max="45" step=".5" data-st="lx"></label>
+            <label class="range stack"><span>Axis Y</span><input type="range" min="-45" max="45" step=".5" data-st="ly"></label>
+          </div></div></div>
         </div>
 
         <div class="pane" data-pane="layers" role="tabpanel" hidden>
-          <div class="mover mover-top">
-            <label class="check small"><input type="checkbox" data-snap checked> Snap to grid and centre, keep inside the edges</label>
-            <p class="hint" data-picked hidden></p>
-            <div class="pad" data-nudge aria-label="Move text">
-              <button type="button" class="u" data-move="0,-1" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
-              <button type="button" class="l" data-move="-1,0" aria-label="Move left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-              <button type="button" class="c" data-move="center" aria-label="Centre horizontally"><i></i></button>
-              <button type="button" class="r" data-move="1,0" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-              <button type="button" class="d" data-move="0,1" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-            </div>
-          </div>
+          <p class="hint" data-picked hidden></p>
           <div class="layers-ui" data-layers-ui>
-          <div class="layers-head"><p class="label">Layers</p><label class="btn btn--line file-btn add-img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add image<input type="file" accept="image/*" data-add-img hidden></label></div>
+          <div class="layers-head"><p class="label">Layers</p></div>
           <ol class="layers" data-layers></ol>
           <div class="layer-props" data-layer-props></div>
           </div>
         </div>
         <div class="pane" data-pane="colours" role="tabpanel" hidden>
-          <p class="g-title">Ready-made colours</p>
+          <p class="g-title">Colour palettes</p>
           <div class="swatches" data-ed-pals></div>
           <p class="g-title" data-ed-grads-l>Gradient over the photo</p><div class="chips" data-ed-grads></div><div class="gradc" data-gradc></div>
-          <p class="g-title">Shade</p>
+          <p class="g-title g-info">Shade<button type="button" class="info" data-info="Drag the arrow on the preview: its tail is where the colour starts, its head is where it is full. Both ends can go anywhere, even across the whole design. Curve makes the fade start or end softer." aria-label="About the shade"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></p>
           <div class="shade" data-shade></div>
           <p class="g-title">Your own colours</p>
           <div class="colours" data-ed-colours></div>
@@ -428,6 +414,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=124"></script>
+<script type="module" src="studio.js?v=125"></script>
 </body>
 </html>

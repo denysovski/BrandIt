@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows } from '../lib/brandit.js?v=53';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=54';
 import Lenis from './vendor/lenis.mjs?v=1';
 
 const FONTS = '../fonts/';
@@ -278,7 +278,8 @@ addEventListener('wheel', (e) => {
   }, true);
   addEventListener('mousemove', (e) => { if (!on) return; my = e.clientY; if (Math.abs(e.clientY - ay) > 10) moved = true; }, { passive: true });
   addEventListener('mouseup', (e) => { if (on && e.button === 1) { held = false; if (moved) stop(); } }, true);
-  addEventListener('auxclick', (e) => { if (e.button === 1 && (on || !held)) e.preventDefault(); }, true);
+  // a middle click on a link opens it in a new tab as usual; only the autoscroll's own clicks are swallowed
+  addEventListener('auxclick', (e) => { if (e.button === 1 && !e.target.closest?.('a[href]') && (on || !held)) e.preventDefault(); }, true);
   addEventListener('keydown', (e) => { if (on && e.key === 'Escape') stop(); });
   addEventListener('wheel', () => stop(), { passive: true });
   addEventListener('blur', stop);
@@ -574,8 +575,12 @@ const fontKind = (k) => Object.keys(FONT_KIND).find((g) => FONT_KIND[g].includes
 const fontItems = (lbl) => [...(lbl ? [{ value: '', label: lbl }] : []), ...['Sans', 'Display', 'Serif', 'Mono', 'Pixel & experimental'].flatMap((g) => [{ group: g }, ...Object.entries(fonts).filter(([k]) => fontKind(k) === g).map(([k, v]) => ({ value: k, label: v.label, font: `'${v.family}'` }))]), ...(state.userFonts.length ? [{ group: 'Imported' }, ...state.userFonts.map((f) => ({ value: f.name, label: f.name, font: `'${f.name}'` }))] : []), { group: ' ' }, { value: '__import', label: '+ Import font (TTF, OTF, WOFF)' }];
 let fontImportTo = null;
 const withImport = (fn) => (v) => { if (v === '__import') { fontImportTo = fn; $('[data-font-file]').click(); return; } fn(v); };
+let edShownTpl = null;
 function drawEditor() {
   const tpl = getTemplate(state.tpl), st = styleOf(tpl.id);
+  // switching to another template: the canvas blurs out and the new design sharpens in
+  if (edShownTpl && edShownTpl !== tpl.id && !reduceMotion()) { const cv = $('[data-canvas]'); cv.classList.add('swap'); cv.animate([{ filter: 'blur(14px)', opacity: .35, transform: 'scale(.985)' }, { filter: 'blur(0)', opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => cv.classList.remove('swap'); }
+  edShownTpl = tpl.id;
   // the editor starts with the fonts the library showed; after that the choice is the user's
   if (st.sf !== 2) { if (!st.fd && !st.ft && !st.fm) Object.assign(st, baseFonts(tpl.id)); st.sf = 2; save(); }
   $('[data-ed-name]').textContent = tpl.name;
@@ -599,10 +604,10 @@ function drawEditor() {
       const cols = [['#000000', 'Black'], ['#ffffff', 'White'], [st.accent || base.accent, 'Accent'], [st.bg || base.bg, 'Background']], cur = d.c || '#000000', known = cols.some(([c]) => c === cur);
       box.innerHTML = `<div class="chips dg-kinds" role="group" aria-label="Shape">${[['fade', 'Fade'], ['arch', 'Arch'], ['vignette', 'Vignette']].map(([k, l]) => `<button type="button" class="chip" data-dgk="${k}" aria-pressed="${(d.kind || 'fade') === k}">${l}</button>`).join('')}</div>
         <div class="dg-cols">${cols.map(([c, l]) => `<button type="button" class="dg-col" data-dgc="${esc(c)}" aria-pressed="${cur === c}" title="${l}" aria-label="${l}"><i style="--c:${esc(c)}"></i></button>`).join('')}<button type="button" class="dg-col own" data-dg-pick data-v="${esc(cur)}" aria-pressed="${!known}" title="Your own colour" aria-label="Your own colour"><i style="--c:${esc(known ? 'transparent' : cur)}"></i></button></div>
-        <div class="group dg-ranges">${rng('data-dgr', 's', 'Reach', .05, 1, .01, d.s ?? .6)}${rng('data-dgr', 'soft', 'Softness', .08, 1, .01, d.soft ?? 1)}${rng('data-dgr', 'op', 'Opacity', 0, 1, .01, d.op ?? +(0.35 + (d.s ?? .6) * 0.65).toFixed(2))}${d.kind === 'arch' ? rng('data-dgr', 'w', 'Arch width', 0, 1, .01, d.w ?? .6) : ''}</div>
-        <label class="gc-blend">Blend <select data-dg-blend>${BLENDS.map(([k, l]) => `<option value="${k}"${(d.blend || 'normal') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        <p class="hint dg-hint">${d.kind === 'vignette' ? 'Reach and softness set how far it comes in from the edges.' : 'Drag the arrow on the canvas to turn it and set how far it reaches.'}</p>
+        <div class="group dg-ranges">${rng('data-dgr', 's', 'Reach', .05, 1, .01, d.s ?? .6)}${rng('data-dgr', 'soft', 'Softness', .08, 1, .01, d.soft ?? 1)}${rng('data-dgr', 'op', 'Opacity', 0, 1, .01, d.op ?? +(0.35 + (d.s ?? .6) * 0.65).toFixed(2))}${isLineShade(d) ? rng('data-dgr', 'curve', 'Curve', -1, 1, .01, d.curve ?? 0) : ''}${d.kind === 'arch' ? rng('data-dgr', 'w', 'Arch width', 0, 1, .01, d.w ?? .6) : ''}</div>
+        <div class="dd full" data-dd="dg-blend" data-label="Blend"></div>
         <button type="button" class="btn btn--line" data-dg-off>Remove shade</button>`;
+      dd('dg-blend', BLENDS.map(([k, l]) => ({ value: k, label: l })), d.blend || 'normal', (v) => { st.dg.blend = v; save(); soon(); });
     } }
   // type
   dd('fd', fontItems(''), styleFor(state.tpl).fd || 'tight', withImport((v) => { st.fd = v; st.fdOwn = true; save(); drawEditor(); }));
@@ -612,17 +617,17 @@ function drawEditor() {
   { const cov = (st.extra || []).find((x) => x.cover);
     const bgRow = cov
       ? `<div class="slot bg-slot" data-layer-go="x:${cov.id}" role="button" tabindex="0"><img src="${cov.src}" alt=""><span>Background image</span><span class="slot-acts"><label class="slot-rep">Replace<input type="file" accept="image/*" data-bg-image hidden></label><button type="button" class="slot-del" data-bg-del aria-label="Remove the background image" title="Remove">${IC.trash}</button></span></div>`
-      : `<label class="btn btn--line file-btn bg-add">Replace background colour with image<input type="file" accept="image/*" data-bg-image hidden></label>`;
+      : `<label class="btn btn--line file-btn bg-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add background image<input type="file" accept="image/*" data-bg-image hidden></label>`;
     // a template whose first photo slot is its background shows that photo under Background only, not twice
     const bgSlot = slots[0] === 'Background';
     const bgRowT = bgSlot && !cov ? (() => { const src = slotsFor(tpl.id)[0], on = !!src && selKey() === srcKey(src); return `<div class="slot bg-slot${on ? ' on' : ''}" data-slot-sel="0" role="button" tabindex="0" aria-pressed="${on}">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>Background image</span><label class="slot-rep">${src ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-slot="0" hidden></label></div>`; })() : '';
     const photoRows = !hasPhoto(tpl) ? '' : slots.length
       ? slots.map((l, i) => { if (bgSlot && i === 0) return ''; const src = slotsFor(tpl.id)[i], on = !!src && selKey() === srcKey(src); return `<div class="slot${on ? ' on' : ''}" data-slot-sel="${i}" role="button" tabindex="0" aria-pressed="${on}">${src ? `<img src="${src}" alt="">` : '<i>+</i>'}<span>${esc(l)}</span><label class="slot-rep">${src ? 'Replace' : 'Upload'}<input type="file" accept="image/*" data-slot="${i}" hidden></label></div>`; }).join('')
       : `<div class="slot" data-main-sel role="button" tabindex="0" aria-pressed="false"><img data-main-thumb alt=""><span>Photo</span><label class="slot-rep">Replace<input type="file" accept="image/*" data-ed-image hidden></label></div>`;
-    $('[data-slots]').innerHTML = `<p class="g-title">Background</p>${bgRowT || bgRow}` + (photoRows ? `<p class="g-title">Template photos</p>${photoRows}` : '') + `<p class="g-title">Your images</p>`; }
+    $('[data-slots]').innerHTML = `<p class="g-title">Background</p>${bgRowT || bgRow}` + (photoRows ? `<p class="g-title">Template photos</p>${photoRows}` : '') + `<p class="g-title g-info">Other media<button type="button" class="info" data-info="A new picture on top of the design. Move it in the preview, round its corners and adjust it in Layers." aria-label="About other media"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button></p>`; }
   syncPhotoSliders();
   { const ph = hasPhoto(tpl); $('[data-photo-pos]').hidden = !ph; $('[data-photo-pos-t]').hidden = !ph; $('[data-reset="photo"]').hidden = !ph; }
-  { const ls = $('[data-logo-show]'); if (ls) ls.checked = !st.hideLogo; }
+  { const ls = $('[data-logo-show]'); if (ls) ls.checked = !st.hideLogo; $('[data-logo-wrap]')?.classList.toggle('is-open', !st.hideLogo); }
   $('[data-ed-grads]').hidden = !hasPhoto(tpl); $('[data-ed-grads-l]').hidden = !hasPhoto(tpl);
   $('[data-ed-grads]').innerHTML = [['', 'None'], ...Object.entries(gradients).map(([k, v]) => [k, v.label]), ...(state.myGrads || []).map((g) => ['my:' + g.id, g.label])].map(([k, l]) => `<button type="button" class="chip" data-grad="${k}" aria-pressed="${(k.startsWith('my:') ? st.grad === 'custom' && st.gradFrom === k : (st.grad || '') === k)}">${esc(l)}</button>`).join('')
     + `<button type="button" class="chip chip--edit" data-grad="custom" aria-pressed="${st.grad === 'custom' && !st.gradFrom}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z"/></svg>Make your own</button>`;
@@ -630,9 +635,10 @@ function drawEditor() {
   // text fields, each with its own font, size and colour
   const addt = st.addt || [], values = { ...tpl.fields, ...Object.fromEntries(addt.map((k) => [k, (state.fields[tpl.id] || {})[k] ?? 'Lorem ipsum'])), ...Object.fromEntries(Object.entries(state.fields[tpl.id] || {}).filter(([k]) => k in tpl.fields)) };
   const map = fieldMap(tpl.id);
-  $('[data-onefont]').checked = !!st.oneFont;
-  $('[data-onefont-wrap]').classList.toggle('is-open', !!st.oneFont);
-  if (st.oneFont) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); if (v) { st.fdOwn = st.ftOwn = true; } else { delete st.fdOwn; delete st.ftOwn; } Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
+  // one look for the whole template: a headline font and a text font; untick it to set each text on its own
+  $('[data-lookone]').checked = !st.perField;
+  $('[data-fontrow-wrap]').classList.toggle('is-open', !st.perField);
+  if (false) dd('onefont', fontItems(''), st.fd || 'tight', withImport((v) => { ['fd', 'ft', 'fm'].forEach((k) => (v ? (st[k] = v) : delete st[k])); if (v) { st.fdOwn = st.ftOwn = true; } else { delete st.fdOwn; delete st.ftOwn; } Object.values(st.el || {}).forEach((e) => delete e.f); save(); drawEditor(); }));
   // template tools: a dice for the running route
   { const tt = $('[data-tpl-tools]'), hasRoute = !!tpl.route;
     const hasArr = hasArrows(render(tpl.id, {}));
@@ -641,12 +647,11 @@ function drawEditor() {
   $('[data-fields]').innerHTML = Object.entries(values).map(([k, v]) => {
     const long = String(tpl.fields[k] ?? v).includes('\n') || String(tpl.fields[k] ?? v).length > 40;
     const ns = map[k] || [], e = (st.el || {})[ns[0]] || {};
-    const tools = ns.length ? `<div class="ftools">${st.oneFont ? '' : `<div class="dd mini" data-dd="ff-${k}"></div>`}<span class="sizer"><button type="button" data-fz="${k},-1" aria-label="Smaller text">A−</button><output>${Math.round((e.z || 1) * 100)}%</output><button type="button" data-fz="${k},1" aria-label="Bigger text">A+</button></span><button type="button" class="sel" data-select="${k}">Select</button><button type="button" class="cdot" title="Text colour" aria-label="Text colour" data-fcp="${k}" data-v="${esc(e.c || '#ffffff')}"><i style="background:${e.c || 'conic-gradient(#e8401c,#1f3fe0,#c6f432,#e8401c)'}"></i></button>${e.c ? `<button type="button" class="link" data-fcx="${k}">Reset colour</button>` : ''}</div>` : '';
+    const tools = ns.length ? `<div class="ftools">${!st.perField ? '' : `<div class="dd mini" data-dd="ff-${k}"></div>`}<span class="sizer"><button type="button" data-fz="${k},-1" aria-label="Smaller text">A−</button><output data-fzpx="${k}">–</output><button type="button" data-fz="${k},1" aria-label="Bigger text">A+</button></span><button type="button" class="sel" data-select="${k}">Select</button><button type="button" class="cdot" title="Text colour" aria-label="Text colour" data-fcp="${k}" data-v="${esc(e.c || '#ffffff')}"><i style="background:${e.c || 'conic-gradient(#e8401c,#1f3fe0,#c6f432,#e8401c)'}"></i></button>${e.c ? `<button type="button" class="link" data-fcx="${k}">Reset colour</button>` : ''}</div>` : '';
     const added = addt.includes(k);
     return `<div class="field${added ? ' field--added' : ''}"><label for="f-${k}">${added ? `Added text ${addt.indexOf(k) + 1}<button type="button" class="fdel" data-addt-del="${k}" aria-label="Delete this text" title="Delete this text">${IC.trash}</button>` : esc({ values: 'chart values · 1 to 9 numbers', bars: 'bars · 1 to 9 numbers' }[k] || k)}</label>${long ? `<textarea id="f-${k}" data-k="${k}" rows="${Math.min(8, String(v).split('\n').length + 1)}">${esc(v)}</textarea>` : `<input id="f-${k}" data-k="${k}" value="${esc(v)}">`}${tools}${/[→↗↑↖←↙↓↘⌄➔➝⟶]/.test(String(v)) ? arwBar(k, (st.arw || {})[k]) : ''}</div>`;
   }).join('');
-  if (!st.oneFont) for (const [k, ns] of Object.entries(map)) if (ns.length) dd(`ff-${k}`, fontItems('Font'), ((st.el || {})[ns[0]] || {}).f || '', withImport((v) => { ns.forEach((n) => { const e = elOf(n); v ? (e.f = v) : delete e.f; }); save(); drawEditor(); }));
-  $('[data-snap]').checked = state.snap !== false;
+  if (st.perField) for (const [k, ns] of Object.entries(map)) if (ns.length) dd(`ff-${k}`, fontItems('Font'), ((st.el || {})[ns[0]] || {}).f || '', withImport((v) => { ns.forEach((n) => { const e = elOf(n); v ? (e.f = v) : delete e.f; }); save(); drawEditor(); }));
   // series
   const pg = st.pager || {};
   $('[data-pager-kinds]').innerHTML = [['none', 'None'], ...Object.entries(pagerKinds)].map(([k, l]) => `<button type="button" class="chip" data-pk="${k}" aria-pressed="${(pg.kind || 'none') === k}">${l}</button>`).join('');
@@ -654,6 +659,8 @@ function drawEditor() {
   $('[data-pg-i]').textContent = pg.i || 1; $('[data-pg-n]').textContent = pg.n || 5;
   $('[data-pager-pos]').innerHTML = [['tl', 'Top left'], ['tc', 'Top'], ['tr', 'Top right'], ['bl', 'Bottom left'], ['bc', 'Bottom'], ['br', 'Bottom right']].map(([k, l]) => `<button type="button" class="chip" data-pp="${k}" aria-pressed="${(pg.pos || 'tr') === k}">${l}</button>`).join('');
   $('[data-pager-cbtn] i').style.background = pg.c || '#ffffff';
+  // story bars always run across the top in the middle, so there is no position to pick
+  { const fixed = pg.kind === 'bars'; $('[data-pager-pos]').hidden = fixed; $('[data-pager-pos]').previousElementSibling.hidden = fixed; }
   // projects
   if (state.projects.length) state.project = projectOf(state.project)?.id || state.projects[0].id; else state.project = '';
   dd('project', [...(state.projects.length ? state.projects.map((p) => ({ value: p.id, label: p.name, note: String(p.posts.length) })) : [{ value: '', label: 'My first series', note: 'New' }]), { value: '+', label: '+ New project' }], state.project, (v) => { if (v === '+') { const pr = { id: uid(), name: `Project ${state.projects.length + 1}`, posts: [] }; state.projects.push(pr); v = pr.id; } state.project = v; save(); drawEditor(); });
@@ -667,7 +674,10 @@ function drawEditor() {
   drawLayers();
   drawPhotoFx();
   // each text's font menu names the font it really uses
-  if (!st.oneFont) for (const [k, ns] of Object.entries(map)) {
+  // text sizes in pixels of the finished post
+  { const ad = $('[data-canvas] .bi-ad'), F = fmt(state.format), sc = ad && F ? F.w / ad.clientWidth : 1;
+    for (const [k, ns] of Object.entries(map)) { const o = $(`[data-fzpx="${k}"]`), el = ns.length && $(`[data-canvas] [data-n="${ns[0]}"]`); if (o && el) o.textContent = Math.round(parseFloat(getComputedStyle(el).fontSize) * sc) + ' px'; } }
+  if (st.perField) for (const [k, ns] of Object.entries(map)) {
     const host = $(`[data-dd="ff-${k}"]`); if (!host || ((st.el || {})[ns[0]] || {}).f) continue;
     const el = $(`[data-canvas] [data-n="${ns[0]}"]`); if (!el) continue;
     const fam = getComputedStyle(el).fontFamily.split(',')[0].replace(/["']/g, '').trim(), fk = Object.values(fonts).find((v) => v.family === fam), sp = $('.dd-btn span', host);
@@ -720,7 +730,7 @@ function drawCanvas(light) {
   }
   canvas.dataset.shape = shape;
   canvas.innerHTML = `<div class="cv-tools">
-      <div class="cv-l"><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="${R ? 'Hide rulers' : 'Show rulers'}" aria-label="${R ? 'Hide rulers' : 'Show rulers'}"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="${gr ? 'Hide the guides' : 'Choose guides'}" aria-label="${gr ? 'Hide the guides' : 'Choose guides'}"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear" title="Clear guides" aria-label="Clear guides"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear guides</span></button>' : ''}` : ''}</div>
+      <div class="cv-l"><button type="button" class="tb tb-lock${state.snap !== false ? ' on' : ''}" data-cv="snap" aria-pressed="${state.snap !== false}" title="${state.snap !== false ? 'Snap on: texts lock to the grid, the centre and the edges' : 'Snap off: move freely'}" aria-label="Snap to grid and centre"><svg viewBox="0 0 24 24">${state.snap !== false ? '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' : '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'}</svg></button><button type="button" class="tb${R ? ' on' : ''}" data-cv="rulers" title="${R ? 'Hide rulers' : 'Show rulers'}" aria-label="${R ? 'Hide rulers' : 'Show rulers'}"><svg viewBox="0 0 24 24"><path d="M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4"/></svg></button><span class="cv-gridw"><button type="button" class="tb${gr ? ' on' : ''}" data-cv="grid" aria-expanded="${gridOpen}" title="${gr ? 'Hide the guides' : 'Choose guides'}" aria-label="${gr ? 'Hide the guides' : 'Choose guides'}"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg></button>${gridOpen ? gridPop(f, gr) : ''}</span>${R ? `<button type="button" class="tb${state.mirror !== false ? ' on' : ''}" data-cv="mirror" title="Mirror new guides from the centre"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg><span>Mirror</span></button>${g.v.length + g.h.length ? '<button type="button" class="tb" data-cv="clear" title="Clear guides" aria-label="Clear guides"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><span>Clear guides</span></button>' : ''}` : ''}</div>
       <div class="cv-r"><button type="button" class="tb tb-reset" data-cv="reset" title="Reset template"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg><span>Reset</span></button><button type="button" class="tb ic" data-undo aria-label="Undo" title="Undo (Ctrl+Z)"${hist.undo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="tb ic" data-redo aria-label="Redo" title="Redo (Ctrl+Shift+Z)"${hist.redo.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><i class="cv-sep"></i><button type="button" class="tb ic" data-cv="out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><button type="button" class="tb zl" data-cv="fit" title="Fit">${Math.round(zoom * 100)}%</button><button type="button" class="tb ic" data-cv="in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button><button type="button" class="tb ic" data-cv="hist" aria-label="Template history" title="Templates you changed lately"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 4v4h4M12 8v4.5l3 2"/></svg></button></div></div>
     <div class="cv-scroll" style="height:${H1 + (phone ? R + 16 : 52)}px"><div class="cv-wrap" style="--R:22px">
       ${R ? `<div class="ruler x" data-ruler="h" style="width:${W}px">${rulerHtml('x', W, f.w)}</div><div class="ruler y" data-ruler="v" style="height:${H}px">${rulerHtml('y', H, f.h)}</div><i class="ruler-c"></i>` : ''}
@@ -749,7 +759,7 @@ function afterCanvas() {
   if (layerSel?.startsWith('x:')) $(`[data-canvas] [data-x="${layerSel.slice(2)}"]`)?.classList.add('is-picked');
   markPhoto();
   drawShadeHandle();
-  $('[data-picked]').textContent = picked != null ? `Text ${+picked + 1} selected. Drag it in the preview, use the pad or the arrow keys.` : 'Press Select under a field to move it.';
+  { const pk = $('[data-picked]'); if (pk) { pk.hidden = picked == null; pk.textContent = picked != null ? 'Drag it in the preview or use the arrow keys. Double-click anything in the preview to pick it.' : ''; } }
   { const fm = fieldMap(state.tpl); $$('[data-select]').forEach((b) => { const on = picked != null && (fm[b.dataset.select] || []).map(String).includes(String(picked)); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Selected' : 'Select'; }); }
   drawPhotoSel();
 }
@@ -833,6 +843,7 @@ $('[data-canvas]').addEventListener('click', (e) => {
   const k = b?.dataset.cv;
   if (k === 'in') setZoom(zoom * 1.25); if (k === 'out') setZoom(zoom / 1.25); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
   if (k === 'rulers') { state.rulers = state.rulers === false; save(); drawCanvas(); }
+  if (k === 'snap') { state.snap = state.snap === false; save(); click('tap'); drawCanvas(); }
   if (k === 'hist') { openTplHist(); return; }
   if (k === 'reset') { resetTpl(); return; }
   if (k === 'grid') { if (state.grid && !gridOpen) { state.grid = null; save(); click('tap'); drawCanvas(); return; } gridOpen = !gridOpen; gridCustom = false; drawCanvas(); }
@@ -877,7 +888,7 @@ $('#editor').addEventListener('click', (e) => {
   const fz = e.target.closest('[data-fz]'); if (fz) { const [k, d] = fz.dataset.fz.split(','); (fieldMap(state.tpl)[k] || []).forEach((n) => { const el = elOf(n); el.z = Math.max(.4, Math.min(3, +((el.z || 1) + d * .1).toFixed(2))); }); save(); drawEditor(); }
   const fcx = e.target.closest('[data-fcx]'); if (fcx) { (fieldMap(state.tpl)[fcx.dataset.fcx] || []).forEach((n) => delete elOf(n).c); save(); drawEditor(); }
   const pk = e.target.closest('[data-pk]'); if (pk) { const st = styleOf(state.tpl); st.pager = { i: 1, n: 5, pos: 'tr', ...(st.pager || {}), kind: pk.dataset.pk }; save(); drawEditor(); }
-  const pp = e.target.closest("[data-ppick]"); if (pp) { styleOf(state.tpl).pager.pos = pp.dataset.pp; save(); drawEditor(); }
+  const pp = e.target.closest("[data-pp]"); if (pp && pp.closest('[data-pager-pos]')) { styleOf(state.tpl).pager.pos = pp.dataset.pp; save(); click('tap'); drawEditor(); }
   const pgb = e.target.closest('[data-pg]'); if (pgb) { const p = styleOf(state.tpl).pager; const [k, d] = pgb.dataset.pg.split(','); p[k] = Math.max(1, Math.min(20, (+p[k] || (k === 'n' ? 5 : 1)) + +d)); if (p.i > p.n) p.i = p.n; save(); drawEditor(); }
   if (e.target.closest('[data-save-post]')) savePost();
   const cb = e.target.closest('[data-colbtn]'); if (cb) { const k = cb.dataset.colbtn; openPicker(cb, cb.dataset.v, (v) => { styleOf(state.tpl)[k] = v; cb.dataset.v = v; cb.querySelector('i').style.setProperty('--c', v); cb.querySelector('em').textContent = v.toUpperCase(); save(); soon(); }); }
@@ -918,10 +929,10 @@ $('#editor').addEventListener('input', (e) => {
   }
   if (t.dataset.col) { st[t.dataset.col] = t.value; save(); soon(); }
   if (t.dataset.st) { const k = t.dataset.st, sk = selKey(); if (sk && ['ix', 'iy', 'iz'].includes(k)) { st.mpos ||= {}; const p = st.mpos[sk] || [st.ix ?? 50, st.iy ?? 50, st.iz ?? 1]; p[{ ix: 0, iy: 1, iz: 2 }[k]] = +t.value; st.mpos[sk] = p; } else st[k] = +t.value; save(); soon(); }
-  if (t.dataset.logoShow !== undefined) { st.hideLogo = !t.checked; save(); soon(); }
+  if (t.dataset.logoShow !== undefined) { st.hideLogo = !t.checked; $('[data-logo-wrap]')?.classList.toggle('is-open', t.checked); save(); soon(); }
   if (t.dataset.fc) { (fieldMap(state.tpl)[t.dataset.fc] || []).forEach((n) => { elOf(n).c = t.value; }); save(); soon(); }
   if (t.dataset.pagerC !== undefined) { styleOf(state.tpl).pager.c = t.value; save(); soon(); }
-  if (t.dataset.onefont !== undefined) { st.oneFont = t.checked; save(); drawEditor(); }
+  if (t.dataset.lookone !== undefined) { st.perField = !t.checked; if (t.checked) { Object.values(st.el || {}).forEach((x) => delete x.f); delete st.oneFont; } save(); click('tap'); drawEditor(); }
   if (t.dataset.snap !== undefined) { state.snap = t.checked; save(); }
   if (t.dataset.size) { state.custom[t.dataset.size] = Math.max(200, Math.min(4000, +t.value || 1080)); save(); soon(); }
 });
@@ -1030,7 +1041,8 @@ $('[data-slots]').addEventListener('change', async (e) => {
   // the template's own full-size background shapes (no text, no pictures) step aside for the picture
   { const ad = $('[data-canvas] .bi-ad'); if (ad && !cov) { const R = ad.getBoundingClientRect(); st.bgHide = [...ad.children].filter((n) => !n.matches('p, img, .bi-extra, .bi-cover, .bi-dg, .bi-addt') && !n.textContent.trim() && !n.querySelector('img, p, svg') && n.classList[0] && (() => { const r = n.getBoundingClientRect(); return r.width >= R.width * .9 && r.height >= R.height * .9; })()).map((n) => n.classList[0]); } }
   if (cov) cov.src = src; else { const id = uid(); (st.extra ||= []).unshift({ id, src, cover: true, px: 50, py: 50 }); if (st.layers?.order) st.layers.order = ['x:' + id, ...st.layers.order]; }
-  save(); click('ok'); drawEditor(); status('Background image set. Remove it here or in Layers.');
+  layerSel = 'x:' + (st.extra.find((x) => x.cover)?.id); picked = null;
+  save(); click('ok'); drawEditor(); status('Background image set. Drag it in the preview to place it.');
 });
 $('[data-slots]').addEventListener('click', (e) => {
   if (e.target.closest('[data-bg-del]')) { const st = styleOf(state.tpl), cov = (st.extra || []).find((x) => x.cover); if (!cov) return; st.extra = st.extra.filter((x) => x !== cov); delete st.bgHide; if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + cov.id); if (layerSel === 'x:' + cov.id) layerSel = null; save(); click('tap'); drawEditor(); return; }
@@ -1165,6 +1177,8 @@ const parseCol = (c) => { const m = String(c).trim().match(/^#?([0-9a-f]{6})([0-
 const toCol = (r, g, b, a) => '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('') + (a < 1 ? Math.round(a * 255).toString(16).padStart(2, '0') : '');
 let cpEl = null;
 function openPicker(anchor, value, onChange) {
+  // the same colour button closes its picker again
+  if (cpEl && !cpEl.hidden && cpEl._anchor === anchor) { closePicker(); return; }
   if (!cpEl) {
     cpEl = document.createElement('div'); cpEl.className = 'cp'; cpEl.hidden = true;
     cpEl.innerHTML = `<div class="cp-sv" data-sv><i class="cp-knob"></i></div><label class="cp-l">Hue<input type="range" min="0" max="360" class="cp-hue" data-h></label><label class="cp-l">Opacity<input type="range" min="0" max="100" class="cp-alpha" data-a></label><div class="cp-row"><i class="cp-prev"></i><input class="cp-hex" data-hex spellcheck="false" aria-label="Hex colour"><output data-ao></output></div><p class="cp-t">This palette</p><div class="cp-sw" data-sw></div><p class="cp-t">Recent</p><div class="cp-sw" data-recent></div>`;
@@ -1193,7 +1207,7 @@ function openPicker(anchor, value, onChange) {
   cpEl.querySelector('[data-a]').oninput = (e) => { a = +e.target.value / 100; emit(); };
   cpEl.querySelector('[data-hex]').oninput = (e) => { const p = parseCol(e.target.value); if (p) { [h, sv, vv] = rgb2hsv(p[0], p[1], p[2]); a = p[3]; emit(); } };
   cpEl.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) { const p = parseCol(b.dataset.pick); if (p) { [h, sv, vv] = rgb2hsv(p[0], p[1], p[2]); a = p[3]; emit(); } } };
-  cpEl.hidden = false; out();
+  cpEl.hidden = false; cpEl._anchor = anchor; out();
   const r = anchor.getBoundingClientRect(), w = 264, hh = cpEl.offsetHeight || 420;
   if (innerWidth < 720) { cpEl.style.left = '8px'; cpEl.style.right = '8px'; cpEl.style.top = 'auto'; cpEl.style.bottom = '8px'; }
   else { cpEl.style.right = 'auto'; cpEl.style.bottom = 'auto'; cpEl.style.left = Math.min(innerWidth - w - 12, Math.max(12, r.left)) + 'px'; cpEl.style.top = (r.bottom + hh + 12 > innerHeight ? Math.max(12, r.top - hh - 8) : r.bottom + 8) + 'px'; }
@@ -1202,7 +1216,7 @@ function openPicker(anchor, value, onChange) {
 function closePicker() {
   if (!cpEl) return; const c = cpEl.dataset.last;
   if (c) { state.recentColours = [c, ...(state.recentColours || []).filter((x) => x !== c)].slice(0, 12); save(); delete cpEl.dataset.last; }
-  cpEl.classList.remove('open'); cpEl.hidden = true;
+  cpEl.classList.remove('open'); cpEl.hidden = true; cpEl._anchor = null;
 }
 
 /* ---------------- Export ---------------- */
@@ -1974,11 +1988,15 @@ let layerSel = null, photoSel = null;
 const selKey = () => (layerSel === 'photo' && photoSel?.startsWith('photo:') ? photoSel.slice(6) : null);
 const canvasSrcs = () => { const adEl = $('[data-canvas] .bi-ad'); return adEl ? [...new Set($$('.bi-media', adEl).map((n) => n.getAttribute('src')))] : []; };
 function markPhoto() { const art = $('[data-canvas] .cv-art'); if (!art) return; syncPhotoSliders(); if (markPhoto.k !== selKey()) { markPhoto.k = selKey(); drawPhotoFx(); } art.classList.toggle('photo-picked', layerSel === 'photo' && photoSel === 'photo'); $$('[data-canvas] .bi-media.media-picked').forEach((n) => n.classList.remove('media-picked')); if (layerSel === 'photo' && photoSel?.startsWith('photo:')) $$('[data-canvas] .bi-media').filter((n) => srcKey(n.getAttribute('src')) === photoSel.slice(6)).forEach((n) => n.classList.add('media-picked')); }
-const layerKeys = () => {
-  const tpl = getTemplate(state.tpl), st = styleOf(state.tpl);
-  // empty spacer paragraphs that belong to no field are layout, not layers
-  const mapped = new Set(Object.values(fieldMap(state.tpl) || {}).flat().map(String));
-  const texts = $$('[data-canvas] .bi-ad [data-n]').filter((n) => n.textContent.trim() || n.querySelector('img,svg') || mapped.has(String(n.dataset.n))).map((n) => 't' + n.dataset.n);
+// one text field is one layer, even when the template sets its lines as separate blocks
+const textGroups = () => { const g = {}; for (const ns of Object.values(fieldMap(state.tpl) || {})) { if (ns.length < 2) continue; const head = 't' + ns[0]; ns.forEach((n) => { g['t' + n] = head; }); } return g; };
+const membersOf = (k) => { const g = textGroups(), head = g[k] || k; const m = Object.keys(g).filter((x) => g[x] === head); return m.length ? m : [k]; };
+const layerKeys = () => { const g = textGroups(); return layerKeysFull().filter((k) => !g[k] || g[k] === k); };
+const layerKeysFull = () => {
+  const tpl = getTemplate(state.tpl), st = styleOf(state.tpl), hide = st.layers?.hide || {};
+  // a layer has to be something you can see: empty, zero-sized or template-hidden blocks are layout, not layers
+  const seen = (n) => { if (hide['t' + n.dataset.n]) return true; const r = n.getBoundingClientRect(), c = getComputedStyle(n); return r.width > 0 && r.height > 0 && c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > 0.02; };
+  const texts = $$('[data-canvas] .bi-ad [data-n]').filter((n) => (n.textContent.trim() || n.querySelector('img,svg')) && seen(n)).map((n) => 't' + n.dataset.n);
   const srcs = canvasSrcs(), photos = !hasPhoto(tpl) ? [] : srcs.length > 1 ? srcs.map((u) => 'p:' + srcKey(u)) : ['photo'];
   const covers = (st.extra || []).filter((x) => x.cover).map((x) => 'x:' + x.id);
   const keys = [...photos, ...texts, ...(st.extra || []).map((x) => 'x:' + x.id)];
@@ -2020,12 +2038,15 @@ function drawLayers() {
     const x = k.startsWith('x:') && (st.extra || []).find((q) => 'x:' + q.id === k);
     const pu = k.startsWith('p:') ? canvasSrcs().find((u) => srcKey(u) === k.slice(2)) : null;
     const ic = x ? `<img src="${esc(x.src)}" alt="">` : pu ? `<img src="${esc(pu)}" alt="">` : k === 'photo' ? IC.photo : IC.text;
-    return `<li class="layer${k === lsel ? ' on' : ''}${hide[k] ? ' off' : ''}" data-layer="${k}"><span class="lic">${ic}</span><span class="ln">${esc(layerName(k))}</span>
+    return `<li class="layer${k === lsel ? ' on' : ''}${hide[k] ? ' off' : ''}" data-layer="${k}"><span class="lnum">${i + 1}</span><span class="lic">${ic}</span><span class="ln">${esc(layerName(k))}</span>
       <button type="button" class="lb" data-lvis="${k}" aria-label="${hide[k] ? 'Show' : 'Hide'} layer" title="${hide[k] ? 'Show' : 'Hide'}">${hide[k] ? IC.off : IC.eye}</button>
       <button type="button" class="lb" data-lmove="${k},1" aria-label="Bring forward" title="Bring forward"${i === 0 ? ' disabled' : ''}>${IC.up}</button>
       <button type="button" class="lb" data-lmove="${k},-1" aria-label="Send backward" title="Send backward"${i === a.length - 1 ? ' disabled' : ''}>${IC.down}</button></li>`;
   }).join('');
   // reordered with the arrows or buttons: rows glide to their new place
+  // numbers that changed roll to their new value
+  { const prev = box._nums || {}; [...box.children].forEach((li) => { const n = li.querySelector('.lnum'), p = prev[li.dataset.layer]; if (n && p != null && String(p) !== n.textContent && fxOn()) n.animate([{ opacity: 0, transform: `translateY(${+n.textContent < p ? 6 : -6}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 120, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }); });
+    box._nums = Object.fromEntries([...box.children].map((li) => [li.dataset.layer, +li.querySelector('.lnum').textContent])); }
   if (was?.size && fxOn()) [...box.children].forEach((li) => { const y = was.get(li.dataset.layer); if (y == null) return; const d = y - li.getBoundingClientRect().top; if (Math.abs(d) > 1) li.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' }); });
   drawLayerProps();
 }
@@ -2105,10 +2126,10 @@ function drawLayerProps() {
   morph(box, `<div class="group">${rng('data-xf', 'w', 'Size', 5, 150, 1, x.w ?? 40)}${rng('data-xf', 'r', 'Rotation', -180, 180, 1, x.r || 0)}${rng('data-xf', 'rad', 'Corners', 0, 50, 1, x.rad || 0)}${rng('data-xf', 'op', 'Opacity', 0, 1, .01, x.op ?? 1)}${rng('data-xf', 'br', 'Brightness', .2, 2, .01, x.br ?? 1)}${rng('data-xf', 'ct', 'Contrast', .2, 2, .01, x.ct ?? 1)}${rng('data-xf', 'sat', 'Saturation', 0, 2, .01, x.sat ?? 1)}${rng('data-xf', 'bl', 'Blur', 0, 6, .1, x.bl ?? 0)}</div>${order}
     <div class="row2"><label class="btn btn--line file-btn">Replace<input type="file" accept="image/*" data-xrep="${x.id}" hidden></label><button type="button" class="btn btn--danger lb-del" data-xdel="${x.id}">${IC.trash}Delete</button></div>`);
 }
-const setOrder = (fn) => { const st = styleOf(state.tpl), o = layerKeys(); fn(o); st.layers = { ...(st.layers || {}), order: o }; save(); drawLayers(); soon(); };
+const setOrder = (fn) => { const st = styleOf(state.tpl), o = layerKeys(); fn(o); st.layers = { ...(st.layers || {}), order: o.flatMap((k) => membersOf(k)) }; save(); drawLayers(); soon(); };
 $('[data-pane="layers"]').addEventListener('click', async (e) => {
   const st = styleOf(state.tpl);
-  const vis = e.target.closest('[data-lvis]'); if (vis) { const k = vis.dataset.lvis; st.layers ||= {}; st.layers.hide ||= {}; if (st.layers.hide[k]) delete st.layers.hide[k]; else st.layers.hide[k] = true; save(); drawLayers(); soon(); return; }
+  const vis = e.target.closest('[data-lvis]'); if (vis) { const k = vis.dataset.lvis; st.layers ||= {}; st.layers.hide ||= {}; const off = !st.layers.hide[k]; membersOf(k).forEach((m) => { if (off) st.layers.hide[m] = true; else delete st.layers.hide[m]; }); save(); drawLayers(); soon(); return; }
   const mv = e.target.closest('[data-lmove]'); if (mv) { const [k, d] = mv.dataset.lmove.split(','); setOrder((o) => { const i = o.indexOf(k), j = i + +d; if (j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; }); click('tap'); return; }
   const to = e.target.closest('[data-lto]'); if (to) { const [k, w] = to.dataset.lto.split(','); setOrder((o) => { o.splice(o.indexOf(k), 1); if (w === 'front') o.push(k); else o.unshift(k); }); click('tap'); return; }
   const del = e.target.closest('[data-xdel]'); if (del) { if (!(await ask('Delete this image?', 'It is removed from this post. This cannot be undone.'))) return; st.extra = (st.extra || []).filter((x) => x.id !== del.dataset.xdel); if (st.layers?.order) st.layers.order = st.layers.order.filter((k) => k !== 'x:' + del.dataset.xdel); layerSel = null; save(); drawLayers(); soon(); return; }
@@ -2119,7 +2140,7 @@ $('[data-pane="layers"]').addEventListener('input', (e) => {
   const t = e.target, st = styleOf(state.tpl), v = +t.value;
   const em = t.parentElement.querySelector('em'); if (em) em.textContent = Math.round(((v - +t.min) / (+t.max - +t.min)) * 100);
   if (t.dataset.lfx) { if (t.dataset.lfx === 'op') { st.layers ||= {}; st.layers.op ||= {}; st.layers.op.photo = v; } else (st.photoFx ||= {})[t.dataset.lfx] = v; save(); soon(); }
-  if (t.dataset.lop) { st.layers ||= {}; st.layers.op ||= {}; st.layers.op[t.dataset.lop] = v; save(); soon(); }
+  if (t.dataset.lop) { st.layers ||= {}; st.layers.op ||= {}; membersOf(t.dataset.lop).forEach((m) => { st.layers.op[m] = v; }); save(); soon(); }
   if (t.dataset.xf) { const x = (st.extra || []).find((q) => 'x:' + q.id === layerSel); if (x) { x[t.dataset.xf] = v; save(); soon(); } }
 });
 $('[data-pane="layers"]').addEventListener('change', async (e) => {
@@ -2137,7 +2158,21 @@ document.addEventListener('change', async (e) => {
   drawEditor(); toast('Image added. Drag it in the preview to place it.');
 });
 
-document.addEventListener('click', (e) => { const m = e.target.closest('[data-pals-more]'); if (!m) return; const box = m.parentElement; const open = !box.classList.contains('open'); box.classList.toggle('open', open); m.setAttribute('aria-expanded', String(open)); click('tap'); });
+// a box that grows or shrinks to its new content instead of jumping
+function reduceMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function smoothHeight(box, change, ms = 320) {
+  const h0 = box.offsetHeight; change(); const h1 = box.offsetHeight; if (h0 === h1 || reduceMotion()) return;
+  box.style.overflow = 'hidden';
+  box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: ms, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => { box.style.overflow = ''; };
+}
+document.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-pals-more]'); if (!m) return; const box = m.parentElement; const open = !box.classList.contains('open');
+  m.setAttribute('aria-expanded', String(open)); click('tap');
+  if (open) return smoothHeight(box, () => box.classList.add('open'));
+  // closing: the extra palettes fade out first, then the box shrinks
+  const more = $$('.sw.more', box); more.forEach((x) => x.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .6 }], { duration: 160, easing: 'ease-in', fill: 'forwards' }));
+  setTimeout(() => { smoothHeight(box, () => box.classList.remove('open')); more.forEach((x) => x.getAnimations().forEach((a) => a.cancel())); }, reduceMotion() ? 0 : 150);
+});
 
 /* library cards lean towards the pointer; only the card turns, the design inside stays as it is */
 document.addEventListener('pointermove', (e) => {
@@ -2214,40 +2249,74 @@ $('[data-th]').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-th]').hidden) closeTplHist(); });
 
-/* ---------------- shade arrow ---------------- */
+/* ---------------- shade arrow ----------------
+   Fade: an arrow with two ends you can drag anywhere over the design, even right across it. The tail is where the
+   colour starts, the head is where it is full. Arch and vignette keep the single knob that turns them. */
+const isLineShade = (d) => d && (d.kind || 'fade') === 'fade';
+// an older fade (angle and reach) becomes two points the first time it is shown
+function shadePoints(d, W, H) {
+  if (d.x0 != null) return;
+  const a = ((d.a ?? 135) * Math.PI) / 180, dx = Math.sin(a), dy = -Math.cos(a), len = Math.abs(W * dx) + Math.abs(H * dy);
+  const k = Math.max(.05, Math.min(1, d.s ?? .6)), t0 = (1 - k) * .75, t1 = 1;
+  const pt = (t) => [(W / 2 + dx * (t - .5) * len) / W, (H / 2 + dy * (t - .5) * len) / H];
+  [d.x0, d.y0] = pt(t0).map((v) => +v.toFixed(3)); [d.x1, d.y1] = pt(t1).map((v) => +v.toFixed(3));
+}
+function liveShade(art, d) { const ov = art.querySelector('.bi-dg'); if (ov) ov.outerHTML = shadeHtml(d); else art.querySelector('.bi-ad')?.insertAdjacentHTML('beforeend', shadeHtml(d)); }
 function drawShadeHandle() {
   const art = $('[data-canvas] .cv-art'); if (!art) return; art.querySelector('.dg-handle')?.remove();
   const st = styleOf(state.tpl), d = st.dg; if (!d) return;
-  const W = art.clientWidth, H = art.clientHeight, cx = W / 2, cy = H / 2, R = Math.min(W, H) * .42;
+  const W = art.clientWidth, H = art.clientHeight;
+  if (isLineShade(d)) {
+    shadePoints(d, W, H);
+    const tx = d.x0 * W, ty = d.y0 * H, hx = d.x1 * W, hy = d.y1 * H, ang = (Math.atan2(hx - tx, -(hy - ty)) * 180) / Math.PI;
+    art.insertAdjacentHTML('beforeend', `<svg class="dg-handle line" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><line x1="${tx}" y1="${ty}" x2="${hx}" y2="${hy}"/><g class="dg-tail" transform="translate(${tx} ${ty})"><circle r="11"/><circle class="in" r="4"/></g><g class="dg-knob" transform="translate(${hx} ${hy}) rotate(${ang})"><circle r="15"/><path d="M0 6V-6M-5 -1 0 -6 5 -1"/></g></svg>`);
+    return;
+  }
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * .42;
   const a = ((d.a ?? 135) * Math.PI) / 180, L = 24 + (1 - (d.s ?? .6)) * R, px = cx + Math.sin(a) * L, py = cy - Math.cos(a) * L;
   art.insertAdjacentHTML('beforeend', `<svg class="dg-handle" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}"/><circle class="dg-c" cx="${cx}" cy="${cy}" r="4"/><g class="dg-knob" transform="translate(${px} ${py}) rotate(${d.a ?? 135})"><circle r="15"/><path d="M0 6V-6M-5 -1 0 -6 5 -1"/></g></svg>`);
 }
 $('[data-canvas]').addEventListener('pointerdown', (e) => {
-  const knob = e.target.closest('.dg-knob'); if (!knob) return;
+  const knob = e.target.closest('.dg-knob'), tail = e.target.closest('.dg-tail'); if (!knob && !tail) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  const art = $('[data-canvas] .cv-art'), r = art.getBoundingClientRect(), st = styleOf(state.tpl), ov = art.querySelector('.bi-dg');
+  const art = $('[data-canvas] .cv-art'), r = art.getBoundingClientRect(), st = styleOf(state.tpl);
+  if (isLineShade(st.dg)) {
+    const cl = (v) => Math.max(-.25, Math.min(1.25, v));
+    const move = (ev) => {
+      let x = cl((ev.clientX - r.left) / r.width), y = cl((ev.clientY - r.top) / r.height);
+      // a hint of magnet on the edges and the middle, Alt moves freely
+      if (!ev.altKey) for (const g of [0, .5, 1]) { if (Math.abs(x - g) < .015) x = g; if (Math.abs(y - g) < .015) y = g; }
+      if (tail) { st.dg.x0 = +x.toFixed(3); st.dg.y0 = +y.toFixed(3); } else { st.dg.x1 = +x.toFixed(3); st.dg.y1 = +y.toFixed(3); }
+      st.dg.s = +Math.min(1, Math.hypot((st.dg.x1 - st.dg.x0) * r.width, (st.dg.y1 - st.dg.y0) * r.height) / Math.hypot(r.width, r.height)).toFixed(2);
+      liveShade(art, st.dg); drawShadeHandle();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', () => { removeEventListener('pointermove', move); save(); drawEditor(); }, { once: true });
+    return;
+  }
   const R = Math.min(r.width, r.height) * .42, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const move = (ev) => {
     const dx = ev.clientX - cx, dy = ev.clientY - cy; let a = (Math.atan2(dx, -dy) * 180) / Math.PI; if (a < 0) a += 360;
     if (!ev.altKey) { const sn = Math.round(a / 45) * 45; if (Math.abs(sn - a) < 4) a = sn % 360; }
     const s = Math.max(.05, Math.min(1, 1 - (Math.hypot(dx, dy) - 24) / R));
     st.dg = { ...st.dg, a: Math.round(a), s: +s.toFixed(2) };
-    if (ov) { const sc = shadeCss(st.dg); ov.style.background = sc.background; ov.style.opacity = sc.opacity; }
-    drawShadeHandle();
+    liveShade(art, st.dg); drawShadeHandle();
   };
   addEventListener('pointermove', move); addEventListener('pointerup', () => { removeEventListener('pointermove', move); save(); drawEditor(); }, { once: true });
 }, true);
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-shade]')) return; const st = styleOf(state.tpl);
-  if (e.target.closest('[data-dg-on]')) { st.dg = { a: 135, s: .6, c: '#000000' }; save(); click('tap'); drawEditor(); }
-  if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); drawEditor(); }
+  const box = $('[data-shade]');
+  if (e.target.closest('[data-dg-on]')) { st.dg = { a: 135, s: .6, c: '#000000' }; save(); click('tap'); smoothHeight(box, () => drawEditor(), 380); requestAnimationFrame(() => { $('[data-canvas]').classList.add('dg-sel'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); return; }
+  if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); $('[data-canvas]').classList.remove('dg-sel'); smoothHeight(box, () => drawEditor(), 320); return; }
   const c = e.target.closest('[data-dgc]'); if (c) { st.dg.c = c.dataset.dgc; save(); drawEditor(); }
   const k = e.target.closest('[data-dgk]'); if (k) { st.dg.kind = k.dataset.dgk; if (k.dataset.dgk === 'arch' && st.dg.a == null) st.dg.a = 180; save(); click('tap'); drawEditor(); }
   const pk = e.target.closest('[data-dg-pick]'); if (pk) openPicker(pk, st.dg.c || '#000000', (v) => { st.dg.c = v; pk.querySelector('i').style.setProperty('--c', v); $$('[data-shade] [aria-pressed]').forEach((b) => b.matches('.dg-col') && b.setAttribute('aria-pressed', String(b === pk))); save(); soon(); });
 });
 document.addEventListener('input', (e) => {
   const t = e.target; if (!t.matches('[data-dgr]')) return; const st = styleOf(state.tpl); if (!st.dg) return;
-  st.dg[t.dataset.dgr] = +t.value; const em = t.parentElement.querySelector('em'); if (em) em.textContent = Math.round(((+t.value - +t.min) / (+t.max - +t.min)) * 100);
+  st.dg[t.dataset.dgr] = +t.value;
+  if (t.dataset.dgr === 's' && isLineShade(st.dg) && st.dg.x0 != null) { const art = $('[data-canvas] .cv-art'), W = art?.clientWidth || 1, H = art?.clientHeight || 1, vx = (st.dg.x1 - st.dg.x0) * W, vy = (st.dg.y1 - st.dg.y0) * H, l = Math.hypot(vx, vy) || 1, L = +t.value * Math.hypot(W, H); st.dg.x0 = +(st.dg.x1 - (vx / l) * L / W).toFixed(3); st.dg.y0 = +(st.dg.y1 - (vy / l) * L / H).toFixed(3); requestAnimationFrame(drawShadeHandle); }
+  const em = t.parentElement.querySelector('em'); if (em) em.textContent = Math.round(((+t.value - +t.min) / (+t.max - +t.min)) * 100);
   save(); soon();
 });
 document.addEventListener('change', (e) => { if (!e.target.matches('[data-dg-blend]')) return; const st = styleOf(state.tpl); if (st.dg) { st.dg.blend = e.target.value; save(); soon(); } });
@@ -2898,7 +2967,9 @@ function drawProfileStats() { const h = location.hash.split('/')[2]; const key =
     bar.style.cssText = `top:${top}px;left:${r.right - (isPage ? 7 : 6)}px;height:${th}px`;
     bar.classList.add('on');
   };
-  const show = (el) => { if (el !== cur) cur = el; place(); clearTimeout(hideT); if (!drag) hideT = setTimeout(() => { if (!bar.matches(':hover')) bar.classList.remove('on'); }, 1200); };
+  // the editor's side panels keep their thin line in view; everywhere else it fades after a moment
+  const keep = (el) => el && el.matches?.('#editor .panel, #editor .variants') && !$('#editor').hidden;
+  const show = (el) => { if (el !== cur) cur = el; place(); clearTimeout(hideT); if (!drag && !keep(cur)) hideT = setTimeout(() => { if (!bar.matches(':hover')) bar.classList.remove('on'); }, 1200); };
   addEventListener('scroll', (e) => { const t = e.target === document ? page : e.target; if (t === cur || !drag) show(t.scrollHeight > t.clientHeight + 2 ? t : scrollable(t)); }, true);
   document.addEventListener('pointermove', (e) => { if (drag || e.pointerType === 'touch' || e.target === bar) return; const el = scrollable(e.target); if (el) show(el); }, { passive: true });
   addEventListener('resize', place);
@@ -3167,3 +3238,53 @@ document.addEventListener('change', (e) => { const i = e.target.closest?.('[data
 
 // ?audit only: hands the renderer to the readability check that builds photos/safe.json (never used by the studio itself)
 if (/[?&]audit\b/.test(location.search)) window.__bi = { templates, shuf, palettes, getTemplate, ad: (...a) => ad(...a), fitAd: (e) => fitAd(e), usesPhoto: (t) => usesPhoto(t), lum: (c) => lum(c), pools: () => ({ pool, minePool, sportPool, ownPool }) };
+
+/* ---------------- little info bubbles ----------------
+   An (i) button carries its text in data-info. Hover or focus shows a bubble on the top layer, above everything,
+   placed under the button (or above it when there is no room) and kept inside the window; it fades in and out. */
+(() => {
+  const tip = document.createElement('div'); tip.className = 'tipb'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.append(tip);
+  let cur = null, hideT = 0;
+  const show = (b) => {
+    clearTimeout(hideT); if (cur === b && !tip.hidden) return; cur = b;
+    tip.textContent = b.dataset.info; tip.hidden = false; tip.classList.remove('on');
+    const r = b.getBoundingClientRect(), w = Math.min(280, innerWidth - 24); tip.style.width = w + 'px';
+    const h = tip.offsetHeight, below = r.bottom + 10 + h < innerHeight - 8;
+    tip.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (below ? r.bottom + 10 : r.top - h - 10) + 'px'; tip.dataset.side = below ? 'b' : 't';
+    b.setAttribute('aria-describedby', 'tipb'); tip.id = 'tipb';
+    requestAnimationFrame(() => tip.classList.add('on'));
+  };
+  const hide = () => { tip.classList.remove('on'); cur?.removeAttribute('aria-describedby'); cur = null; hideT = setTimeout(() => { tip.hidden = true; }, 200); };
+  document.addEventListener('pointerover', (e) => { const b = e.target.closest?.('[data-info]'); if (b && e.pointerType !== 'touch') show(b); });
+  document.addEventListener('pointerout', (e) => { const b = e.target.closest?.('[data-info]'); if (b && !b.contains(e.relatedTarget)) hide(); });
+  document.addEventListener('focusin', (e) => { const b = e.target.closest?.('[data-info]'); if (b) show(b); });
+  document.addEventListener('focusout', (e) => { if (e.target.closest?.('[data-info]')) hide(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-info]'); if (b) { e.preventDefault(); if (cur === b && !tip.hidden) hide(); else show(b); } else if (cur) hide(); });
+  addEventListener('scroll', () => { if (cur) hide(); }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && cur) hide(); });
+})();
+
+/* ---------------- double-click in the preview picks what is under the pointer ----------------
+   A single click never picks (so dragging the page or the canvas stays safe); a double click picks the text, picture
+   or photo under it, highlights it in Layers and, for a text, shows its field. */
+$('[data-canvas]').addEventListener('dblclick', (e) => {
+  const adEl = e.target.closest('.bi-ad'); if (!adEl) return;
+  e.preventDefault(); getSelection()?.removeAllRanges();
+  const x = e.clientX, y = e.clientY, under = document.elementsFromPoint(x, y);
+  const hide = styleOf(state.tpl).layers?.hide || {};
+  const hits = $$('[data-n]', adEl).filter((n) => { if (hide['t' + n.dataset.n] || !n.textContent.trim()) return false; const r = inkRect(n); return x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4; })
+    .sort((a, b) => { const ra = inkRect(a), rb = inkRect(b); return ra.width * ra.height - rb.width * rb.height; });
+  const xi = under.find((n) => n.matches?.('.bi-extra') && adEl.contains(n) && !n.matches('.bi-cover'));
+  const ph = under.find((n) => n.matches?.('.bi-media') && adEl.contains(n));
+  const cov = under.find((n) => n.matches?.('.bi-extra') && adEl.contains(n));
+  if (hits.length) {
+    const n = hits[0].dataset.n, head = textGroups()['t' + n] || 't' + n;
+    picked = head.slice(1); layerSel = head; photoSel = null;
+    const fk = Object.entries(fieldMap(state.tpl)).find(([, ns]) => ns.map(String).includes(String(n)))?.[0];
+    if (fk && !$('[data-pane="text"]').hidden) { const fe = $(`#f-${CSS.escape(fk)}`)?.closest('.field'); fe?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); fe?.animate([{ boxShadow: '0 0 0 2px var(--accent)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 900, easing: 'ease-out' }); }
+  } else if (xi || cov) { layerSel = 'x:' + (xi || cov).dataset.x; picked = null; photoSel = null; }
+  else if (ph) { picked = null; layerSel = 'photo'; photoSel = canvasSrcs().length > 1 ? 'photo:' + srcKey(ph.getAttribute('src')) : 'photo'; }
+  else return;
+  click('tap'); drawCanvas(); drawLayers(); syncPhotoSliders?.();
+});

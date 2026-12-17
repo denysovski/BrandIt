@@ -2171,6 +2171,15 @@ function smoothHeight(box, change, ms = 320) {
   const done = () => { box.style.overflow = ''; box.style.overflowClipMargin = ''; };
   an.onfinish = done; an.oncancel = done;
 }
+// when a section is about to shrink, glide back up to it, so the page never jumps when the bottom falls away
+function scrollBackTo(box, gap = 120) {
+  let sc = box.parentElement;
+  while (sc && sc !== document.body) { const o = getComputedStyle(sc).overflowY; if ((o === 'auto' || o === 'scroll') && sc.scrollHeight > sc.clientHeight) break; sc = sc.parentElement; }
+  const win = !sc || sc === document.body, top = win ? 0 : sc.getBoundingClientRect().top, cur = win ? scrollY : sc.scrollTop;
+  const target = Math.max(0, cur + box.getBoundingClientRect().top - top - gap);
+  if (target >= cur) return;
+  (win ? window : sc).scrollTo({ top: target, behavior: reduceMotion() ? 'auto' : 'smooth' });
+}
 // content that fades out, then the box closes around what is left
 function fadeThen(box, change, ms = 360) {
   if (reduceMotion()) return change();
@@ -2319,7 +2328,7 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-shade]')) return; const st = styleOf(state.tpl);
   const box = $('[data-shade]');
   if (e.target.closest('[data-dg-on]')) { st.dg = { a: 135, s: .6, c: '#000000' }; save(); click('tap'); fadeThen(box, () => drawEditor(), 420); requestAnimationFrame(() => { $('[data-canvas]').classList.add('dg-sel'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); return; }
-  if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); $('[data-canvas]').classList.remove('dg-sel'); fadeThen(box, () => drawEditor(), 420); return; }
+  if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); $('[data-canvas]').classList.remove('dg-sel'); scrollBackTo(box); fadeThen(box, () => drawEditor(), 420); return; }
   const c = e.target.closest('[data-dgc]'); if (c) { st.dg.c = c.dataset.dgc; save(); drawEditor(); }
   const k = e.target.closest('[data-dgk]'); if (k) { st.dg.kind = k.dataset.dgk; if (k.dataset.dgk === 'arch' && st.dg.a == null) st.dg.a = 180; save(); click('tap'); drawEditor(); }
   const pk = e.target.closest('[data-dg-pick]'); if (pk) openPicker(pk, st.dg.c || '#000000', (v) => { st.dg.c = v; pk.querySelector('i').style.setProperty('--c', v); $$('[data-shade] [aria-pressed]').forEach((b) => b.matches('.dg-col') && b.setAttribute('aria-pressed', String(b === pk))); save(); soon(); });

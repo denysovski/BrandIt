@@ -298,7 +298,9 @@ function fitPop(el) {
   const overDock = dr && dr.height && r.right > dr.left && r.left < dr.right;
   const topBar = $('.top:not(.bi-ad *)'), tb = topBar && !topBar.classList.contains('top-hide') ? topBar.getBoundingClientRect().bottom : 0;
   const lo = Math.min(innerHeight, overDock ? dr.top : innerHeight) - 8, hi = Math.max(8, tb > 0 && tb < innerHeight / 3 ? tb + 6 : 8);
-  const full = Math.max(el.scrollHeight, r.height);
+  // a menu never grows past the height its stylesheet gives it, up or down
+  const cap = cs.maxHeight !== 'none' && !cs.maxHeight.includes('%') ? parseFloat(cs.maxHeight) || Infinity : Infinity;
+  const full = Math.min(cap, Math.max(el.scrollHeight, r.height));
   // phones: a menu always opens downwards, at most half the screen tall; when there is too little room below, the page glides up first
   if (innerWidth <= 720 && cs.position === 'absolute') {
     const want = Math.min(full, innerHeight * .5), below = lo - r.top;
@@ -308,7 +310,7 @@ function fitPop(el) {
       if (d > 24) { el._lift = true; pageTo(scrollY + d, fxOn()); setTimeout(() => { fitPop(el); el._lift = false; }, fxOn() ? 520 : 30); }
     }
     const b2 = lo - el.getBoundingClientRect().top;
-    put('max-height', Math.max(140, Math.min(want, b2)) + 'px'); put('overflow-y', 'auto');
+    put('max-height', Math.max(140, Math.min(want, b2, cap)) + 'px'); put('overflow-y', 'auto');
     r = el.getBoundingClientRect();
     let dx = 0; if (r.right > innerWidth - 8) dx = innerWidth - 8 - r.right; if (r.left + dx < 8) dx = 8 - r.left;
     if (dx) { const host = el.offsetParent?.getBoundingClientRect(); put('left', Math.round(r.left + dx - (host ? host.left : 0)) + 'px'); put('right', 'auto'); }
@@ -317,7 +319,7 @@ function fitPop(el) {
   if (r.bottom > lo || r.top < hi) {
     const host = el.offsetParent?.getBoundingClientRect(), below = lo - r.top, above = host ? host.top - 6 - hi : 0;
     if (cs.position === 'absolute' && host && r.bottom > lo && above > below && full > below) { put('top', 'auto'); put('bottom', 'calc(100% + 6px)'); put('max-height', Math.max(120, Math.min(full, above)) + 'px'); }
-    else if (r.bottom > lo) put('max-height', Math.max(120, below) + 'px');
+    else if (r.bottom > lo) put('max-height', Math.max(120, Math.min(cap, below)) + 'px');
     if (el.style.maxHeight) put('overflow-y', 'auto');
   }
   put('max-width', `min(${cs.maxWidth === 'none' ? '100vw' : cs.maxWidth}, ${innerWidth - 16}px)`);

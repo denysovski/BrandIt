@@ -2297,7 +2297,7 @@ input[type="range"] { cursor: pointer; }
 /* font menus under a text: as wide as the field, never taller than a few rows, inside the panel */
 #editor .field { position: relative; }
 #editor .ftools .dd { position: static; }
-#editor .ftools .dd-list { left: 0; right: 0; width: auto; min-width: 0; max-width: none; max-height: min(300px, 46vh); top: calc(100% + 6px); }
+#editor .ftools .dd-list { left: 0; right: 0; width: auto; min-width: 0; max-width: none; max-height: 300px; top: calc(100% + 6px); }
 #editor .fontrow .dd-list, #editor .pane .dd.full .dd-list { max-height: min(320px, 50vh); }
 /* every colour button in the editor is a round swatch, like the shade colours */
 #editor .cdot { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: none; overflow: visible; }
@@ -2335,3 +2335,5 @@ input[type="range"] { cursor: pointer; }
 .g-end:hover, .g-end:focus-visible { background: #e8401c !important; border-color: #e8401c !important; color: #fff !important; }
 #editor .bg-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; width: 100%; }
 #editor .bg-add svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* every font menu in the editor has one fixed size: the field's width and about seven rows */
+#editor .ftools .dd-list, #editor .fontrow .dd-list { max-height: 300px; width: auto; }

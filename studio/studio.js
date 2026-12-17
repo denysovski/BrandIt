@@ -126,6 +126,8 @@ async function poolSave(list) { const db = await idb(); return new Promise((res,
 const lum = (h) => { const m = String(h).match(/^#?([0-9a-f]{6})/i); if (!m) return .5; const n = parseInt(m[1], 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lastPick = {};
+// the shuffle's black and white is only a starting look: once other colours are chosen for the design, its photo shows in colour
+const shufFx = (id) => { const f = shuf.fx[id]; if (!f || ownImg(id)) return null; if (f.sat === 0) { const cs = state.styles?.[id] || {}; if (cs.bg || cs.ink || cs.accent || !neutralPal(palFor(id), getTemplate(id))) return null; } return f; };
 const chroma = (h) => { const m = String(h || '').match(/^#?([0-9a-f]{6})/i); if (!m) return 0; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (Math.max(r, g, b) - Math.min(r, g, b)) / 255; };
 const neutralPal = (pal, t) => { const c = pal === 'own' ? t.look : palettes[pal]; return !!c && chroma(c.bg) < .12 && chroma(c.ink) < .12; };
 function reshuffle() {
@@ -197,7 +199,7 @@ const styleFor = (id) => {
   const st = state.styles[id] || {}, bf = (state.brands.find((b) => b.id === state.brand) || state.brands[0])?.fonts || {};
   const out = st.fd || st.ft || st.fm ? { ...st } : { ...baseFonts(id), ...st };
   if (bf.d && !st.fdOwn) out.fd = bf.d; if (bf.t && !st.ftOwn) out.ft = bf.t;
-  if (!st.photoFx && shuf.fx[id] && !ownImg(id)) out.photoFx = shuf.fx[id];
+  if (!st.photoFx && shufFx(id)) out.photoFx = shufFx(id);
   return out;
 };
 
@@ -1124,7 +1126,7 @@ function flipOut(li) {
 }
 
 /* ---------------- Projects: save designs, order them, number them ---------------- */
-const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify({ ...(!ownImg(state.tpl) && shuf.fx[state.tpl] ? { photoFx: shuf.fx[state.tpl] } : {}), ...(state.styles[state.tpl] || {}) })), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
+const snapshot = () => ({ tpl: state.tpl, format: state.format, custom: { ...state.custom }, palette: palFor(state.tpl), style: JSON.parse(JSON.stringify({ ...(shufFx(state.tpl) ? { photoFx: shuf.fx[state.tpl] } : {}), ...(state.styles[state.tpl] || {}) })), fields: { ...(state.fields[state.tpl] || {}) }, image: photoFor(state.tpl), images: [...slotsFor(state.tpl)] });
 function savePost() {
   if (!state.projects.length) { const n = { id: uid(), name: 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; }
   const pr = projectOf(state.project) || state.projects[0]; state.project = pr.id;
@@ -2945,7 +2947,7 @@ function syncPhotoSliders() {
 function drawPhotoFx() {
   const box = $('[data-photo-fx]'); if (!box || !state?.tpl) return; const tpl = getTemplate(state.tpl);
   if (!hasPhoto(tpl)) { box.hidden = true; return; } box.hidden = false;
-  const st = styleOf(state.tpl), sk = selKey(), f0 = st.photoFx || (!ownImg(state.tpl) && shuf.fx[state.tpl]) || {}, f = sk ? { ...f0, ...(st.mfx?.[sk] || {}) } : f0, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = (sk ? st.layers?.op?.['p:' + sk] : null) ?? st.layers?.op?.photo ?? f.op ?? 1;
+  const st = styleOf(state.tpl), sk = selKey(), f0 = st.photoFx || shufFx(state.tpl) || {}, f = sk ? { ...f0, ...(st.mfx?.[sk] || {}) } : f0, sat = f.sat ?? (greyByDefault(state.tpl) ? 0 : 1), op = (sk ? st.layers?.op?.['p:' + sk] : null) ?? st.layers?.op?.photo ?? f.op ?? 1;
   box.innerHTML = `${rng('data-pfx', 'sat', 'Saturation', 0, 2, .01, sat)}${rng('data-pfx', 'br', 'Brightness', .2, 2, .01, f.br ?? 1)}${rng('data-pfx', 'ct', 'Contrast', .2, 2, .01, f.ct ?? 1)}${rng('data-pfx', 'bl', 'Blur', 0, 6, .1, f.bl ?? 0)}${rng('data-pfx', 'op', 'Opacity', 0, 1, .01, op)}`;
 }
 $('[data-pane="photo"]').addEventListener('input', (e) => {

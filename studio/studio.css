@@ -2337,3 +2337,7 @@ input[type="range"] { cursor: pointer; }
 #editor .bg-add svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 /* every font menu in the editor has one fixed size: the field's width and about seven rows */
 #editor .ftools .dd-list, #editor .fontrow .dd-list { max-height: 300px; width: auto; }
+/* a Selected button stays still under the pointer */
+#editor .sel[aria-pressed="true"], #editor .sel[aria-pressed="true"]:is(:hover, :active, :focus-visible) { transform: none !important; scale: none !important; }
+/* the colour picker floats above everything, the thin scroll line included */
+.cp { z-index: 2147483500 !important; }

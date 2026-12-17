@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=54';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=55';
 import Lenis from './vendor/lenis.mjs?v=1';
 
 const FONTS = '../fonts/';
@@ -2163,9 +2163,19 @@ document.addEventListener('change', async (e) => {
 // a box that grows or shrinks to its new content instead of jumping
 function reduceMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function smoothHeight(box, change, ms = 320) {
-  const h0 = box.offsetHeight; change(); const h1 = box.offsetHeight; if (h0 === h1 || reduceMotion()) return;
-  box.style.overflow = 'hidden';
-  box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: ms, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => { box.style.overflow = ''; };
+  box.getAnimations().forEach((x) => x.cancel());
+  const h0 = box.offsetHeight; change(); const h1 = box.offsetHeight; if (h0 === h1 || reduceMotion()) { box.style.overflow = ''; return; }
+  // clip with a margin, so the rings and shadows of the buttons are never cut while the box resizes
+  box.style.overflow = 'clip'; box.style.overflowClipMargin = '8px';
+  const an = box.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: ms, easing: 'cubic-bezier(.22,1,.36,1)' });
+  const done = () => { box.style.overflow = ''; box.style.overflowClipMargin = ''; };
+  an.onfinish = done; an.oncancel = done;
+}
+// content that fades out, then the box closes around what is left
+function fadeThen(box, change, ms = 360) {
+  if (reduceMotion()) return change();
+  const kids = [...box.children]; kids.forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease-in', fill: 'forwards' }));
+  setTimeout(() => { smoothHeight(box, change, ms); kids.forEach((k) => k.getAnimations().forEach((x) => x.cancel())); [...box.children].forEach((k) => k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })); }, 170);
 }
 document.addEventListener('click', (e) => {
   const m = e.target.closest('[data-pals-more]'); if (!m) return; const box = m.parentElement; const open = !box.classList.contains('open');
@@ -2308,8 +2318,8 @@ $('[data-canvas]').addEventListener('pointerdown', (e) => {
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-shade]')) return; const st = styleOf(state.tpl);
   const box = $('[data-shade]');
-  if (e.target.closest('[data-dg-on]')) { st.dg = { a: 135, s: .6, c: '#000000' }; save(); click('tap'); smoothHeight(box, () => drawEditor(), 380); requestAnimationFrame(() => { $('[data-canvas]').classList.add('dg-sel'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); return; }
-  if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); $('[data-canvas]').classList.remove('dg-sel'); smoothHeight(box, () => drawEditor(), 320); return; }
+  if (e.target.closest('[data-dg-on]')) { st.dg = { a: 135, s: .6, c: '#000000' }; save(); click('tap'); fadeThen(box, () => drawEditor(), 420); requestAnimationFrame(() => { $('[data-canvas]').classList.add('dg-sel'); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); return; }
+  if (e.target.closest('[data-dg-off]')) { delete st.dg; save(); click('tap'); $('[data-canvas]').classList.remove('dg-sel'); fadeThen(box, () => drawEditor(), 420); return; }
   const c = e.target.closest('[data-dgc]'); if (c) { st.dg.c = c.dataset.dgc; save(); drawEditor(); }
   const k = e.target.closest('[data-dgk]'); if (k) { st.dg.kind = k.dataset.dgk; if (k.dataset.dgk === 'arch' && st.dg.a == null) st.dg.a = 180; save(); click('tap'); drawEditor(); }
   const pk = e.target.closest('[data-dg-pick]'); if (pk) openPicker(pk, st.dg.c || '#000000', (v) => { st.dg.c = v; pk.querySelector('i').style.setProperty('--c', v); $$('[data-shade] [aria-pressed]').forEach((b) => b.matches('.dg-col') && b.setAttribute('aria-pressed', String(b === pk))); save(); soon(); });

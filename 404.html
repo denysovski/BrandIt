@@ -1,6 +1,71 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found · BrandIt Studio</title><meta name="robots" content="noindex"><link rel="icon" href="/BrandIt/studio/brand/favicon.svg" type="image/svg+xml">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;font:16px system-ui,sans-serif;background:#0b0b0d;color:#f4f3f1}h1{font-size:28px;margin:0 0 10px}a{color:inherit}</style></head>
-<body><main><h1>This page does not exist</h1><p><a href="/BrandIt/studio/">Go to BrandIt Studio</a></p></main></body>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · BrandIt Studio</title><meta name="robots" content="noindex">
+<script>
+// a deep link into the studio (/studio/library, /studio/editor/x) lands here on GitHub Pages: hand it to the studio, which shows the right screen or its own error page
+(function () { var p = location.pathname, i = p.indexOf('/studio/'); if (i < 0) return;
+  var rest = p.slice(i + 8), q = location.search ? '&' + location.search.slice(1) : '';
+  location.replace(p.slice(0, i + 8) + '?r=' + encodeURIComponent(rest) + q + location.hash); })();
+</script>
+<link rel="icon" href="/BrandIt/studio/brand/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;font:16px/1.5 "Inter Tight",system-ui,sans-serif;background:#0b0b0d;color:#f4f3f1;-webkit-font-smoothing:antialiased}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px clamp(20px,4vw,48px)}
+.logo{color:inherit;text-decoration:none;font-weight:700;font-size:20px;letter-spacing:-.02em}
+nav{display:flex;gap:6px}
+nav a{color:inherit;text-decoration:none;font-size:14px;font-weight:500;padding:9px 16px;border-radius:99px;transition:background .2s}
+nav a:hover{background:rgba(255,255,255,.1)}
+main{position:relative;display:grid;align-content:center;gap:18px;min-height:min(78vh,720px);padding:40px clamp(20px,4vw,48px) 60px;overflow:hidden}
+.code{position:absolute;right:clamp(10px,4vw,48px);top:50%;translate:0 -50%;margin:0;font-size:clamp(150px,28vw,400px);font-weight:800;line-height:.8;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:2px rgba(244,243,241,.14);pointer-events:none;user-select:none}
+h1{position:relative;margin:0;max-width:12ch;font-size:clamp(44px,7.4vw,104px);line-height:.95;letter-spacing:-.035em;font-weight:600}
+p{position:relative;margin:0;max-width:46ch;font-size:17px;color:rgba(244,243,241,.62)}
+code{font:500 15px ui-monospace,Menlo,monospace;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.08);color:#f4f3f1;word-break:break-all}
+.acts{position:relative;display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 22px;border-radius:99px;font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap;transition:transform .15s,background .2s,color .2s}
+.btn:active{transform:scale(.97)}
+.solid{background:#f4f3f1;color:#0b0b0d}.solid:hover{background:#fff}
+.line{color:#f4f3f1;border:2px solid #f4f3f1}.line:hover{background:#f4f3f1;color:#0b0b0d}
+.btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.more{padding:0 clamp(20px,4vw,48px) 80px}
+.more h2{margin:0 0 16px;font-size:14px;font-weight:500;color:rgba(244,243,241,.62)}
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.cards a{display:grid;gap:10px;color:inherit;text-decoration:none}
+.cards .ad{aspect-ratio:4/5;border-radius:6px;overflow:hidden;background:#17171a;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.cards a:hover .ad{transform:translateY(-4px)}
+.cards b{font-size:14px;font-weight:500}.cards span{font-size:13px;color:rgba(244,243,241,.5);margin-left:8px}
+.cards li{opacity:0;transform:translateY(14px);transition:opacity .5s,transform .7s cubic-bezier(.22,1,.36,1)}.cards.in li{opacity:1;transform:none}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){main{min-height:0;padding-top:70px}.code{top:12%;translate:0 0;font-size:44vw}h1{font-size:46px}.acts .btn{flex:1;justify-content:center}nav a:not(:last-child){display:none}}
+</style>
+</head>
+<body>
+<header><a class="logo" href="/BrandIt/">BrandIt</a><nav><a href="/BrandIt/studio/library">Library</a><a href="/BrandIt/studio/sets">Packs</a><a href="/BrandIt/studio/editor">Editor</a></nav></header>
+<main>
+  <p class="code" aria-hidden="true">404</p>
+  <h1>This page does not exist.</h1>
+  <p>Nothing lives at <code id="path"></code>. The link may be old, or a letter slipped.</p>
+  <div class="acts"><a class="btn solid" href="/BrandIt/">Go to the home page <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn line" href="/BrandIt/studio/editor">Open the editor</a></div>
+</main>
+<section class="more" hidden><h2>Or start from one of these</h2><ul class="cards"></ul></section>
+<script>document.getElementById('path').textContent = decodeURI(location.pathname);</script>
+<style id="bi-css"></style>
+<script type="module">
+// four designs from the library, each with a photo and colours that were checked for readable text
+const base = location.pathname.startsWith('/BrandIt/') ? '/BrandIt/' : '/';
+try {
+  const [{ render, css, templates }, safe] = await Promise.all([import(base + 'lib/brandit.js?v=56'), fetch(base + 'studio/photos/safe.json').then((r) => r.json())]);
+  document.getElementById('bi-css').textContent = css(base + 'fonts/');
+  const ph = (u) => base + 'studio/photos/' + u;
+  const pick = templates.filter((t) => (safe[t.id] || []).some((v) => v.split('|')[0])).sort(() => Math.random() - .5).slice(0, 4);
+  const ul = document.querySelector('.cards');
+  ul.innerHTML = pick.map((t, i) => { const vs = safe[t.id].filter((v) => v.split('|')[0]); const [p, pal, sat, sl] = vs[Math.floor(Math.random() * vs.length)].split('|');
+    const style = sat === '0' ? { photoFx: { sat: 0 } } : {};
+    return `<li style="transition-delay:${i * 70}ms"><a href="${base}studio/editor/${t.id}"><div class="ad">${render(t.id, { palette: pal || 'own', image: ph(p), images: (sl ? sl.split(',') : []).map(ph), style })}</div><p><b>${t.name}</b><span>${t.cat}</span></p></a></li>`; }).join('');
+  document.querySelector('.more').hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => ul.classList.add('in')));
+} catch (e) {}
+</script>
+</body>
 </html>

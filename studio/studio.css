@@ -2346,3 +2346,22 @@ input[type="range"] { cursor: pointer; }
 .btn--line:not(.ic) { padding-inline: 17px; }
 .sw[aria-pressed="true"] { outline-width: 2px; outline-offset: 2px; }
 [data-shade] { align-content: start; }
+/* page not found */
+.nf { position: relative; padding: clamp(40px, 9vh, 110px) 0 clamp(36px, 6vh, 70px); display: grid; gap: 18px; justify-items: start; }
+.nf-code { position: absolute; right: 0; top: 50%; translate: 0 -50%; margin: 0; font-size: clamp(140px, 26vw, 380px); font-weight: 800; line-height: .8; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--ink) 16%, transparent); pointer-events: none; user-select: none; z-index: 0; }
+.nf-h { position: relative; z-index: 1; margin: 0; max-width: 12ch; font-size: clamp(44px, 7.4vw, 104px); line-height: .95; letter-spacing: -.035em; font-weight: 600; text-wrap: balance; }
+.nf-p { position: relative; z-index: 1; margin: 4px 0 0; max-width: 46ch; font-size: 17px; line-height: 1.5; color: var(--muted, color-mix(in srgb, var(--ink) 62%, transparent)); }
+.nf-p code { font: 500 15px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 8px; border-radius: 8px; background: var(--soft); color: var(--ink); word-break: break-all; }
+.nf-acts { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.nf-acts .btn { height: 46px; padding-inline: 22px; text-decoration: none; gap: 10px; white-space: nowrap; }
+.nf-acts .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s cubic-bezier(.22,1,.36,1); }
+.nf-go:hover svg { transform: translateX(3px); }
+.nf-l { margin-top: 10px; }
+@media (max-width: 720px) { .nf-code { top: 0; translate: 0 0; font-size: 42vw; opacity: .8; } .nf-h { font-size: 46px; } .nf-acts { width: 100%; } .nf-acts .btn { flex: 1; justify-content: center; } }
+.nf { padding-inline: var(--m); } .nf-l { padding-inline: var(--m); }
+.nf-code { right: var(--m); -webkit-text-stroke: 0; color: color-mix(in srgb, var(--ink) 6%, transparent); }
+#notfound { padding-bottom: 120px; }
+#notfound .grid:not(.bi-ad *).nf-grid { padding: 8px var(--m) 0; gap: 14px; }
+.nf { min-height: min(70vh, 680px); align-content: center; }
+.nf-code { font-family: "Inter Tight", Inter, system-ui, sans-serif; font-weight: 700; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--ink) 14%, transparent); }
+.nf-h { font-family: "Inter Tight", Inter, system-ui, sans-serif; font-weight: 500; letter-spacing: -.04em; max-width: 13ch; }

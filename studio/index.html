@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BrandIt Studio: social posts and ads in your brand</title>
 <meta name="description" content="BrandIt Studio: make social posts and web ads from 537 templates in 13 formats. Add your photo and logo, change colours and fonts, export PNG or SVG.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-a1vNYdLWNZFOgFzkHGR0Xn9noqAGtSXv6owjAChwz/w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-btqqSiWq4mnN7L4mS75yQC7HLmIYB8GxD2wDjnOcUyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self' blob:; manifest-src 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#f4f3f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b0b0d" media="(prefers-color-scheme: dark)">
@@ -21,8 +21,8 @@
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="brand/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-<link rel="stylesheet" href="studio.css?v=128">
-<script>try{var t=localStorage.getItem("brandit.theme")||"dark";t=t.replace(/"/g,"");if(!localStorage.getItem("brandit.session"))t="dark";document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
+<link rel="stylesheet" href="studio.css?v=132">
+<script>try{var bs=document.createElement("base");bs.href=location.pathname.replace(/[^/]*$/,"");document.head.prepend(bs);}catch(e){}try{var t=localStorage.getItem("brandit.theme")||"dark";t=t.replace(/"/g,"");if(!localStorage.getItem("brandit.session"))t="dark";document.documentElement.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t;}catch(e){}</script>
 </head>
 <body>
 <!-- Sign in (simulated: accounts live in this browser only) -->
@@ -216,6 +216,18 @@
       <p class="pf-empty" data-pf-empty hidden></p>
     </div>
     <input type="file" accept="image/*" data-pf-file hidden>
+  </section>
+
+  <!-- Not found -->
+  <section class="screen" id="notfound" aria-labelledby="nf-h" hidden>
+    <div class="nf">
+      <p class="nf-code" aria-hidden="true">404</p>
+      <h1 id="nf-h" class="nf-h">This page does not exist.</h1>
+      <p class="nf-p">Nothing lives at <code data-nf-path></code>. The link may be old, or a letter slipped.</p>
+      <div class="nf-acts"><a class="btn nf-go" href="#/library">Go to the library <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn btn--line" href="#/editor">Open the editor</a></div>
+    </div>
+    <p class="label nf-l">Or start from one of these</p>
+    <ul class="grid ps-grid nf-grid" data-nf-grid></ul>
   </section>
 
   <!-- Guide -->
@@ -414,6 +426,6 @@
 </nav>
 <style id="bi-css"></style>
 <style id="bi-user-fonts"></style>
-<script type="module" src="studio.js?v=133"></script>
+<script type="module" src="studio.js?v=135"></script>
 </body>
 </html>

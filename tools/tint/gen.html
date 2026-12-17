@@ -1,0 +1,64 @@
+<!doctype html><html><body style="margin:0;background:#808080">
+<style id="c"></style><div id="box" style="display:grid;grid-template-columns:repeat(3,200px);gap:8px;width:max-content"></div>
+<script type="module">
+import { render, css, templates } from '../../lib/brandit.js?v=dev';
+document.getElementById('c').textContent = css('../../fonts/');
+const grey = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#7f7f7f"/></svg>');
+const A = { name: 'Acme', short: 'AC', colors: { bg: '#ff2d95', ink: '#0a2a6b', accent: '#19e3b1', g1: '#ffd400', g2: '#6a00ff' } };
+const B = { name: 'Acme', short: 'AC', colors: { bg: '#0f5132', ink: '#fff3c4', accent: '#ff6b00', g1: '#00b7ff', g2: '#c8102e' } };
+const rgb = (s) => { const m = String(s).match(/[\d.]+/g); return m ? m.map(Number) : null; };
+const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+const hex = (h) => { const n = parseInt(String(h).slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+function selOf(el, root) {
+  if (el === root) return '';
+  if (el.hasAttribute('data-n')) return `[data-n="${el.getAttribute('data-n')}"]`;
+  const cls = [...el.classList].filter((c) => !/^(on|off|is-|bi-tint)/.test(c));
+  if (cls.length) { const s = cls.map((c) => '.' + CSS.escape(c)).join(''); const par = el.parentElement === root ? '' : (el.parentElement.closest('[data-n]') && el.parentElement.closest('[data-n]') !== el ? selOf(el.parentElement.closest('[data-n]'), root) + ' ' : ''); return par + s; }
+  const par = el.parentElement; const idx = [...par.children].filter((x) => x.tagName === el.tagName).indexOf(el) + 1;
+  return (par === root ? '' : selOf(par, root) + ' > ') + el.tagName.toLowerCase() + `:nth-of-type(${idx})`;
+}
+const SKIP = new Set(['z-colour-cards']);
+window.gen = async (from, n) => {
+  const box = document.getElementById('box'); const rules = [];
+  for (const t of templates.slice(from, from + n)) {
+    if (SKIP.has(t.id)) continue;
+    box.innerHTML = '';
+    const mk = (opt) => { const d = document.createElement('div'); d.style.cssText = 'width:200px;height:250px'; d.innerHTML = render(t.id, { ...opt, image: grey, images: (t.slots || []).map(() => grey) }); box.append(d); return d.firstElementChild; };
+    const O = mk({}), Ra = mk({ palette: 'brand', brand: A }), Rb = mk({ palette: 'brand', brand: B });
+    const own = t.look || {}; const ea = [Ra, ...Ra.querySelectorAll('*')], eb = [Rb, ...Rb.querySelectorAll('*')], eo = [O, ...O.querySelectorAll('*')];
+    if (ea.length !== eb.length) continue;
+    const roles = ['bg', 'ink', 'accent', 'accent2', 'g1', 'g2'].filter((k) => own[k]).map((k) => [k, hex(own[k])]);
+    const ownCs = getComputedStyle(O); const ownBg = rgb(ownCs.getPropertyValue('--bg') ? 0 : 0);
+    const seen = new Set(), panel = new Map();
+    const decide = (ov) => { const role = roles.find(([, h]) => dist(h, ov) < 10)?.[0]; if (role) return role;
+      const mx = Math.max(...ov.slice(0, 3)), mn = Math.min(...ov.slice(0, 3)), L = (.299 * ov[0] + .587 * ov[1] + .114 * ov[2]) / 255;
+      return (mx - mn) / 255 > .35 ? 'accent' : L > .5 ? 'lt' : 'dk'; };
+    const partner = { lt: 'dk', dk: 'lt', bg: 'ink', ink: 'bg', accent: 'on-accent', accent2: 'on-accent' };
+    const emit = (e, cssProp, target, a) => { const val = a < .99 ? `color-mix(in srgb,var(--${target}) ${Math.round(a * 100)}%,transparent)` : `var(--${target})`;
+      const inline = (e.getAttribute('style') || '').includes(cssProp + ':');
+      const sel = selOf(e, Ra); const key = sel + '|' + cssProp; if (seen.has(key)) return; seen.add(key);
+      rules.push(`.bi-ad.bi-tint.bi-${t.id} ${sel}${inline ? ':not([style*="--uc"])' : ''}{${cssProp}:${val}${inline ? '!important' : ''}}`); };
+    // panels first: a fixed background follows the chosen colours
+    ea.forEach((e, i) => {
+      if (e.closest('svg') || e.matches('img, br, svg')) return;
+      const va = getComputedStyle(e).backgroundColor, vb = getComputedStyle(eb[i]).backgroundColor; if (va !== vb) return;
+      const v = rgb(va); if (!v) return; const a = v.length > 3 ? v[3] : 1; if (a < .15) return;
+      const ov = rgb(eo[i] ? getComputedStyle(eo[i]).backgroundColor : va) || v; const tg = decide(ov);
+      if (a > .5) panel.set(e, tg); emit(e, 'background-color', tg, a);
+    });
+    const back = (x, root) => { for (let q = x; q && q !== root.parentElement; q = q.parentElement) { const c = rgb(getComputedStyle(q).backgroundColor); if (c && (c.length < 4 || c[3] > .5)) return q; } return null; };
+    // then text: on a panel that now follows the colours it takes that panel's partner; fixed text elsewhere follows by lightness
+    ea.forEach((e, i) => {
+      if (e.closest('svg') || e.matches('img, br, svg') || !e.textContent.trim()) return;
+      const hasOwnText = [...e.childNodes].some((x) => x.nodeType === 3 && x.nodeValue.trim()); if (!hasOwnText && !e.hasAttribute('data-n')) return;
+      const qa = back(e, Ra); const ca = getComputedStyle(e).color, cb = getComputedStyle(eb[i]).color; const v = rgb(ca); if (!v) return; const a = v.length > 3 ? v[3] : 1; if (a < .15) return;
+      if (qa && panel.has(qa) && partner[panel.get(qa)]) { emit(e, 'color', partner[panel.get(qa)], a); return; }
+      if (ca !== cb) return;
+      const qb = back(eb[i], Rb); if (qa && qb && getComputedStyle(qa).backgroundColor === getComputedStyle(qb).backgroundColor) return;
+      const ov = rgb(eo[i] ? getComputedStyle(eo[i]).color : ca) || v; emit(e, 'color', decide(ov), a);
+    });
+  }
+  return rules;
+};
+window.n = templates.length;
+</script></body></html>

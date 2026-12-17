@@ -1,8 +1,31 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=55';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=56';
 import Lenis from './vendor/lenis.mjs?v=1';
 
+
+/* clean addresses: /studio/library instead of /studio/#/library. GitHub Pages serves 404.html for a deep link,
+   which sends it here as ?r=library; old #/ links still work and are tidied on load. */
+const APP_BASE = new URL('./', document.baseURI).pathname;
+const curHash = () => { const p = location.pathname.startsWith(APP_BASE) ? location.pathname.slice(APP_BASE.length).replace(/\/+$/, '') : ''; return p ? '#/' + decodeURI(p) : ''; };
+const appUrl = (h) => APP_BASE + String(h || '').replace(/^#?\/?/, '');
+function go(h, replace = false) {
+  const to = appUrl(h); if (to === location.pathname) return;
+  const old = curHash(); history[replace ? 'replaceState' : 'pushState'](null, '', to);
+  const ev = new Event('routechange'); ev.oldURL = old; ev.newURL = curHash(); dispatchEvent(ev);
+}
+{ const q = new URLSearchParams(location.search), r = q.get('r');
+  if (r != null) { q.delete('r'); const rest = q.toString(); history.replaceState(null, '', appUrl(r) + (rest ? '?' + rest : '') + location.hash); }
+  else if (location.hash.startsWith('#/')) history.replaceState(null, '', appUrl(location.hash) + location.search); }
+let routeShown = curHash();
+addEventListener('popstate', () => setTimeout(() => { const now = curHash(); if (now === routeShown) return; const ev = new Event('routechange'); ev.oldURL = routeShown; ev.newURL = now; dispatchEvent(ev); }, 0));
+addEventListener('routechange', () => { routeShown = curHash(); });
+// in-app links keep their #/ form in the markup; a plain click moves without reloading
+addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest?.('a[href^="#/"]'); if (!a || a.target === '_blank') return;
+  e.preventDefault(); go(a.getAttribute('href'));
+});
 const FONTS = '../fonts/';
 document.getElementById('bi-css').textContent = css(FONTS);
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -10,7 +33,7 @@ const rng = (attr, k, label, min, max, step, v) => `<label class="range"><span>$
 const BLENDS = [['normal', 'Normal'], ['multiply', 'Multiply'], ['screen', 'Screen'], ['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['color', 'Colour'], ['luminosity', 'Luminosity']];
 // the editor fills the window under the top bar; keep its height in step with the bar
 const topH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--toph', t.offsetHeight + 'px'); };
-addEventListener('resize', topH); addEventListener('hashchange', topH); setTimeout(topH, 0);
+addEventListener('resize', topH); addEventListener('routechange', topH); setTimeout(topH, 0);
 if (document.querySelector('.top')) new ResizeObserver(topH).observe(document.querySelector('.top'));
 // forms that only hold controls never navigate (no inline handlers, so the page can run under a strict CSP)
 document.addEventListener('submit', (e) => { if (e.target.matches?.('[data-form], [data-kit], [data-pfs-form]')) e.preventDefault(); }, true);
@@ -83,16 +106,16 @@ let pool = [], ownPool = false;
 // Built-in showcase photos (shipped with the site) are used until the user loads their own folder.
 let builtin = null;
 let minePool = [], sportPool = [], tints = {}, safeSets = null;
-async function loadMine() { try { const list = await (await fetch('photos/mine/manifest.json')).json(); minePool = list.map((n) => new URL('photos/mine/' + n, location.href).href); } catch { minePool = []; } return minePool; }
+async function loadMine() { try { const list = await (await fetch('photos/mine/manifest.json')).json(); minePool = list.map((n) => new URL('photos/mine/' + n, document.baseURI).href); } catch { minePool = []; } return minePool; }
 // sport photos for the Sport templates (and now and then a bold photo, fashion or event poster); tints are each photo's average colour, shown while it loads
 // Readable looks: for every template a handful of photo and colour pairs that were rendered and checked for text contrast
 // in two formats beforehand (photos/safe.json). A shuffle or a refresh only ever picks from these, so no text lands on a photo of its own colour.
 async function loadSafe() { try { safeSets = await (await fetch('photos/safe.json')).json(); } catch { safeSets = null; } }
-async function loadSport() { try { const [list, tn] = await Promise.all([(await fetch('photos/sport/manifest.json')).json(), fetch('photos/tints.json').then((r) => r.json()).catch(() => ({}))]); sportPool = list.map((n) => new URL('photos/sport/' + n, location.href).href); tints = tn; } catch { sportPool = []; } return sportPool; }
+async function loadSport() { try { const [list, tn] = await Promise.all([(await fetch('photos/sport/manifest.json')).json(), fetch('photos/tints.json').then((r) => r.json()).catch(() => ({}))]); sportPool = list.map((n) => new URL('photos/sport/' + n, document.baseURI).href); tints = tn; } catch { sportPool = []; } return sportPool; }
 // does the poster actually show its main photo? (checked once by rendering it with a marker)
 const photoUse = {};
 const usesPhoto = (t) => (photoUse[t.id] ??= (() => { try { return render(t.id, { image: 'https://x/__p__.jpg', images: (t.slots || []).map(() => 'https://x/__p__.jpg'), fields: {}, brand: {} }).includes('__p__'); } catch { return false; } })());
-async function builtinPool() { if (builtin) return builtin; try { const list = await (await fetch('photos/manifest.json')).json(); builtin = list.map((n) => new URL('photos/' + n, location.href).href); } catch { builtin = []; } return builtin; }
+async function builtinPool() { if (builtin) return builtin; try { const list = await (await fetch('photos/manifest.json')).json(); builtin = list.map((n) => new URL('photos/' + n, document.baseURI).href); } catch { builtin = []; } return builtin; }
 const shuf = { photo: {}, slots: {}, pal: {}, font: {}, fx: {} };
 // fonts that hold up in every layout; a poster gets a headline font and a text font, never more than two
 const HEAD_FONTS = ['tight', 'grotesk', 'space', 'manrope', 'sora', 'figtree', 'onest', 'bricolage', 'schibsted', 'familjen', 'redhat', 'lexend', 'garamond', 'fraunces', 'dmserif', 'young', 'inter', 'geist', 'hanken', 'instrsans', 'funnel', 'dmsans', 'playfair', 'newsreader'];
@@ -102,19 +125,22 @@ async function poolLoad() { try { const db = await idb(); return await new Promi
 async function poolSave(list) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('photos', 'readwrite'); t.objectStore('photos').put(list, user); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 const lum = (h) => { const m = String(h).match(/^#?([0-9a-f]{6})/i); if (!m) return .5; const n = parseInt(m[1], 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const lastPick = {};
 function reshuffle() {
   shuf.photo = {}; shuf.slots = {}; shuf.pal = {}; shuf.font = {}; shuf.fx = {};
   if (state.shuffle === false) return;
   if (!ownPool && safeSets) {
     // spread the photos: each template takes the checked look whose photo has been used least so far
-    const base = new URL('photos/', location.href).href, used = new Map(), n = (u) => used.get(u) || 0;
+    const base = new URL('photos/', document.baseURI).href, used = new Map(), n = (u) => used.get(u) || 0;
     const order = [...templates].sort(() => Math.random() - .5);
     let rest = false;
     for (const t of order) {
       const vs = safeSets[t.id]; if (!vs?.length) { rest = true; continue; }
       const parsed = vs.map((v) => { const [ph, pal, sat, sl] = v.split('|'); return { ph, pal: pal || 'own', sat: sat === '' || sat == null ? null : +sat, sl: sl ? sl.split(',') : [] }; });
-      const low = Math.min(...parsed.map((v) => (v.ph ? n(v.ph) : 0)));
-      const pickv = pick(parsed.filter((v) => (v.ph ? n(v.ph) : 0) === low));
+      // a shuffle always changes the look: the variant shown last time sits this round out
+      const was = lastPick[t.id], fresh = parsed.length > 1 ? parsed.filter((v) => v.ph + '|' + v.pal !== was) : parsed;
+      const low = Math.min(...fresh.map((v) => (v.ph ? n(v.ph) : 0)));
+      const pickv = pick(fresh.filter((v) => (v.ph ? n(v.ph) : 0) === low)); lastPick[t.id] = pickv.ph + '|' + pickv.pal;
       if (pickv.ph) { shuf.photo[t.id] = base + pickv.ph; used.set(pickv.ph, n(pickv.ph) + 1); }
       if (pickv.sl.length) shuf.slots[t.id] = pickv.sl.map((x) => base + x);
       if (pickv.sat != null) shuf.fx[t.id] = { sat: pickv.sat };
@@ -183,7 +209,7 @@ function saveNow() {
 }
 // the last six templates the person changed, newest first, for Template history in the editor
 function recTpl() {
-  if (!state?.tpl || !location.hash.startsWith('#/editor')) return;
+  if (!state?.tpl || !curHash().startsWith('#/editor')) return;
   const h = state.tplHist ||= []; if (h[0] === state.tpl) return;
   const i = h.indexOf(state.tpl); if (i >= 0) h.splice(i, 1); h.unshift(state.tpl); h.length = Math.min(h.length, 6);
 }
@@ -353,13 +379,13 @@ const ad = (id, { format, palette, image: im, fields, style, full } = {}) => {
 /* ---------------- top bar: brand switcher and account ---------------- */
 function drawTop() {
   dd('brand', [...state.brands.map((b) => ({ value: b.id, label: b.name, swatch: `linear-gradient(135deg,${b.colors.bg} 50%,${b.colors.accent} 50%)` })), { value: '+', label: '+ New brand' }], state.brand || state.brands[0]?.id || '+', (v) => {
-    if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR', logo: randMark(), useLogo: true }); state.brands.push(b); state.brand = b.id; save(); location.hash = '/brands'; drawTop(); show(); return; }
+    if (v === '+') { const b = newBrand({ name: `Brand ${state.brands.length + 1}`, short: 'BR', logo: randMark(), useLogo: true }); state.brands.push(b); state.brand = b.id; save(); go('/brands'); drawTop(); show(); return; }
     state.brand = v; save(); click('ok'); drawTop(); show(true);
   });
   dd('user', [{ value: 'profile', label: 'My profile' }, { value: 'projects', label: 'My projects' }, { value: 'mypacks', label: 'My packs' }, { value: 'settings', label: 'Settings' }, { value: 'out', label: 'Sign out' }], null, (v) => {
-    if (v === 'projects') location.hash = '/projects';
-    if (v === 'mypacks') location.hash = '/mypacks';
-    if (v === 'profile') location.hash = '/profile';
+    if (v === 'projects') go('/projects');
+    if (v === 'mypacks') go('/mypacks');
+    if (v === 'profile') go('/profile');
     if (v === 'settings') openSettings();
     if (v === 'backup') backup();
     if (v === 'out') signOut();
@@ -368,7 +394,8 @@ function drawTop() {
 }
 
 /* ---------------- screens ---------------- */
-const screens = ['library', 'editor', 'sets', 'projects', 'brands', 'guide', 'profile', 'mypacks'];
+const BASE_TITLE = document.title;
+const screens = ['library', 'editor', 'sets', 'projects', 'brands', 'guide', 'profile', 'mypacks', 'notfound'];
 let lastScreen = '';
 // first time a phone opens the editor: say once that the screens menu moved behind the round button
 function dockTip() {
@@ -390,13 +417,14 @@ document.addEventListener('click', (e) => {
   if (document.documentElement.classList.contains('dock-open') && !e.target.closest('[data-dock]')) dockOpen(false);
 });
 function show(keepScroll) {
-  const [name, arg] = (location.hash.replace(/^#\/?/, '') || 'library').split('/');
-  const s = screens.includes(name) ? name : 'library';
+  const [name, arg] = (curHash().replace(/^#\/?/, '') || 'library').split('/');
+  const s = !screens.includes(name) || name === 'notfound' || (name === 'editor' && arg && !templates.some((t) => t.id === arg)) ? 'notfound' : name;
   if (s === 'editor' && arg && templates.some((t) => t.id === arg)) { if (state.tpl !== arg) { picked = null; layerSel = null; } state.tpl = arg; }
   // a saved pack's post stays linked only while that post's template is the one open
   if (state.editing?.mp && s === 'editor' && packEdit()?.p.tpl !== state.tpl) state.editing = null;
   if (s === 'editor' && lastScreen !== 'editor') { zoom = 1; pan = null; }
   if (s === 'editor') histMark();
+  if (s !== 'notfound') document.title = BASE_TITLE;
   screens.forEach((n) => { $('#' + n).hidden = n !== s; });
   $$('[data-screen]').forEach((a) => (a.dataset.screen === (s === 'mypacks' ? 'sets' : s) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   lastScreen = s;
@@ -406,24 +434,31 @@ function show(keepScroll) {
   // the desktop editor fills the window: the page itself never scrolls there, only the two sidebars do
   const lock = s === 'editor' && matchMedia('(min-width: 1101px)').matches;
   if (lock !== document.documentElement.classList.contains('ed-lock')) { document.documentElement.classList.toggle('ed-lock', lock); if (lock) { scrollTo(0, 0); try { lenis?.scrollTo(0, { immediate: true, force: true }); lenis?.stop(); } catch {} } else { try { lenis?.start(); } catch {} } }
-  const mem = navBack ? scrollMem[navKey(location.hash)] : null; navBack = false; libNeed = mem?.lib || 0;
-  ({ library: drawLibrary, editor: drawEditor, sets: () => drawSets(false, arg), projects: drawProjects, brands: drawBrands, guide: () => {}, profile: () => drawProfile(arg), mypacks: () => drawMyPacks(arg) })[s]();
+  const mem = navBack ? scrollMem[navKey(curHash())] : null; navBack = false; libNeed = mem?.lib || 0;
+  ({ library: drawLibrary, editor: drawEditor, sets: () => drawSets(false, arg), projects: drawProjects, brands: drawBrands, guide: () => {}, notfound: drawNotFound, profile: () => drawProfile(arg), mypacks: () => drawMyPacks(arg) })[s]();
   libNeed = 0;
   if (mem) { const go = () => { try { lenis?.resize(); } catch {} pageTo(mem.y); }; go(); requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 120); }
   else if (!keepScroll) pageTo(0);
 }
+// a page that does not exist: say so plainly, and offer the way back plus a few designs to start from
+function drawNotFound() {
+  $('[data-nf-path]').textContent = decodeURI(location.pathname);
+  const pick = [...templates].filter((t) => usesPhoto(t)).sort(() => Math.random() - .5).slice(0, 4);
+  $('[data-nf-grid]').innerHTML = pick.map((t, i) => `<li style="--i:${i}"><a class="card" href="#/editor/${t.id}">${lazyImg(ad(t.id, { format: 'portrait', palette: palFor(t.id) }))}<span class="name"><b>${esc(t.name)}</b><span>${esc(t.cat)}</span></span></a></li>`).join('');
+  document.title = 'Page not found · BrandIt Studio';
+}
 // the browser's back and forward buttons bring the reader back to where they were on that screen
 const navKey = (h) => (h || '').replace(/^#\/?/, '') || 'library';
-const scrollMem = {}; let lastHash = location.hash, prevKey = '', navBack = false, libNeed = 0;
+const scrollMem = {}; let lastHash = curHash(), prevKey = '', navBack = false, libNeed = 0;
 try { history.scrollRestoration = 'manual'; } catch {}
 addEventListener('popstate', () => { navBack = true; });
 const loaded = (sel) => $$(sel + ' > li:not(.sk):not(.lib-sentinel):not(.soon-li)').length;
-addEventListener('hashchange', () => {
+addEventListener('routechange', () => {
   scrollMem[navKey(lastHash)] = { y: scrollY, lib: loaded('[data-lib-grid]'), pk: loaded('[data-pk-grid]') };
-  prevKey = navKey(lastHash); lastHash = location.hash;
+  prevKey = navKey(lastHash); lastHash = curHash();
   show();
 });
-document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === location.hash) { e.preventDefault(); show(); } });
+document.addEventListener('click', (e) => { const a = e.target.closest('.dock a, .top .logo'); if (!a) return; click('nav'); if (a.getAttribute('href') === curHash()) { e.preventDefault(); show(); } });
 
 /* ---------------- Library ---------------- */
 let libPaintToken = 0, libIO = null;
@@ -554,7 +589,7 @@ $('[data-lf-close]').onclick = () => lfClose(false);
 $('[data-lf-apply]').onclick = () => lfClose(true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && lf.open && !document.querySelector('.dd.open, .dd [aria-expanded="true"]')) lfClose(false); });
 matchMedia('(max-width: 720px)').addEventListener('change', (e) => { if (!e.matches && lf.open) lfClose(true); });
-addEventListener('hashchange', () => { if (lf.open) lfClose(false); });
+addEventListener('routechange', () => { if (lf.open) lfClose(false); });
 
 // Shuffle really mixes things up: your preview photo steps aside and every design takes its own colours again
 $('[data-sc-shuffle]').onclick = () => { image = null; state.libPal = 'own'; save(); reshuffle(); click('tap'); drawLibrary(true, true); };
@@ -587,7 +622,7 @@ function drawEditor() {
   if (st.sf !== 2) { if (!st.fd && !st.ft && !st.fm) Object.assign(st, baseFonts(tpl.id)); st.sf = 2; save(); }
   $('[data-ed-name]').textContent = tpl.name;
   $('[data-ed-cat]').textContent = tpl.cat;
-  dd('template', [...categories.flatMap((c) => [{ group: c }, ...templates.filter((t) => t.cat === c).map((t) => ({ value: t.id, label: t.name }))])], tpl.id, (v) => { location.hash = '/editor/' + v; });
+  dd('template', [...categories.flatMap((c) => [{ group: c }, ...templates.filter((t) => t.cat === c).map((t) => ({ value: t.id, label: t.name }))])], tpl.id, (v) => { go('/editor/' + v); });
   $('[data-ed-formats]').innerHTML = formatItems().map((f) => `<button type="button" class="chip" data-format="${f.value}" aria-pressed="${f.value === state.format}">${f.value === 'custom' ? 'Custom' : esc(f.label)}</button>`).join('')
     + (state.format === 'custom' ? `<span class="size"><input type="number" min="200" max="4000" value="${state.custom.w}" data-size="w" aria-label="Width in pixels"> × <input type="number" min="200" max="4000" value="${state.custom.h}" data-size="h" aria-label="Height in pixels"> px</span>` : '');
   // colours
@@ -1121,11 +1156,11 @@ $('#projects').addEventListener('click', async (e) => {
   if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: state.projects.length ? `Project ${state.projects.length + 1}` : 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; newProj = n.id; save(); click('ok'); drawProjects(); newProj = null; }
   const mv = e.target.closest('[data-pmove]'); if (mv) { const [id, d] = mv.dataset.pmove.split(','); const i = pr.posts.findIndex((x) => x.id === id), j = i + +d; if (j >= 0 && j < pr.posts.length) { [pr.posts[i], pr.posts[j]] = [pr.posts[j], pr.posts[i]]; save(); drawProjects(); } }
   const del = e.target.closest('[data-pdel]'); if (del && await ask('Remove this post?', 'It is taken out of this project. This cannot be undone.')) { const id = del.dataset.pdel; await flipOut($(`[data-proj-grid] [data-post="${id}"]`)); pr.posts = pr.posts.filter((x) => x.id !== id); save(); drawProjects(); }
-  const op = e.target.closest('[data-popen]'); if (op) { const p = pr.posts.find((x) => x.id === op.dataset.popen); state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom }; state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...p.fields }; (p.image ? (tplImg[p.tpl] = p.image) : delete tplImg[p.tpl]); slotImgs[p.tpl] = [...(p.images || [])]; state.editing = { pid: pr.id, postId: p.id }; state.project = pr.id; save(); location.hash = '/editor/' + p.tpl; }
+  const op = e.target.closest('[data-popen]'); if (op) { const p = pr.posts.find((x) => x.id === op.dataset.popen); state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom }; state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...p.fields }; (p.image ? (tplImg[p.tpl] = p.image) : delete tplImg[p.tpl]); slotImgs[p.tpl] = [...(p.images || [])]; state.editing = { pid: pr.id, postId: p.id }; state.project = pr.id; save(); go('/editor/' + p.tpl); }
   if (e.target.closest('[data-proj-set]')) { const m = $('[data-proj-menu]'); m.hidden = !m.hidden; $('[data-proj-set]').setAttribute('aria-expanded', String(!m.hidden)); }
   if (e.target.closest('[data-proj-delete]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (await ask(`Delete “${pr.name}”?`, `The project and its ${pr.posts.length} saved post${pr.posts.length === 1 ? '' : 's'} are removed. This cannot be undone.`)) { state.projects = state.projects.filter((x) => x.id !== pr.id); state.project = null; save(); drawProjects(); } }
   if (e.target.closest('[data-proj-rename],[data-proj-pic]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); openProjEdit(pr, !!e.target.closest('[data-proj-rename]')); }
-  if (e.target.closest('[data-proj-export]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (!pr.posts.length) { toast('Nothing to export yet. Save a post first.'); return; } for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(await fitMarkup(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), f.w, f.h), { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
+  if (e.target.closest('[data-proj-export]')) { $('[data-proj-menu]').hidden = true; $('[data-proj-set]').setAttribute('aria-expanded', 'false'); if (!pr.posts.length) { toast('Nothing to export yet. Save a post first.'); return; } for (const [i, p] of pr.posts.entries()) { const f = p.format === 'custom' ? p.custom : formats[p.format] || formats.portrait; const svg = await toSVG(await fitMarkup(render(p.tpl, { palette: palObj(p.palette), style: postStyle(pr, p), fields: p.fields, brand: brandForRender(), image: p.image, images: p.images || [] }), f.w, f.h), { w: f.w, h: f.h, fontBase: new URL(FONTS, document.baseURI).href, extraCss: userFontCss() }); download(await toPNG(svg, { w: f.w, h: f.h }), `${pr.name.replace(/\W+/g, '-')}-${String(i + 1).padStart(2, '0')}.png`); await new Promise((r) => setTimeout(r, 350)); } }
 });
 /* edit project: picture for the bubble and the name */
 let peDraft = null;
@@ -1231,7 +1266,7 @@ function status(t, o) { if (t) toast(t, o); }
 // A notice can lead somewhere: `go` is a screen (hash) and `at` an element there. Clicking the notice goes to that screen,
 // glides to the element and makes it glow once, so the person sees where their thing was saved.
 function goTo(hash, at) {
-  const here = location.hash.replace(/^#/, '') === hash.replace(/^#/, '');
+  const here = curHash().replace(/^#/, '') === hash.replace(/^#/, '');
   const find = () => (typeof at === 'function' ? at() : at && $(at));
   const land = (tries = 0) => {
     const el = find();
@@ -1239,7 +1274,7 @@ function goTo(hash, at) {
     const r = el.getBoundingClientRect(), y = r.top + scrollY - Math.max(90, (innerHeight - Math.min(r.height, innerHeight * .7)) / 2);
     pageTo(y, fxOn(), () => { el.classList.remove('go-flash'); void el.offsetWidth; el.classList.add('go-flash'); setTimeout(() => el.classList.remove('go-flash'), 1700); });
   };
-  if (!here) { location.hash = hash; setTimeout(() => land(), fxOn() ? 420 : 60); } else land();
+  if (!here) { go(hash); setTimeout(() => land(), fxOn() ? 420 : 60); } else land();
 }
 function toast(text, { time = 4200, ok = false, go = null, at = null, goLabel = 'Show me' } = {}) {
   let box = $('.toasts'); if (!box) { box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
@@ -1266,7 +1301,7 @@ const download = (blob, name) => { const a = document.createElement('a'); a.href
 async function exportOne(id, format, kind = 'png', scale = 1) {
   const f = fmt(format);
   const markup = await fitMarkup(render(id, { palette: palObj(palFor(id)), style: styleFor(id), fields: state.fields[id] || {}, brand: brandForRender(), image: photoFor(id), images: slotsFor(id) }), f.w, f.h);
-  const svg = await toSVG(markup, { w: f.w, h: f.h, fontBase: new URL(FONTS, location.href).href, extraCss: userFontCss() });
+  const svg = await toSVG(markup, { w: f.w, h: f.h, fontBase: new URL(FONTS, document.baseURI).href, extraCss: userFontCss() });
   const name = `${id}-${f.w}x${f.h}`;
   if (kind === 'svg') return download(new Blob([svg], { type: 'image/svg+xml' }), name + '.svg');
   download(await toPNG(svg, { w: f.w, h: f.h, scale }), name + (scale > 1 ? '@2x' : '') + '.png');
@@ -1454,7 +1489,7 @@ document.addEventListener('click', (e) => {
 });
 $('[data-pk-view]').addEventListener('click', async (e) => {
   const a = e.target.closest('[data-pack-open]');
-  if (a) { const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; state.editing = null; save(); location.hash = '/editor/' + id; return; }
+  if (a) { const id = a.dataset.packOpen, pk = packOf(), look = packLook(pk); state.pal[id] = look.palette; Object.assign(state.styles[id] ||= {}, look.style); state.format = state.setFormat; state.editing = null; save(); go('/editor/' + id); return; }
   if (e.target.closest('[data-pk-save]')) {
     const pk = packOf(), look = packLook(pk);
     const m = { id: uid(), slug: pk.slug, name: pk.name, saved: Date.now(), posts: pk.ids.map((id) => ({ id: uid(), tpl: id, format: state.setFormat, custom: { ...state.custom }, palette: look.palette, style: { ...(state.styles[id] || {}), ...look.style }, fields: { ...(state.fields[id] || {}) }, image: photoFor(id), images: [...slotsFor(id)] })) };
@@ -1484,16 +1519,16 @@ function openPackPost(m, p) {
   state.tpl = p.tpl; state.format = p.format; if (p.custom) state.custom = { ...p.custom };
   state.pal[p.tpl] = p.palette; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...(p.fields || {}) };
   (p.image ? (tplImg[p.tpl] = p.image) : delete tplImg[p.tpl]); slotImgs[p.tpl] = [...(p.images || [])];
-  state.editing = { mp: m.id, postId: p.id }; saveNow(); location.hash = '/editor/' + p.tpl;
+  state.editing = { mp: m.id, postId: p.id }; saveNow(); go('/editor/' + p.tpl);
 }
 $('[data-mp-view]').addEventListener('click', async (e) => {
-  const m = myPacks().find((x) => location.hash.endsWith('/' + x.id)); if (!m) return;
+  const m = myPacks().find((x) => curHash().endsWith('/' + x.id)); if (!m) return;
   const o = e.target.closest('[data-mp-open]'); if (o) { openPackPost(m, m.posts.find((p) => p.id === o.dataset.mpOpen)); return; }
-  if (e.target.closest('[data-mp-delete]')) { if (await ask(`Delete “${m.name}”?`, `Your edits to its ${m.posts.length} posts go with it. The pack itself stays in Packs.`, { yes: 'Delete pack' })) { state.myPacks = myPacks().filter((x) => x !== m); saveNow(); location.hash = '/mypacks'; } }
+  if (e.target.closest('[data-mp-delete]')) { if (await ask(`Delete “${m.name}”?`, `Your edits to its ${m.posts.length} posts go with it. The pack itself stays in Packs.`, { yes: 'Delete pack' })) { state.myPacks = myPacks().filter((x) => x !== m); saveNow(); go('/mypacks'); } }
 });
 // while a saved pack's post is open, every change is copied back into that post
 const packEdit = () => { const ed = state?.editing; if (!ed?.mp) return null; const m = myPacks().find((x) => x.id === ed.mp), p = m?.posts.find((x) => x.id === ed.postId); return p ? { m, p } : null; };
-function syncPackEdit() { const pe = packEdit(); if (!pe || pe.p.tpl !== state.tpl || !location.hash.startsWith('#/editor')) return; const keep = pe.p.id; Object.assign(pe.p, snapshot(), { id: keep }); }
+function syncPackEdit() { const pe = packEdit(); if (!pe || pe.p.tpl !== state.tpl || !curHash().startsWith('#/editor')) return; const keep = pe.p.id; Object.assign(pe.p, snapshot(), { id: keep }); }
 /* ---------------- Brands ---------------- */
 function drawBrands() {
   const none = !state.brands.length, wrap = $('#brands .brands'), empty = $('[data-brand-empty]');
@@ -1539,7 +1574,7 @@ async function kitLeave() {
   kitBase = null;
 }
 $('[data-kit-commit]').onclick = kitSave; $('[data-kit-reset]').onclick = kitReset;
-addEventListener('hashchange', (e) => { if (String(e.oldURL).includes('#/brands') && !location.hash.startsWith('#/brands')) kitLeave(); });
+addEventListener('routechange', (e) => { if (String(e.oldURL).includes('#/brands') && !curHash().startsWith('#/brands')) kitLeave(); });
 const randMark = () => BRAND_STARTERS[Math.floor(Math.random() * BRAND_STARTERS.length)].logo;
 function drawBrandStart() {
   const box = $('[data-brand-empty]'); if (box.dataset.drawn) return; box.dataset.drawn = '1';
@@ -1900,7 +1935,7 @@ edMq.addEventListener('change', placeBar); placeBar();
   document.addEventListener('pointerdown', (e) => { if (bar.classList.contains('open') && !e.target.closest('.ed-bar, .ed-fab, .dd-list')) setOpen(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && bar.classList.contains('open')) { setOpen(false); fab.focus(); } });
   bar.addEventListener('click', (e) => { if (bar.classList.contains('ed-pop') && e.target.closest('[data-export], [data-publish]')) setTimeout(() => setOpen(false), 120); });
-  addEventListener('hashchange', () => setOpen(false));
+  addEventListener('routechange', () => setOpen(false));
   phone.addEventListener('change', mode); mode();
   new ResizeObserver(() => document.documentElement.style.setProperty('--stageh', stage.offsetHeight + 'px')).observe(stage);
 }
@@ -2250,7 +2285,7 @@ function histApply(raw) {
   state.styles[p.tpl] = p.style; state.fields[p.tpl] = p.fields; if (p.pal == null) delete state.pal[p.tpl]; else state.pal[p.tpl] = p.pal;
   if (p.format) state.format = p.format; if (p.custom) state.custom = p.custom;
   save(); restoring = false; lastSnap = snapOf(p.tpl); hput();
-  if (state.tpl !== p.tpl) location.hash = '#/editor/' + p.tpl; else drawEditor();
+  if (state.tpl !== p.tpl) go('#/editor/' + p.tpl); else drawEditor();
   histButtons();
 }
 function undo() { histFlush(); const prev = hist.undo.pop(); if (!prev) return; hist.redo.push(snapOf(JSON.parse(prev).tpl)); histApply(prev); click('tap'); }
@@ -2284,7 +2319,7 @@ function closeTplHist(then) {
 }
 $('[data-th]').addEventListener('click', (e) => {
   if (e.target === e.currentTarget || e.target.closest('[data-th-close]')) return closeTplHist();
-  const b = e.target.closest('[data-th-open]'); if (b) { const id = b.dataset.thOpen; click('tap'); closeTplHist(() => { if (id !== state.tpl) location.hash = '/editor/' + id; }); }
+  const b = e.target.closest('[data-th-open]'); if (b) { const id = b.dataset.thOpen; click('tap'); closeTplHist(() => { if (id !== state.tpl) go('/editor/' + id); }); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-th]').hidden) closeTplHist(); });
 
@@ -2552,23 +2587,23 @@ $('#profile').addEventListener('click', async (e) => {
   const fo = e.target.closest('[data-pf-follow]'); if (fo) { const h = fo.dataset.pfFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); click('ok'); drawProfile(h); return; }
   const lk = e.target.closest('[data-pf-like]'); if (lk) { const id = lk.dataset.pfLike, i = pf.liked.indexOf(id); if (i < 0) pf.liked.push(id); else pf.liked.splice(i, 1); save(); const p = findPost(id); lk.setAttribute('aria-pressed', String(i < 0)); lk.querySelector('em').textContent = p.likes + (i < 0 ? 1 : 0); if (i < 0) { likeBurst(lk); likeSound(); } return; }
   const sv = e.target.closest('[data-pf-save]'); if (sv) { const id = sv.dataset.pfSave, i = pf.saved.indexOf(id); if (i < 0) pf.saved.push(id); else pf.saved.splice(i, 1); save(); sv.setAttribute('aria-pressed', String(i < 0)); pfCounts();
-    if (i < 0 && !(pfTab === 'saved' && !location.hash.split('/')[2])) toast('Saved to your Saved designs.', { ok: true, goLabel: 'Open Saved', go: () => { pfTab = 'saved'; const at = () => $(`[data-pf-grid] [data-pf-use="${id}"]`)?.closest('.pf-post'); if (/^#\/profile\/?$/.test(location.hash)) { drawProfile(); setTimeout(() => goTo('/profile', at), fxOn() ? 320 : 0); } else goTo('/profile', at); } }); if (pfTab === 'saved' && !location.hash.split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
+    if (i < 0 && !(pfTab === 'saved' && !curHash().split('/')[2])) toast('Saved to your Saved designs.', { ok: true, goLabel: 'Open Saved', go: () => { pfTab = 'saved'; const at = () => $(`[data-pf-grid] [data-pf-use="${id}"]`)?.closest('.pf-post'); if (/^#\/profile\/?$/.test(curHash())) { drawProfile(); setTimeout(() => goTo('/profile', at), fxOn() ? 320 : 0); } else goTo('/profile', at); } }); if (pfTab === 'saved' && !curHash().split('/')[2] && i >= 0) unsaveOut(sv.closest('.pf-post')); return; }
   const sh = e.target.closest('[data-pf-share]'); if (sh) { copyLink(`#/profile/${myHandle()}`); return; }
-  if (e.target.closest('[data-pf-sharep]')) { const h = location.hash.split('/')[2] || myHandle(); openShare(`#/profile/${h}`, h); return; }
+  if (e.target.closest('[data-pf-sharep]')) { const h = curHash().split('/')[2] || myHandle(); openShare(`#/profile/${h}`, h); return; }
   const un = e.target.closest('[data-pf-unpub]'); if (un) { if (await ask('Remove from your profile?', 'The post stays in its project. Only the published copy goes away.')) { pf.published = pf.published.filter((p) => p.id !== un.dataset.pfUnpub); save(); drawProfile(); } return; }
   if (e.target.closest('[data-pf-publish]')) { openPublish(); return; }
   const ls = e.target.closest('[data-pf-list]'); if (ls) { openPfList(ls.dataset.pfList); return; }
   const us = e.target.closest('[data-pf-use]'); if (us) { const p = findPost(us.dataset.pfUse); if (p) useDesign(p); }
 });
 function copyLink(hash) {
-  const url = location.href.split('#')[0] + hash;
+  const url = location.origin + appUrl(hash);
   (navigator.clipboard?.writeText(url) || Promise.reject()).then(() => toast('Link copied. Anyone with BrandIt open in this browser can view it.'), () => toast(url));
 }
 function useDesign(p) {
   state.tpl = p.tpl; state.format = formats[p.format] || p.format === 'custom' ? p.format : 'portrait'; if (p.custom) state.custom = { ...p.custom };
   state.pal[p.tpl] = p.palette || 'own'; state.styles[p.tpl] = JSON.parse(JSON.stringify(p.style || {})); state.fields[p.tpl] = { ...(p.fields || {}) };
   tplImg[p.tpl] = p.image || pPhoto(p.photo || 1); slotImgs[p.tpl] = p.images?.length ? [...p.images] : [2, 5, 9].map((k) => pPhoto(((p.photo || 1) + k) % 40 + 1));
-  state.editing = null; save(); location.hash = '/editor/' + p.tpl;
+  state.editing = null; save(); go('/editor/' + p.tpl);
   toast(p.by ? 'This is your own copy now. Change anything, then press Save.' : 'Editing your design.');
 }
 $('[data-pf-file]').onchange = async (e) => {
@@ -2979,11 +3014,11 @@ $('[data-pf-modal]').addEventListener('click', (e) => {
   if (e.target.closest('[data-pm-go]')) { closePfList(); return; }
   const vm = e.target.closest('[data-pm-more]'); if (vm) { const body = $('[data-pm-body]'); body.classList.remove('is-capped'); body.classList.add('is-more'); body.querySelectorAll('.pm-extra').forEach((li, i) => { li.style.setProperty('--i', i); li.classList.add('pm-show'); }); vm.remove(); return; }
   const fo = e.target.closest('[data-pm-follow]'); if (fo) { const pf = prof(), h = fo.dataset.pmFollow, i = pf.following.indexOf(h); if (i < 0) pf.following.push(h); else pf.following.splice(i, 1); save(); fo.textContent = i < 0 ? 'Following' : 'Follow'; fo.classList.toggle('btn--line', i < 0); drawProfileStats(); return; }
-  const tp = e.target.closest('[data-pm-tpl]'); if (tp) { closePfList(); location.hash = '/editor/' + tp.dataset.pmTpl; return; }
-  const pr = e.target.closest('[data-pm-proj]'); if (pr) { closePfList(); state.project = pr.dataset.pmProj; save(); location.hash = '/projects'; }
+  const tp = e.target.closest('[data-pm-tpl]'); if (tp) { closePfList(); go('/editor/' + tp.dataset.pmTpl); return; }
+  const pr = e.target.closest('[data-pm-proj]'); if (pr) { closePfList(); state.project = pr.dataset.pmProj; save(); go('/projects'); }
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('[data-pf-modal]').hidden) closePfList(); });
-function drawProfileStats() { const h = location.hash.split('/')[2]; const key = $('[data-pf-grid]').dataset.key; drawProfile(h); $('[data-pf-grid]').dataset.key = key; }
+function drawProfileStats() { const h = curHash().split('/')[2]; const key = $('[data-pf-grid]').dataset.key; drawProfile(h); $('[data-pf-grid]').dataset.key = key; }
 
 /* ---------------- scrollbars: one thin line, no arrows, in every browser ----------------
    The native bars are hidden (Firefox on Windows draws arrows we cannot style away). A single line
@@ -3028,7 +3063,7 @@ function drawProfileStats() { const h = location.hash.split('/')[2]; const key =
    smaller step by step until they fit. Overlaps the template already has by design are left alone:
    they are measured first with the template's own fonts. */
 // last line of defence for legibility: a colour choice must never make a text vanish into a plain panel behind it
-const _lum = (c) => { const m = String(c).match(/[\d.]+/g); if (!m || m.length < 3) return null; const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return { L: .2126 * r + .7152 * g + .0722 * b, a: m[3] == null ? 1 : +m[3] }; };
+const _lum = (c) => { const m = String(c).match(/[\d.]+/g); if (!m || m.length < 3) return null; const k = String(c).startsWith('color(') ? 1 : 255; const [r, g, b] = m.slice(0, 3).map((v) => { v /= k; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return { L: .2126 * r + .7152 * g + .0722 * b, a: m[3] == null ? 1 : +m[3] }; };
 function paintUnder(p, adEl) {
   const r = p.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 24);
   // off screen we cannot see what is drawn under the text, so we do not guess (a guess turned dark text on a white square white)
@@ -3042,6 +3077,57 @@ function paintUnder(p, adEl) {
   }
   return null;
 }
+// contrast check for text that sits straight on a photo: the photo is read once as a small grid of brightness,
+// the part under the text is looked up, and text that would drown (dark on dark, light on light) turns black or white.
+// Text with its own colour, or with a band, card or shade between it and the photo, is left as the design has it.
+const lumGrids = new Map();
+function lumGrid(src) {
+  if (lumGrids.has(src)) return lumGrids.get(src);
+  const pr = new Promise((res) => { const im = new Image(); im.decoding = 'async';
+    im.onload = () => { try { const W = 24, H = Math.max(4, Math.round(W * im.naturalHeight / im.naturalWidth)), c = document.createElement('canvas'); c.width = W; c.height = H;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+      const lin = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
+      for (let i = 0; i < W * H; i++) g[i] = .2126 * lin(d[i * 4]) + .7152 * lin(d[i * 4 + 1]) + .0722 * lin(d[i * 4 + 2]);
+      const out = { W, H, g }; lumGrids.set(src, out); res(out); } catch { lumGrids.set(src, null); res(null); } };
+    im.onerror = () => { lumGrids.set(src, null); res(null); }; im.src = src; });
+  lumGrids.set(src, pr); return pr;
+}
+function photoInk(p, fc, adEl) {
+  if (p.style.color || p.querySelector('[style*="color"]')) return;
+  const r = p.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 24);
+  let img = null; const veil = [];
+  for (const e of document.elementsFromPoint(x, y)) {
+    if (e === p || p.contains(e) || e.contains(p)) continue;
+    if (e.matches('img')) { img = e; break; }
+    if (e.matches('svg, svg *, canvas, video')) return;
+    const c = getComputedStyle(e), op = +c.opacity || 0; const b = _lum(c.backgroundColor);
+    if (b && b.a * op > .85) return; // a solid band or card lies between: the panel check above covers it
+    if (b && b.a > .02) veil.push([b.L, b.a * op]);
+    // a shade between the photo and the text: count its strongest colour stop
+    if (c.backgroundImage && c.backgroundImage !== 'none') { if (/url\(/.test(c.backgroundImage)) return;
+      const stops = [...c.backgroundImage.matchAll(/rgba?\([^)]*\)|color\(srgb[^)]*\)/g)].map((m) => { if (m[0].startsWith('color')) { const v = m[0].match(/[\d.]+/g).map(Number); return _lum(`rgba(${v[0] * 255},${v[1] * 255},${v[2] * 255},${v[3] ?? 1})`); } return _lum(m[0]); }).filter(Boolean);
+      if (stops.length) { const top = stops.reduce((a, q) => (q.a > a.a ? q : a)); veil.push([top.L, Math.min(1, top.a * op)]); } }
+  }
+  if (!img || !img.currentSrc && !img.src) return;
+  const src = img.currentSrc || img.src, grid = lumGrids.get(src);
+  if (!grid || grid instanceof Promise) { lumGrid(src).then((g) => { if (g && adEl.isConnected) inkGuard(adEl); }); return; }
+  const ir = img.getBoundingClientRect(), cs = getComputedStyle(img), nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
+  const fit = cs.objectFit, sc = fit === 'contain' ? Math.min(ir.width / nw, ir.height / nh) : fit === 'fill' ? null : Math.max(ir.width / nw, ir.height / nh);
+  const pos = (cs.objectPosition || '50% 50%').split(' ').map((v) => (v.endsWith('%') ? parseFloat(v) / 100 : .5));
+  const dw = sc ? nw * sc : ir.width, dh = sc ? nh * sc : ir.height, ox = ir.left + (ir.width - dw) * pos[0], oy = ir.top + (ir.height - dh) * (pos[1] ?? .5);
+  const tr = (() => { const rg = document.createRange(); rg.selectNodeContents(p); const b = rg.getBoundingClientRect(); return b.width ? b : r; })();
+  const u0 = Math.max(0, (tr.left - ox) / dw), u1 = Math.min(1, (tr.right - ox) / dw), v0 = Math.max(0, (tr.top - oy) / dh), v1 = Math.min(1, (tr.bottom - oy) / dh);
+  if (u1 <= u0 || v1 <= v0) return;
+  const { W, H, g } = grid, vals = [];
+  for (let j = Math.floor(v0 * H); j < Math.min(H, Math.ceil(v1 * H)); j++) for (let i = Math.floor(u0 * W); i < Math.min(W, Math.ceil(u1 * W)); i++) vals.push(g[j * W + i]);
+  if (!vals.length) return;
+  for (const [L, a] of veil.reverse()) for (let k = 0; k < vals.length; k++) vals[k] = vals[k] * (1 - a) + L * a;
+  const cr = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), q = (L) => { const c = vals.map((v) => cr(L, v)).sort((a, b) => a - b); return c[Math.floor(c.length * .3)]; };
+  const now = q(fc.L); if (now >= 2.2) return;
+  const blk = q(0), wht = q(1), best = blk >= wht ? 0 : 1;
+  if ((best ? wht : blk) <= now * 1.15) return;
+  p.style.color = best ? '#ffffff' : '#0b0b0b'; p.dataset.inkFix = '1';
+}
 function inkGuard(adEl) {
   for (const p of adEl.querySelectorAll('[data-n]')) {
     if (!p.textContent.trim() || p.dataset.inkFix) continue; const cs = getComputedStyle(p), fc = _lum(cs.color); if (!fc || fc.a < .3) continue;
@@ -3051,7 +3137,8 @@ function inkGuard(adEl) {
     // a pill or label that paints its own background is judged against that, not against what lies under it
     const own = _lum(cs.backgroundColor);
     const under = own && own.a > .5 ? own : paintUnder(p, adEl);
-    if (under === 'photo' || under === 'unknown') continue;
+    if (under === 'unknown') continue;
+    if (under === 'photo') { photoInk(p, fc, adEl); continue; }
     if (under) { bg = under; e = null; }
     while (e) {
       const c = getComputedStyle(e); if (c.backgroundImage && c.backgroundImage !== 'none') { photo = true; break; }
@@ -3132,15 +3219,15 @@ async function fitMarkup(markup, w, h) {
     if (raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0; const y = Math.max(0, scrollY), d = y - lastY; lastY = y;
-      if (!mq.matches || location.hash.startsWith('#/editor') || document.documentElement.classList.contains('lf-lock')) { set(false); acc = 0; return; }
+      if (!mq.matches || curHash().startsWith('#/editor') || document.documentElement.classList.contains('lf-lock')) { set(false); acc = 0; return; }
       if (y < 80) { set(false); acc = 0; return; }
       acc = Math.sign(d) === Math.sign(acc) ? acc + d : d;
       if (acc > 40) set(true); else if (acc < -60) set(false);
     });
   }, { passive: true });
-  addEventListener('hashchange', () => { set(false); acc = 0; });
+  addEventListener('routechange', () => { set(false); acc = 0; });
   // leaving the phone layout (a rotated tablet, a resized window): drop every phone-only state so nothing stays cut off
-  mq.addEventListener('change', () => { set(false); acc = 0; requestAnimationFrame(() => { topH(); if (location.hash.startsWith('#/editor')) pageTo(0); }); });
+  mq.addEventListener('change', () => { set(false); acc = 0; requestAnimationFrame(() => { topH(); if (curHash().startsWith('#/editor')) pageTo(0); }); });
 })();
 
 /* phones: one short note, two seconds after the library first opens, that the studio is made for desktop */
@@ -3151,7 +3238,7 @@ function mobileNote() {
   const show = () => {
     if (document.documentElement.classList.contains('is-loading')) { setTimeout(show, 400); return; }
     setTimeout(() => {
-      if (!(location.hash === '' || location.hash.startsWith('#/library'))) { mnoteDone = false; return; }
+      if (!(curHash() === '' || curHash().startsWith('#/library'))) { mnoteDone = false; return; }
       const d = $('[data-mnote]'); if (!d) return; d.hidden = false; d.getBoundingClientRect(); d.classList.add('open'); $('[data-mn-ok]', d).focus({ preventScroll: true });
       // nothing behind the notice can scroll or move while it is open
       const stop = (e) => { if (e.cancelable) e.preventDefault(); };
@@ -3176,7 +3263,7 @@ $('[data-canvas]').addEventListener('pointerdown', (e) => {
 });
 /* Alt is used for free moves in the editor; keep the browser from jumping to its menu bar when it is let go */
 let altArmed = false;
-addEventListener('keydown', (e) => { if (e.key === 'Alt') { altArmed = location.hash.startsWith('#/editor'); if (altArmed) e.preventDefault(); } else altArmed = false; });
+addEventListener('keydown', (e) => { if (e.key === 'Alt') { altArmed = curHash().startsWith('#/editor'); if (altArmed) e.preventDefault(); } else altArmed = false; });
 addEventListener('keyup', (e) => { if (e.key === 'Alt' && altArmed) { e.preventDefault(); altArmed = false; } });
 
 /* Share profile: the link with a Copy button, and real share links for the networks that have them.
@@ -3195,7 +3282,7 @@ const SHARE_IC = {
 };
 function openShare(hash, handle) {
   const d = $('[data-pshare]'); if (!d) return copyLink(hash);
-  const url = location.href.split('#')[0] + hash, u = encodeURIComponent(url), t = encodeURIComponent(`@${handle} on BrandIt Studio`);
+  const url = location.origin + appUrl(hash), u = encodeURIComponent(url), t = encodeURIComponent(`@${handle} on BrandIt Studio`);
   // a ready message goes with every share, so the post is written before it opens
   const mine = handle === myHandle();
   const msg = mine

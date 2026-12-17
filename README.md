@@ -8,7 +8,7 @@
 
 A browser studio for social media and web ads: 537 templates, 13 formats, 86 fonts, a full editor with layers, rulers and guides, 34 packs of matching posts (17 of them premium campaigns), My packs for your edited copies and projects for planning a series. No framework, no build step, no server.
 
-[**Open the studio**](https://denysovski.github.io/BrandIt/studio/) &nbsp;·&nbsp; [Library](https://denysovski.github.io/BrandIt/studio/#/library) &nbsp;·&nbsp; [Packs](https://denysovski.github.io/BrandIt/studio/#/sets) &nbsp;·&nbsp; [Marketing guide](https://denysovski.github.io/BrandIt/studio/#/guide)
+[**Open the studio**](https://denysovski.github.io/BrandIt/studio/) &nbsp;·&nbsp; [Library](https://denysovski.github.io/BrandIt/studio/library) &nbsp;·&nbsp; [Packs](https://denysovski.github.io/BrandIt/studio/sets) &nbsp;·&nbsp; [Marketing guide](https://denysovski.github.io/BrandIt/studio/guide)
 
 ![HTML](https://img.shields.io/badge/HTML-000000?style=flat-square&labelColor=000000&logo=html5&logoColor=white)
 ![CSS](https://img.shields.io/badge/CSS%20container%20queries-000000?style=flat-square&labelColor=000000&logo=css&logoColor=white)

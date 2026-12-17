@@ -20,15 +20,13 @@ PEOPLE = re.compile(r'portrait|face|team|person|people|hiring|apply|profile|lany
 NATURE = re.compile(r'season|summer|autumn|bloom|dew|wander|farm|water|green fields|escapism|sea|solar|tree|growth|calm|slow|place|pond|quiet', re.I)
 ARCH = re.compile(r'house|home|space|wall|structure|architect|exhibition|expo|address|city|map|studio|window|letter|grid|spec|glass|panel|plane', re.I)
 
-def themes_for(t):
+NEWER = 285  # templates from this place in the list on (the kit and later batches) sit lower in the library
+def themes_for(t, idx):
     c, n = t['cat'], t['name']
     if c == 'Sport' or re.search(r'run|strides|every move|routine', n, re.I): return ['sport']
-    if c in ('Fashion', 'Music'): return ['people']
-    if c in ('Bold photo',): return ['people', 'sport'] if not NATURE.search(n) else ['nature', 'architecture']
-    if PEOPLE.search(n): return ['people']
-    if NATURE.search(n): return ['nature', 'architecture', 'art']
-    if c == 'Event': return ['art', 'architecture', 'people']
-    return ['architecture', 'nature', 'art']
+    # the older templates, high in the library, show people and sport; the newer ones, lower down, architecture and animals
+    if idx < NEWER: return ['people', 'sport'] if c in ('Bold photo', 'Event') else ['people']
+    return ['architecture', 'nature']
 
 def srgb2lin(c):
     c = c / 255.0; return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
@@ -75,22 +73,23 @@ with sync_playwright() as p:
     login(pg); pg.goto(B + '#/library'); pg.wait_for_timeout(2500)
     pg.evaluate(HJS)
     info = pg.evaluate("""(()=>{const B=window.__bi; const pal=Object.keys(B.palettes); return {any: pal,
-      t: B.templates.map(t=>({id:t.id, name:t.name, cat:t.cat, pool:t.pool||'', photo:B.usesPhoto(t), slots:(t.slots||[]).length}))}})()""")
+      neutral: pal.filter(k=>{const ch=h=>{const n=parseInt(String(h).slice(1,7),16);return (Math.max(n>>16,(n>>8)&255,n&255)-Math.min(n>>16,(n>>8)&255,n&255))/255}; return ch(B.palettes[k].bg)<.12&&ch(B.palettes[k].ink)<.12}),
+      t: B.templates.map((t,i)=>({id:t.id, idx:i, name:t.name, cat:t.cat, pool:t.pool||'', photo:B.usesPhoto(t), slots:(t.slots||[]).length}))}})()""")
     T = [t for t in info['t'] if (not ONLY or t['id'] in ONLY)][start:end]
     base = 'http://localhost:3400/studio/photos/'
     res = {}
     for t in T:
         if not t['photo']:
-            pals = ['own'] + random.sample(info['any'], min(NCAND - 1, len(info['any'])))
+            pals = ['own'] + random.sample(info['neutral'], min(10, len(info['neutral']))) + random.sample(info['any'], min(NCAND - 11, len(info['any'])))
             res[t['id']] = {'cands': [{'id': t['id'], 'photo': None, 'slots': None, 'pal': pl, 'sat': None} for pl in pals], 'themes': [], 'sc': [9.0] * len(pals)}
             res[t['id']]['fail'] = [set() for _ in pals]; continue
-        ths = themes_for(t); cands = []
+        ths = themes_for(t, t['idx']); cands = []
         pool = [ph for th in ths for ph in THEMES[th]]
         picks = (random.sample(pool, len(pool)) * 4)[:NCAND] if NCAND > len(pool) else random.sample(pool, NCAND)
         for k, ph in enumerate(picks):
             sl = [base + random.choice(pool) for _ in range(t['slots'])]
-            pal = 'own' if k % 3 == 0 else random.choice(info['any'])
-            sat = (0 if random.random() < .7 else 1) if t['pool'] == 'mine' else None
+            pal = 'own' if k % 3 == 0 else random.choice(info['neutral']) if k % 3 == 1 else random.choice(info['any'])
+            sat = 0 if k % 3 != 2 else None
             cands.append({'id': t['id'], 'photo': base + ph, 'slots': sl or None, 'pal': pal, 'sat': sat})
         res[t['id']] = {'cands': cands, 'fail': [set() for _ in cands], 'sc': [9.0] * len(cands), 'themes': ths}
     allc = [(tid, k, c) for tid, r in res.items() for k, c in enumerate(r['cands'])]

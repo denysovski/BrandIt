@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=56';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=57';
 import Lenis from './vendor/lenis.mjs?v=1';
 
 
@@ -126,6 +126,8 @@ async function poolSave(list) { const db = await idb(); return new Promise((res,
 const lum = (h) => { const m = String(h).match(/^#?([0-9a-f]{6})/i); if (!m) return .5; const n = parseInt(m[1], 16); return (.299 * (n >> 16) + .587 * ((n >> 8) & 255) + .114 * (n & 255)) / 255; };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lastPick = {};
+const chroma = (h) => { const m = String(h || '').match(/^#?([0-9a-f]{6})/i); if (!m) return 0; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (Math.max(r, g, b) - Math.min(r, g, b)) / 255; };
+const neutralPal = (pal, t) => { const c = pal === 'own' ? t.look : palettes[pal]; return !!c && chroma(c.bg) < .12 && chroma(c.ink) < .12; };
 function reshuffle() {
   shuf.photo = {}; shuf.slots = {}; shuf.pal = {}; shuf.font = {}; shuf.fx = {};
   if (state.shuffle === false) return;
@@ -138,13 +140,18 @@ function reshuffle() {
       const vs = safeSets[t.id]; if (!vs?.length) { rest = true; continue; }
       const parsed = vs.map((v) => { const [ph, pal, sat, sl] = v.split('|'); return { ph, pal: pal || 'own', sat: sat === '' || sat == null ? null : +sat, sl: sl ? sl.split(',') : [] }; });
       // a shuffle always changes the look: the variant shown last time sits this round out
-      const was = lastPick[t.id], fresh = parsed.length > 1 ? parsed.filter((v) => v.ph + '|' + v.pal !== was) : parsed;
+      const was = lastPick[t.id]; let fresh = parsed.length > 1 ? parsed.filter((v) => v.ph + '|' + v.pal !== was) : parsed;
+      // most designs come out black and white (neutral colours, grey photo); about a third keep colour
+      const mono = Math.random() < .7, bw = fresh.filter((v) => neutralPal(v.pal, t)), col = fresh.filter((v) => !neutralPal(v.pal, t));
+      fresh = (mono ? bw : col).length ? (mono ? bw : col) : fresh;
       const low = Math.min(...fresh.map((v) => (v.ph ? n(v.ph) : 0)));
       const pickv = pick(fresh.filter((v) => (v.ph ? n(v.ph) : 0) === low)); lastPick[t.id] = pickv.ph + '|' + pickv.pal;
       if (pickv.ph) { shuf.photo[t.id] = base + pickv.ph; used.set(pickv.ph, n(pickv.ph) + 1); }
       if (pickv.sl.length) shuf.slots[t.id] = pickv.sl.map((x) => base + x);
-      if (pickv.sat != null) shuf.fx[t.id] = { sat: pickv.sat };
-      shuf.pal[t.id] = pickv.pal;
+      if (pickv.ph || pickv.sl.length) shuf.fx[t.id] = { sat: mono && neutralPal(pickv.pal, t) ? 0 : 1 };
+      // a black and white design sits on coal rather than pure black
+      const pc = pickv.pal === 'own' ? t.look : palettes[pickv.pal];
+      shuf.pal[t.id] = mono && pc && neutralPal(pickv.pal, t) && lum(pc.bg) < .06 && lum(pc.ink) > .6 ? 'coal' : pickv.pal;
     }
     if (!rest) return;
   }

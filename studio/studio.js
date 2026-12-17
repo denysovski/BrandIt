@@ -863,6 +863,8 @@ function placeWrap() {
   w.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   sc.classList.toggle('can-pan', zoom > 1);
 }
+// the plus and minus buttons step through set zoom levels; the mouse wheel zooms freely
+const ZOOMS = [.5, .6, .7, .8, .9, 1, 1.2, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 function setZoom(z, cx, cy) {
   const sc = $('[data-canvas] .cv-scroll'), art = $('[data-canvas] .cv-art'); if (!sc || !art) return;
   const old = zoom; zoom = Math.max(.5, Math.min(5, +z.toFixed(3))); if (zoom === old) return;
@@ -887,7 +889,7 @@ $('[data-canvas]').addEventListener('pointerdown', (e) => {
 $('[data-canvas]').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cv]');
   const k = b?.dataset.cv;
-  if (k === 'in') setZoom(zoom * 1.25); if (k === 'out') setZoom(zoom / 1.25); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
+  if (k === 'in') setZoom(ZOOMS.find((z) => z > zoom + .001) ?? 5); if (k === 'out') setZoom([...ZOOMS].reverse().find((z) => z < zoom - .001) ?? .5); if (k === 'fit') { zoom = 1; pan = null; drawCanvas(); }
   if (k === 'rulers') { state.rulers = state.rulers === false; save(); drawCanvas(); }
   if (k === 'snap') { state.snap = state.snap === false; save(); click('tap'); drawCanvas(); }
   if (k === 'hist') { openTplHist(); return; }

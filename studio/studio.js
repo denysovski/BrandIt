@@ -1163,7 +1163,14 @@ function drawProjects() {
 $('#projects').addEventListener('click', async (e) => {
   const pr = projectOf(state.project) || state.projects[0];
   if (!pr && !e.target.closest('[data-proj-new]')) return;
-  const pid = e.target.closest('[data-pid]'); if (pid) { state.project = pid.dataset.pid; save(); drawProjects(); }
+  const pid = e.target.closest('[data-pid]'); if (pid) { if (pid.dataset.pid === state.project) return; state.project = pid.dataset.pid; save(); click('tap');
+    // switching projects: the highlight moves across, the old posts fade out and the new ones come in one after another
+    $$('[data-proj-list] [data-pid]').forEach((b) => b.setAttribute('aria-pressed', String(b === pid)));
+    const grid = $('[data-proj-grid]'), olds = [...grid.children];
+    const show = () => { drawProjects(); if (reduceMotion()) return; [...$('[data-proj-grid]').children].forEach((li, i) => li.animate([{ opacity: 0, transform: 'translateY(12px) scale(.98)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 420, delay: Math.min(i, 10) * 45, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })); };
+    if (reduceMotion() || !olds.length) return show();
+    olds.forEach((li) => li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }));
+    setTimeout(show, 150); return; }
   if (e.target.closest('[data-proj-new]')) { const n = { id: uid(), name: state.projects.length ? `Project ${state.projects.length + 1}` : 'My first series', posts: [] }; state.projects.push(n); state.project = n.id; newProj = n.id; save(); click('ok'); drawProjects(); newProj = null; }
   const mv = e.target.closest('[data-pmove]'); if (mv) { const [id, d] = mv.dataset.pmove.split(','); const i = pr.posts.findIndex((x) => x.id === id), j = i + +d; if (j >= 0 && j < pr.posts.length) { [pr.posts[i], pr.posts[j]] = [pr.posts[j], pr.posts[i]]; save(); drawProjects(); } }
   const del = e.target.closest('[data-pdel]'); if (del && await ask('Remove this post?', 'It is taken out of this project. This cannot be undone.')) { const id = del.dataset.pdel; await flipOut($(`[data-proj-grid] [data-post="${id}"]`)); pr.posts = pr.posts.filter((x) => x.id !== id); save(); drawProjects(); }

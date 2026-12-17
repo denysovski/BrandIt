@@ -2385,3 +2385,4 @@ input[type="range"] { cursor: pointer; }
 .pm-grid.pm-tpl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 520px) { .pm-grid.pm-tpl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pm-body.is-more-tpl { overflow-y: auto; scrollbar-width: thin; }
+.brand-card { transition: border-color .25s ease, box-shadow .25s ease, background-color .25s ease; }

@@ -1,6 +1,6 @@
 // BrandIt Studio: sign in (simulated), Library, Editor, Sets and Brands over the shared library.
 // Everything is stored in this browser's localStorage, per account. Nothing is sent anywhere.
-import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=57';
+import { templates, categories, formats, palettes, fonts, pagerKinds, gradients, customGrad, shadeCss, hasPhoto, render, getTemplate, css, toSVG, toPNG, brandDefaults, DEFAULT_MARK, srcKey, ARROWS, arrowSvg, hasArrows, shadeHtml } from '../lib/brandit.js?v=58';
 import Lenis from './vendor/lenis.mjs?v=1';
 
 
@@ -2047,7 +2047,7 @@ const layerKeys = () => { const g = textGroups(); return layerKeysFull().filter(
 const layerKeysFull = () => {
   const tpl = getTemplate(state.tpl), st = styleOf(state.tpl), hide = st.layers?.hide || {};
   // a layer has to be something you can see: empty, zero-sized or template-hidden blocks are layout, not layers
-  const seen = (n) => { if (hide['t' + n.dataset.n]) return true; const r = n.getBoundingClientRect(), c = getComputedStyle(n); return r.width > 0 && r.height > 0 && c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > 0.02; };
+  const seen = (n) => { if (hide['t' + n.dataset.n]) return true; const r = n.getBoundingClientRect(), c = getComputedStyle(n); const userHid = /visibility:\s*hidden/.test(n.getAttribute('style') || ''); return r.width > 0 && r.height > 0 && c.display !== 'none' && (userHid || c.visibility !== 'hidden') && +c.opacity > 0.02; };
   const texts = $$('[data-canvas] .bi-ad [data-n]').filter((n) => (n.textContent.trim() || n.querySelector('img,svg')) && seen(n)).map((n) => 't' + n.dataset.n);
   const srcs = canvasSrcs(), photos = !hasPhoto(tpl) ? [] : srcs.length > 1 ? srcs.map((u) => 'p:' + srcKey(u)) : ['photo'];
   const covers = (st.extra || []).filter((x) => x.cover).map((x) => 'x:' + x.id);
@@ -3345,9 +3345,14 @@ function openShare(hash, handle) {
 /* reset one template to how it ships: its texts, colours, fonts, photo settings and layout. Asked twice; undo still brings it back */
 async function resetTpl() {
   const id = state.tpl, t = getTemplate(id); if (!t) return;
+  // only what the user changed is reset: an untouched template has nothing to undo, and the look it opened with stays
+  const full = (o) => !!o && Object.keys(o).some((k) => { const v = o[k]; return v != null && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) && !(Array.isArray(v) && !v.length); });
+  // fonts the library set when the template was opened are part of its starting look, not a change
+  const bf = baseFonts(id), mine = Object.fromEntries(Object.entries(state.styles[id] || {}).filter(([k, v]) => !(k === 'sf' && v === 2) && !(['fd', 'ft', 'fm'].includes(k) && v === bf[k])));
+  if (!full(mine) && !full(state.fields[id]) && !state.palMine?.[id] && !tplImg[id] && !slotImgs[id]) { click('tap'); toast('Nothing to reset. This template has no changes of yours.'); return; }
   if (!(await ask(`Reset “${t.name}”?`, 'All your texts, colours, fonts, photo settings and moved layers in this template go back to the original.', { yes: 'Reset template' }))) return;
   if (!(await ask('Are you sure?', 'This is the last check. You can still bring your changes back with Undo.', { yes: 'Yes, reset it' }))) return;
-  histFlush(); delete state.styles[id]; delete state.fields[id]; delete state.pal[id]; delete tplImg[id]; delete slotImgs[id]; layerSel = null; photoSel = null; if (state.palMine) delete state.palMine[id]; picked = null;
+  histFlush(); delete state.styles[id]; delete state.fields[id]; if (state.styles) state.styles[id] = { ...baseFonts(id), sf: 2 }; if (state.palMine?.[id]) { if (shuf.pal[id]) state.pal[id] = shuf.pal[id]; else delete state.pal[id]; } delete tplImg[id]; delete slotImgs[id]; layerSel = null; photoSel = null; if (state.palMine) delete state.palMine[id]; picked = null;
   save(); histFlush(); drawEditor(); click('ok'); toast('Template reset to the original.');
 }
 
@@ -3435,3 +3440,11 @@ $('[data-canvas]').addEventListener('dblclick', (e) => {
   else return;
   click('tap'); drawCanvas(); drawLayers(); syncPhotoSliders?.();
 });
+
+/* a post's picture opens it in the editor, like its Edit button; a drag to reorder does not count as a click */
+{ let down = null;
+  $('[data-proj-grid]').addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; }, true);
+  $('[data-proj-grid]').addEventListener('click', (e) => {
+    const ad = e.target.closest('.post > .ad'); if (!ad || (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6)) return;
+    ad.parentElement.querySelector('[data-popen]')?.click();
+  }); }

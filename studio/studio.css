@@ -2375,3 +2375,8 @@ input[type="range"] { cursor: pointer; }
 .dd.full.gc-blend .dd-btn { width: auto; min-width: 132px; height: 36px; border-radius: 99px; }
 .dd.full.gc-blend .dd-list { left: auto; right: 0; min-width: 180px; }
 [data-ed-pals] { align-content: flex-start; }
+/* a post in a project opens when its picture is clicked; hovering the picture lifts it like a library card and darkens Edit */
+.post > .ad { cursor: pointer; transition: translate .35s cubic-bezier(.22,1,.36,1), box-shadow .25s; }
+@media (hover: hover) { .post > .ad:hover { translate: 0 -4px; box-shadow: 0 24px 40px -28px rgba(0,0,0,.5), 0 0 0 1.5px var(--ink); }
+  .post:has(> .ad:hover) .post-bar .p-edit { background: #b92c15; } }
+.no-fx .post > .ad:hover { translate: none; }

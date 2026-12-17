@@ -74,7 +74,7 @@ with sync_playwright() as p:
     pg.evaluate(HJS)
     info = pg.evaluate("""(()=>{const B=window.__bi; const pal=Object.keys(B.palettes); return {any: pal,
       neutral: pal.filter(k=>{const ch=h=>{const n=parseInt(String(h).slice(1,7),16);return (Math.max(n>>16,(n>>8)&255,n&255)-Math.min(n>>16,(n>>8)&255,n&255))/255}; return ch(B.palettes[k].bg)<.12&&ch(B.palettes[k].ink)<.12}),
-      t: B.templates.map((t,i)=>({id:t.id, idx:i, name:t.name, cat:t.cat, pool:t.pool||'', photo:B.usesPhoto(t), slots:(t.slots||[]).length}))}})()""")
+      lightInk: pal.filter(k=>B.lum(B.palettes[k].ink)>.7), t: B.templates.map((t,i)=>({id:t.id, idx:i, ink: B.lum((t.look||{}).ink||'#000'), name:t.name, cat:t.cat, pool:t.pool||'', photo:B.usesPhoto(t), slots:(t.slots||[]).length}))}})()""")
     T = [t for t in info['t'] if (not ONLY or t['id'] in ONLY)][start:end]
     base = 'http://localhost:3400/studio/photos/'
     res = {}
@@ -88,7 +88,11 @@ with sync_playwright() as p:
         picks = (random.sample(pool, len(pool)) * 4)[:NCAND] if NCAND > len(pool) else random.sample(pool, NCAND)
         for k, ph in enumerate(picks):
             sl = [base + random.choice(pool) for _ in range(t['slots'])]
-            pal = 'own' if k % 3 == 0 else random.choice(info['neutral']) if k % 3 == 1 else random.choice(info['any'])
+            # a photo design made for light text (a shade over the photo) only takes palettes with light text
+            lt = t['ink'] > .7
+            neu = [x for x in info['neutral'] if x in info['lightInk']] if lt else info['neutral']
+            anyp = info['lightInk'] if lt else info['any']
+            pal = 'own' if k % 3 == 0 else random.choice(neu) if k % 3 == 1 else random.choice(anyp)
             sat = 0 if k % 3 != 2 else None
             cands.append({'id': t['id'], 'photo': base + ph, 'slots': sl or None, 'pal': pal, 'sat': sat})
         res[t['id']] = {'cands': cands, 'fail': [set() for _ in cands], 'sc': [9.0] * len(cands), 'themes': ths}

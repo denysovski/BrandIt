@@ -56,7 +56,7 @@ code{font:500 15px ui-monospace,Menlo,monospace;padding:2px 8px;border-radius:8p
 // four designs from the library, each with a photo and colours that were checked for readable text
 const base = location.pathname.startsWith('/BrandIt/') ? '/BrandIt/' : '/';
 try {
-  const [{ render, css, templates }, safe] = await Promise.all([import(base + 'lib/brandit.js?v=57'), fetch(base + 'studio/photos/safe.json').then((r) => r.json())]);
+  const [{ render, css, templates }, safe] = await Promise.all([import(base + 'lib/brandit.js?v=58'), fetch(base + 'studio/photos/safe.json').then((r) => r.json())]);
   document.getElementById('bi-css').textContent = css(base + 'fonts/');
   const ph = (u) => base + 'studio/photos/' + u;
   const pick = templates.filter((t) => (safe[t.id] || []).some((v) => v.split('|')[0])).sort(() => Math.random() - .5).slice(0, 4);

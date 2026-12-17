@@ -2341,3 +2341,7 @@ input[type="range"] { cursor: pointer; }
 #editor .sel[aria-pressed="true"], #editor .sel[aria-pressed="true"]:is(:hover, :active, :focus-visible) { transform: none !important; scale: none !important; }
 /* the colour picker floats above everything, the thin scroll line included */
 .cp { z-index: 2147483500 !important; }
+/* Thicker outlines: 3px reads clean, 1px looked pixelated */
+.btn--line, .file-btn.btn--line { border-width: 3px; }
+.btn--line:not(.ic) { padding-inline: 16px; }
+.sw[aria-pressed="true"] { outline-width: 3px; outline-offset: 2px; }

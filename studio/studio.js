@@ -1821,9 +1821,14 @@ function playLoader(done) {
   document.documentElement.classList.add('is-loading');
   l.hidden = false; requestAnimationFrame(() => l.classList.add('run'));
   // the car nearest the middle of the screen grows, the others ease back to their size
-  const carEls = $$('.train-car', l), mid = innerWidth / 2; let alive = true;
-  const tick = () => { if (!alive) return; for (const c of carEls) { const r = c.getBoundingClientRect(), w = r.width / (parseFloat(c.style.getPropertyValue('--sc')) || 1), d = Math.abs(r.left + r.width / 2 - mid) / (w * 1.4);
-    c.style.setProperty('--sc', (1 + .24 * Math.max(0, 1 - d) ** 2).toFixed(4)); } requestAnimationFrame(tick); };
+  // sizes step down from the middle: the centre car largest, its neighbours smaller, the next ones a little smaller again.
+  // The first cars to arrive change size gently; the swing grows to full strength as the train slows down.
+  const carEls = $$('.train-car', l), mid = innerWidth / 2, t0 = performance.now(); let alive = true;
+  const tick = (now) => { if (!alive) return; const f = Math.min(1, .3 + .7 * Math.max(0, (now - t0) / 1250));
+    const w = carEls[0]?.offsetWidth || 1, pitch = w + (parseFloat(getComputedStyle(carEls[0].parentElement).columnGap) || 0);
+    for (const c of carEls) { const r = c.getBoundingClientRect(), x = Math.abs(r.left + r.width / 2 - mid) / pitch;
+      const base = .8 + .44 * Math.exp(-.79 * x * x); c.style.setProperty('--sc', (1 + (base - 1) * f).toFixed(4)); }
+    requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   // in by 1.3 s, still for 0.6 s, out from 1.9 s; the studio is drawn behind the loader while the train leaves
   setTimeout(done, 2500);

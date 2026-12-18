@@ -1829,7 +1829,7 @@ function playLoader(done) {
   const ids = templates.filter((t) => shuf.photo[t.id] && usesPhoto(t)).map((t) => t.id);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   const cars = (ids.length ? ids : DECK).slice(0, 11);
-  $('[data-deck]').innerHTML = `<div class="train-track">${cars.map((id) => `<div class="train-car"><div class="ad" style="--ar:4/5">${render(id, { palette: shuf.pal[id] || 'own', image: shuf.photo[id], images: shuf.slots[id] })}</div></div>`).join('')}</div>`;
+  $('[data-deck]').innerHTML = `<div class="train-track">${cars.map((id) => { const t = getTemplate(id); return `<div class="train-car"><div class="train-pic"><div class="ad" style="--ar:4/5">${render(id, { palette: shuf.pal[id] || 'own', image: shuf.photo[id], images: shuf.slots[id] })}</div></div><p class="train-cap"><b>${esc(t?.name || '')}</b><span>${esc(t?.cat || '')}</span></p></div>`; }).join('')}</div>`;
   document.documentElement.classList.add('is-loading');
   l.hidden = false; requestAnimationFrame(() => l.classList.add('run'));
   // the car nearest the middle of the screen grows, the others ease back to their size

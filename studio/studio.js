@@ -1178,8 +1178,9 @@ $('#projects').addEventListener('click', async (e) => {
   const pid = e.target.closest('[data-pid]'); if (pid) { if (pid.dataset.pid === state.project) return; state.project = pid.dataset.pid; save(); click('tap');
     // switching projects: the highlight moves across, the old posts fade out and the new ones come in one after another
     $$('[data-proj-list] [data-pid]').forEach((b) => b.setAttribute('aria-pressed', String(b === pid)));
-    const grid = $('[data-proj-grid]'), olds = [...grid.children];
-    const show = () => { drawProjects(); if (reduceMotion()) return; [...$('[data-proj-grid]').children].forEach((li, i) => li.animate([{ opacity: 0, transform: 'translateY(12px) scale(.98)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 420, delay: Math.min(i, 10) * 45, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })); };
+    const grid = $('[data-proj-grid]'), start = $('[data-proj-start]'), olds = [...grid.children, ...(start.hidden ? [] : [start])];
+    const show = () => { start.getAnimations().forEach((a) => a.cancel()); drawProjects(); if (reduceMotion()) return; const st = $('[data-proj-start]');
+      [...$('[data-proj-grid]').children, ...(st.hidden ? [] : [st.querySelector('.ps-text'), ...st.querySelectorAll('.ps-grid > li')].filter(Boolean))].forEach((li, i) => li.animate([{ opacity: 0, transform: 'translateY(12px) scale(.98)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { duration: 420, delay: Math.min(i, 10) * 45, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })); };
     if (reduceMotion() || !olds.length) return show();
     olds.forEach((li) => li.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 150, easing: 'ease-in', fill: 'forwards' }));
     setTimeout(show, 150); return; }

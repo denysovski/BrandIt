@@ -1839,7 +1839,9 @@ function playLoader(done) {
   const tick = (now) => { if (!alive) return; const f = Math.min(1, .3 + .7 * Math.max(0, (now - t0) / 1250));
     const w = carEls[0]?.offsetWidth || 1, pitch = w + (parseFloat(getComputedStyle(carEls[0].parentElement).columnGap) || 0);
     for (const c of carEls) { const r = c.getBoundingClientRect(), x = Math.abs(r.left + r.width / 2 - mid) / pitch;
-      const base = .8 + .44 * Math.exp(-.79 * x * x); c.style.setProperty('--sc', (1 + (base - 1) * f).toFixed(4)); }
+      const base = .8 + .44 * Math.exp(-.79 * x * x); c.style.setProperty('--sc', (1 + (base - 1) * f).toFixed(4));
+      // and they dim the same way: the middle car brightest, its neighbours darker, the outer ones darker still
+      c.style.setProperty('--br', (.3 + .7 * Math.exp(-.8 * x * x)).toFixed(3)); }
     requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   // as the train leaves, the bloom and the words lift away and fade, then the whole loader goes

@@ -1816,14 +1816,19 @@ function playLoader(done) {
   // a train of designs from the shuffle: it rolls in from the right, waits a moment, and rolls out to the left as the studio opens
   const ids = templates.filter((t) => shuf.photo[t.id] && usesPhoto(t)).map((t) => t.id);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
-  const cars = (ids.length ? ids : DECK).slice(0, 12);
+  const cars = (ids.length ? ids : DECK).slice(0, 11);
   $('[data-deck]').innerHTML = `<div class="train-track">${cars.map((id) => `<div class="train-car"><div class="ad" style="--ar:4/5">${render(id, { palette: shuf.pal[id] || 'own', image: shuf.photo[id], images: shuf.slots[id] })}</div></div>`).join('')}</div>`;
   document.documentElement.classList.add('is-loading');
   l.hidden = false; requestAnimationFrame(() => l.classList.add('run'));
-  // in by 1.2 s, still for 0.6 s, out from 1.8 s; the studio is drawn behind the loader while the train leaves
-  setTimeout(done, 2250);
-  setTimeout(() => l.classList.add('out'), 2600);
-  setTimeout(() => { l.hidden = true; l.classList.remove('run', 'out'); document.documentElement.classList.remove('is-loading'); }, 3200);
+  // the car nearest the middle of the screen grows, the others ease back to their size
+  const carEls = $$('.train-car', l), mid = innerWidth / 2; let alive = true;
+  const tick = () => { if (!alive) return; for (const c of carEls) { const r = c.getBoundingClientRect(), w = r.width / (parseFloat(c.style.getPropertyValue('--sc')) || 1), d = Math.abs(r.left + r.width / 2 - mid) / (w * 1.4);
+    c.style.setProperty('--sc', (1 + .24 * Math.max(0, 1 - d) ** 2).toFixed(4)); } requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  // in by 1.3 s, still for 0.6 s, out from 1.9 s; the studio is drawn behind the loader while the train leaves
+  setTimeout(done, 2500);
+  setTimeout(() => l.classList.add('out'), 2850);
+  setTimeout(() => { alive = false; l.hidden = true; l.classList.remove('run', 'out'); document.documentElement.classList.remove('is-loading'); }, 3450);
 }
 
 /* ---------------- sign in ---------------- */

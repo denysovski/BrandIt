@@ -1813,19 +1813,17 @@ function drawOrbit() {
 function playLoader(done) {
   if (!fxOn()) return done();
   const l = $('[data-loader]');
-  // five different photos, never the same one twice
-  const src = [...new Set(pool.length ? pool : builtin)];
-  for (let i = src.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [src[i], src[j]] = [src[j], src[i]]; }
-  // centre card first, then the inner pair, then the outer pair
-  const order = [2, 1, 3, 0, 4];
-  const tilt = [-9, -4.5, 0, 4.5, 9].map((t) => t + (Math.random() * 3 - 1.5));
-  $('[data-deck]').innerHTML = DECK.map((id, i) => `<div class="deck-card" style="--i:${order.indexOf(i)};--d:${Math.abs(i - 2)};--s:${Math.sign(i - 2)};--t:${tilt[i].toFixed(1)}deg;z-index:${5 - Math.abs(i - 2)}"><div class="deck-in">${thumb(id, src.length ? src[i % src.length] : undefined)}</div></div>`).join('');
+  // a train of designs from the shuffle: it rolls in from the right, waits a moment, and rolls out to the left as the studio opens
+  const ids = templates.filter((t) => shuf.photo[t.id] && usesPhoto(t)).map((t) => t.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const cars = (ids.length ? ids : DECK).slice(0, 12);
+  $('[data-deck]').innerHTML = `<div class="train-track">${cars.map((id) => `<div class="train-car"><div class="ad" style="--ar:4/5">${render(id, { palette: shuf.pal[id] || 'own', image: shuf.photo[id], images: shuf.slots[id] })}</div></div>`).join('')}</div>`;
   document.documentElement.classList.add('is-loading');
   l.hidden = false; requestAnimationFrame(() => l.classList.add('run'));
-  // draw the studio behind the loader first, then fade the loader away once it has settled
-  setTimeout(done, 2000);
-  setTimeout(() => l.classList.add('out'), 2350);
-  setTimeout(() => { l.hidden = true; l.classList.remove('run', 'out'); document.documentElement.classList.remove('is-loading'); }, 2950);
+  // in by 1.2 s, still for 0.6 s, out from 1.8 s; the studio is drawn behind the loader while the train leaves
+  setTimeout(done, 2250);
+  setTimeout(() => l.classList.add('out'), 2600);
+  setTimeout(() => { l.hidden = true; l.classList.remove('run', 'out'); document.documentElement.classList.remove('is-loading'); }, 3200);
 }
 
 /* ---------------- sign in ---------------- */

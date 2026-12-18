@@ -2391,11 +2391,11 @@ input[type="range"] { cursor: pointer; }
 .train-track { position: absolute; top: 50%; left: 50%; display: flex; align-items: center; gap: clamp(22px, 3vw, 52px); transform: translate(-50%, -50%); translate: calc(50% + 50vw) 0; will-change: translate; }
 .train-car { flex: none; width: var(--w); height: calc(var(--w) * 1.25); border-radius: 14px; overflow: hidden; background: var(--soft); box-shadow: 0 30px 50px -34px rgba(0,0,0,.7); transform: scale(var(--sc, 1)); will-change: transform; }
 .train-car .ad { width: 100%; height: 100%; }
-.loader.run .train-track { animation: train 3s forwards; }
+.loader.run .train-track { animation: train 3.7s forwards; }
 @keyframes train {
   0% { translate: calc(50% + 50vw) 0; animation-timing-function: cubic-bezier(.22, .61, .36, 1); }
-  43% { translate: 0 0; }
-  63% { translate: 0 0; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  35% { translate: 0 0; }
+  51% { translate: 0 0; animation-timing-function: cubic-bezier(.6, 0, .8, .45); }
   100% { translate: calc(-50% - 50vw) 0; }
 }
 /* the bloom grows once to its size and keeps it, its petals keep turning */

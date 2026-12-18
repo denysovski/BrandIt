@@ -435,7 +435,7 @@ function show(keepScroll) {
   if (s === 'editor') histMark();
   if (s !== 'notfound') document.title = BASE_TITLE;
   screens.forEach((n) => { $('#' + n).hidden = n !== s; });
-  $$('[data-screen]').forEach((a) => (a.dataset.screen === (s === 'mypacks' ? 'sets' : s) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  $$('[data-screen]').forEach((a) => (a.dataset.screen === s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   lastScreen = s;
   // phone editor: the screens menu folds into a small round button, so a tap on the canvas never lands on Library or Packs
   document.documentElement.classList.toggle('ed-mob', s === 'editor'); dockOpen(false);
@@ -1449,6 +1449,7 @@ function drawSets(_animate, arg) {
   const grid = $('[data-pk-grid]'), view = $('[data-pk-view]'), intro = $('#sets .intro');
   const pk = arg && packBySlug(arg);
   intro.hidden = !!pk; grid.hidden = !!pk; view.hidden = !pk; $('[data-pk-filter]').hidden = !!pk;
+  { const n = myPacks().length; $('[data-pk-mine-n]').textContent = n ? `(${n})` : ''; }
   if (!pk) {
     // All, Free or Paid: the same chips as the Library's style filter
     const pf = state.packFilter || 'All', fl = $('[data-pk-filter]');

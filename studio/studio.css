@@ -2442,3 +2442,7 @@ input[type="range"] { cursor: pointer; }
 .train-car { filter: brightness(var(--br, 1)); will-change: transform, filter; }
 /* library cards: no hover outline or lift (keyboard focus keeps its ring) */
 #library .grid:not(.bi-ad *) a.card:hover:not(:focus-visible) .ad, #library .grid:not(.bi-ad *) a.card.tilt:not(:focus-visible) .ad { translate: none; box-shadow: none; }
+/* Packs: the way to My packs */
+.guide-link.pk-mine { background: #d9381e; border-color: #d9381e; color: #fff; transition: background-color .25s, border-color .25s; }
+.guide-link.pk-mine:hover { background: #b92c15; border-color: #b92c15; color: #fff; }
+.guide-link.pk-mine svg { transition: transform .3s cubic-bezier(.22,1,.36,1); } .guide-link.pk-mine:hover svg { transform: translateX(3px); }

@@ -2440,3 +2440,5 @@ input[type="range"] { cursor: pointer; }
 .train-cap span { color: var(--muted); font-size: 12px; flex: none; }
 @media (max-width: 720px) { .train-cap { font-size: 11px; } .train-cap span { font-size: 10px; } }
 .train-car { filter: brightness(var(--br, 1)); will-change: transform, filter; }
+/* library cards: no hover outline or lift (keyboard focus keeps its ring) */
+#library .grid:not(.bi-ad *) a.card:hover:not(:focus-visible) .ad, #library .grid:not(.bi-ad *) a.card.tilt:not(:focus-visible) .ad { translate: none; box-shadow: none; }

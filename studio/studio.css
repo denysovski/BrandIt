@@ -2415,3 +2415,13 @@ input[type="range"] { cursor: pointer; }
 @media (max-width: 720px) { .train { --w: 34vw; } }
 @media (prefers-reduced-motion: reduce) { :root .bloom, :root .loader.run .bloom { animation: none; opacity: 1; transform: none; } }
 .train-track { gap: clamp(40px, 6vw, 110px); }
+/* library card size on wider screens */
+#library .grid:not(.bi-ad *).big { grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 34px 18px; }
+.lib-gridbar { --x: 0; position: relative; display: flex; align-items: center; height: 40px; padding: 0 3px; border-radius: 99px; background: var(--soft); }
+.lib-gridbar[data-on="0"] { --x: 1; }
+.lib-gridbar::before { content: ""; position: absolute; top: 3px; left: calc(3px + var(--x) * 34px); width: 34px; height: 34px; border-radius: 99px; background: var(--ink); transition: left .3s cubic-bezier(.22,1,.36,1); }
+.lib-gridbar button { position: relative; z-index: 1; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: 99px; transition: color .25s; }
+.lib-gridbar button[aria-checked="true"] { color: var(--bg); }
+.lib-gridbar button svg { width: 16px; height: 16px; fill: currentColor; }
+@media (max-width: 720px) { .lib-gridbar { display: none; } #library .grid:not(.bi-ad *).big { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; } #library .grid:not(.bi-ad *).big.cols-1 { grid-template-columns: 1fr; gap: 26px; } }
+@media (prefers-reduced-motion: reduce) { .lib-gridbar::before { transition: none; } }

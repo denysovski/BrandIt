@@ -490,7 +490,7 @@ function drawLibrary(animate, skeleton) { mobileNote();
   dd('lib-pal', [{ value: 'own', label: 'Each its own' }, ...palList().slice(1).map(([k, l]) => ({ value: k, label: l, swatch: palSwatch(k) }))], state.libPal, (v) => { state.libPal = v; save(); drawLibrary(true); });
   $('[data-sc-note]').textContent ||= ownPool ? `${pool.length} of your photos · shuffled on every refresh` : '';
   $('[data-sc-clear]').hidden = !ownPool;
-  const grid = $('[data-lib-grid]'); grid.classList.toggle('cols-1', state.libCols === 1); lfDot();
+  const grid = $('[data-lib-grid]'); grid.classList.toggle('cols-1', state.libCols === 1); grid.classList.toggle('big', !!state.libBig); bigUI(); lfDot();
   if (lf.open) { lf.dirty = true; return; }
   const paint = () => {
     // only the first screens of cards are built; when the reader nears the end, grey wireframes appear and turn into the next posts
@@ -564,6 +564,18 @@ document.addEventListener('click', async (e) => {
   if (anchor && scrollY > 200) pageTo(anchor.getBoundingClientRect().top + scrollY - top);
   grid.getAnimations().forEach((a) => a.cancel());
   if (!calm) grid.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' });
+});
+// on wider screens: small cards (about seven a row on a full HD screen) or large ones (about four)
+function bigUI() { const on = !!state.libBig; $$('[data-lib-big]').forEach((b) => b.setAttribute('aria-checked', String(+b.dataset.libBig === +on))); const bar = $('.lib-gridbar'); if (bar) bar.dataset.on = on ? 1 : 0; }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-lib-big]'); if (!b) return;
+  const on = b.dataset.libBig === '1'; if (on === !!state.libBig) return;
+  state.libBig = on; save(); bigUI(); click('tap');
+  const grid = $('[data-lib-grid]'), calm = reduceMotion();
+  if (!calm) await grid.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(6px)', transform: 'scale(.99)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' }).finished;
+  grid.classList.toggle('big', on);
+  grid.getAnimations().forEach((a) => a.cancel());
+  if (!calm) grid.animate([{ opacity: 0, filter: 'blur(6px)', transform: 'translateY(12px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' });
 });
 function lfMove(node, slot) { if (!node) return; const mark = document.createComment('lf'); node.before(mark); lf.homes.push([node, mark]); $(`[data-lf-slot="${slot}"]`).append(node); }
 function lfOpen() {

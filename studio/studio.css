@@ -2425,3 +2425,8 @@ input[type="range"] { cursor: pointer; }
 .lib-gridbar button svg { width: 16px; height: 16px; fill: currentColor; }
 @media (max-width: 720px) { .lib-gridbar { display: none; } #library .grid:not(.bi-ad *).big { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; } #library .grid:not(.bi-ad *).big.cols-1 { grid-template-columns: 1fr; gap: 26px; } }
 @media (prefers-reduced-motion: reduce) { .lib-gridbar::before { transition: none; } }
+/* the end of the loader: bloom and words lift away and fade */
+:root .loader.run.leave .bloom { animation: loader-leave .5s cubic-bezier(.55, 0, .7, .4) forwards; }
+:root .loader.run.leave > p > span { animation: loader-leave .5s cubic-bezier(.55, 0, .7, .4) .06s forwards; }
+@keyframes loader-leave { from { opacity: 1; transform: none; filter: blur(0); } to { opacity: 0; transform: translateY(-28px); filter: blur(6px); } }
+@media (prefers-reduced-motion: reduce) { :root .loader.run.leave .bloom, :root .loader.run.leave > p > span { animation: none; opacity: 0; } }

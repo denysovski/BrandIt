@@ -1843,9 +1843,11 @@ function playLoader(done) {
     requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   // in by 1.3 s, still for 0.6 s, out from 1.9 s; the studio is drawn behind the loader while the train leaves
+  // as the train leaves, the bloom and the words lift away and fade, then the whole loader goes
+  setTimeout(() => l.classList.add('leave'), 2150);
   setTimeout(done, 2500);
-  setTimeout(() => l.classList.add('out'), 2850);
-  setTimeout(() => { alive = false; l.hidden = true; l.classList.remove('run', 'out'); document.documentElement.classList.remove('is-loading'); }, 3450);
+  setTimeout(() => l.classList.add('out'), 2750);
+  setTimeout(() => { alive = false; l.hidden = true; l.classList.remove('run', 'out', 'leave'); document.documentElement.classList.remove('is-loading'); }, 3350);
 }
 
 /* ---------------- sign in ---------------- */

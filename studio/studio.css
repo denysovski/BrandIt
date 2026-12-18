@@ -2446,3 +2446,8 @@ input[type="range"] { cursor: pointer; }
 .guide-link.pk-mine { background: #d9381e; border-color: #d9381e; color: #fff; transition: background-color .25s, border-color .25s; }
 .guide-link.pk-mine:hover { background: #b92c15; border-color: #b92c15; color: #fff; }
 .guide-link.pk-mine svg { transition: transform .3s cubic-bezier(.22,1,.36,1); } .guide-link.pk-mine:hover svg { transform: translateX(3px); }
+/* loader train: cheap layers (a dark veil instead of a brightness filter) */
+.train-car { filter: none; transform-origin: 50% calc(var(--w) * .625); will-change: transform; contain: layout style; }
+.train-pic { position: relative; }
+.train-dim { position: absolute; inset: 0; background: #0b0b0d; opacity: .7; pointer-events: none; will-change: opacity; }
+.train-track { contain: layout style; }

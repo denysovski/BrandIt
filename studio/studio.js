@@ -1831,27 +1831,34 @@ function playLoader(done) {
   const ids = templates.filter((t) => shuf.photo[t.id] && usesPhoto(t)).map((t) => t.id);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   const cars = (ids.length ? ids : DECK).slice(0, 11);
-  $('[data-deck]').innerHTML = `<div class="train-track">${cars.map((id) => { const t = getTemplate(id); return `<div class="train-car"><div class="train-pic"><div class="ad" style="--ar:4/5">${render(id, { palette: shuf.pal[id] || 'own', image: shuf.photo[id], images: shuf.slots[id] })}</div></div><p class="train-cap"><b>${esc(t?.name || '')}</b><span>${esc(t?.cat || '')}</span></p></div>`; }).join('')}</div>`;
-  document.documentElement.classList.add('is-loading');
-  l.hidden = false; requestAnimationFrame(() => l.classList.add('run'));
-  // the car nearest the middle of the screen grows, the others ease back to their size
-  // sizes step down from the middle: the centre car largest, its neighbours smaller, the next ones a little smaller again.
-  // The first cars to arrive change size gently; the swing grows to full strength as the train slows down.
-  const carEls = $$('.train-car', l), mid = innerWidth / 2, t0 = performance.now(); let alive = true;
-  const tick = (now) => { if (!alive) return; const f = Math.min(1, .3 + .7 * Math.max(0, (now - t0) / 1250));
-    const w = carEls[0]?.offsetWidth || 1, pitch = w + (parseFloat(getComputedStyle(carEls[0].parentElement).columnGap) || 0);
-    for (const c of carEls) { const r = c.getBoundingClientRect(), x = Math.abs(r.left + r.width / 2 - mid) / pitch;
-      const base = .8 + .44 * Math.exp(-.79 * x * x); c.style.setProperty('--sc', (1 + (base - 1) * f).toFixed(4));
-      // and they dim the same way: the middle car brightest, its neighbours darker, the outer ones darker still
-      c.style.setProperty('--br', (.3 + .7 * Math.exp(-.8 * x * x)).toFixed(3)); }
-    requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
-  // as the train leaves, the bloom and the words lift away and fade, then the whole loader goes
-  // the train pulls away slowly (1.9 s to 3.7 s); bloom and words go while it gathers speed
-  setTimeout(() => l.classList.add('leave'), 2800);
-  setTimeout(done, 3250);
-  setTimeout(() => l.classList.add('out'), 3500);
-  setTimeout(() => { alive = false; l.hidden = true; l.classList.remove('run', 'out', 'leave'); document.documentElement.classList.remove('is-loading'); }, 4100);
+  $('[data-deck]').innerHTML = `<div class="train-track">${cars.map((id) => { const t = getTemplate(id); return `<div class="train-car"><div class="train-pic"><div class="ad" style="--ar:4/5">${render(id, { palette: shuf.pal[id] || 'own', image: shuf.photo[id], images: shuf.slots[id] })}</div><i class="train-dim"></i></div><p class="train-cap"><b>${esc(t?.name || '')}</b><span>${esc(t?.cat || '')}</span></p></div>`; }).join('')}</div>`;
+  document.documentElement.classList.add('is-loading'); l.hidden = false;
+  // Smoothness: the train itself moves on the compositor (a CSS animation of translate), the photos are decoded before it
+  // starts, and the size and shade of each car are worked out from the clock, with no layout reads, as plain transform
+  // and opacity changes. The studio is drawn while the train stands still, so that work never shows as a stutter.
+  const track = $('.train-track', l), carEls = $$('.train-car', l), dims = $$('.train-dim', l);
+  const imgs = $$('img', l);
+  Promise.race([Promise.all(imgs.map((i) => (i.complete ? i.decode?.().catch(() => {}) : new Promise((r) => { i.onload = i.onerror = r; })))), new Promise((r) => setTimeout(r, 700))]).then(() => {
+    // measured once, and again if the window is resized while the train runs
+    let vw, mid, tw, pitch, offs, X0;
+    const measure = () => { vw = innerWidth; mid = vw / 2; tw = track.scrollWidth; pitch = carEls.length > 1 ? carEls[1].offsetLeft - carEls[0].offsetLeft : (carEls[0]?.offsetWidth || 1); offs = carEls.map((c) => c.offsetLeft + c.offsetWidth / 2 - tw / 2); X0 = tw / 2 + vw / 2; };
+    measure(); addEventListener('resize', measure);
+    const bez = (x1, y1, x2, y2) => (t) => { let u = t; for (let k = 0; k < 6; k++) { const xu = 3 * (1 - u) ** 2 * u * x1 + 3 * (1 - u) * u * u * x2 + u ** 3 - t, d = 3 * (1 - u) ** 2 * x1 + 6 * (1 - u) * u * (x2 - x1) + 3 * u * u * (1 - x2); if (Math.abs(d) < 1e-6) break; u = Math.min(1, Math.max(0, u - xu / d)); } return 3 * (1 - u) ** 2 * u * y1 + 3 * (1 - u) * u * u * y2 + u ** 3; };
+    const inE = bez(.22, .61, .36, 1), outE = bez(.6, 0, .8, .45), T = 3700;
+    const xAt = (ms) => { const p = ms / T; if (p < .35) return X0 * (1 - inE(p / .35)); if (p < .51) return 0; return -X0 * outE(Math.min(1, (p - .51) / .49)); };
+    const t0 = performance.now(); let alive = true;
+    l.classList.add('run');
+    // sizes step down from the middle car, and so does the light; the first cars to arrive change size gently
+    const tick = (now) => { if (!alive) return; const ms = now - t0, x = xAt(ms), f = Math.min(1, .3 + .7 * Math.max(0, ms / 1250));
+      for (let i = 0; i < carEls.length; i++) { const d = Math.abs(mid + x + offs[i] - mid) / pitch, base = .8 + .44 * Math.exp(-.79 * d * d);
+        carEls[i].style.transform = `scale(${(1 + (base - 1) * f).toFixed(4)})`; dims[i].style.opacity = (.7 - .7 * Math.exp(-.8 * d * d)).toFixed(3); }
+      requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    setTimeout(done, 1450);
+    setTimeout(() => l.classList.add('leave'), 2800);
+    setTimeout(() => l.classList.add('out'), 3500);
+    setTimeout(() => { alive = false; removeEventListener('resize', measure); l.hidden = true; l.classList.remove('run', 'out', 'leave'); document.documentElement.classList.remove('is-loading'); }, 4100);
+  });
 }
 
 /* ---------------- sign in ---------------- */
